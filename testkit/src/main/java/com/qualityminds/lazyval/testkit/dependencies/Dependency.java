@@ -8,13 +8,13 @@ import java.util.Objects;
 import java.util.function.Function;
 
 /**
- * Represents a dependency used to dynamically set up a classpath for the processors during tests.
+ * Represents a dependency used to dynamically set up a classpath for the processors during testkit runs.
  * Uses Maven coordinates to identify the dependency.
  * <p>
- * The testkit uses an internal Maven resolver which checks the users' home directory for cached artifacts and
- * downloads them if necessary to the cache.
+ * The testkit uses an internal Maven resolver. It takes the jar from Maven's local repository if it is there,
+ * which it only reads, and otherwise from a cache of its own, which it downloads it into after verifying it
+ * against the checksum the repository publishes.
  * <p>
- * See <a href="https://github.com/qualityminds/lazyval/issues/12">limitations</a>.
  *
  * @param groupId the group id of the dependency, not null
  * @param artifactId the artifact id of the dependency, not null
