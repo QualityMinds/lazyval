@@ -29,7 +29,7 @@ jobs:
           node-version: '22'
 
       - name: Install dependencies
-        run: npm install @antora/cli@3.1 @antora/site-generator@3.1 @antora/collector-extension@1.0 @asciidoctor/tabs
+        run: npm ci --ignore-scripts
 
       - name: Generate Site
         run: npx antora antora-playbook.yml

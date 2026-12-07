@@ -17,3 +17,11 @@ updates:
       github-actions:
         patterns:
           - "*"
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "quarterly"
+    groups:
+      antora:
+        patterns:
+          - "*"
