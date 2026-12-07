@@ -207,16 +207,37 @@ Runtime behavior is controlled via JVM system properties and environment variabl
 |Property |Default |Description
 
 |`lazyval.testkit.maven-repo`
+|`<user-home>/.m2/lazyval-testkit/repository`
+|Folder where the testkit caches the jars it downloads. Keep it writable by you alone: a jar placed there ends up on
+the classpath of a scenario.
+
+|`lazyval.testkit.maven-local-repo`
 |`<user-home>/.m2/repository`
-|Absolute path to the folder where the testkit caches downloaded dependencies.
+|Maven's local repository. The testkit takes jars from it but never writes to it. An empty value turns it off.
 
 |`lazyval.testkit.maven-mirror`
 |`https://repo1.maven.org/maven2/`
-|Base URL of the Maven repository or mirror. Must expose the `maven2/` path so dependencies resolve as `<mirror>/<groupId>/<artifactId>/<version>/…`.
+|Base URL of the Maven repository or mirror, so dependencies resolve as `<mirror>/<groupId>/<artifactId>/<version>/…`.
+Must use `https` (plain `http` only for `localhost`) and must not contain credentials; use the environment variables
+below.
+
+|`lazyval.testkit.max-download-size`
+|`536870912` (512 MiB)
+|The largest download accepted, in bytes.
+
+|`lazyval.testkit.download-timeout`
+|`300` (5 minutes)
+|The longest one file may take to download, in seconds.
 
 |===
 
 CAUTION: The testkit mimics Maven for downloading and caching dependencies, but it does not read Maven-specific configuration files (`settings.xml`, `pom.xml`). If your environment blocks Maven Central or uses an internal registry (Nexus, Artifactory), override the defaults above.
+
+TIP: If your repository is only reachable over plain `http`, let Maven download the jar, e.g. with
+`mvn dependency:get -Dartifact=<groupId>:<artifactId>:<version>`; the testkit picks it up from Maven's local
+repository.
+
+TIP: On CI, add the testkit's cache folder to the cached paths, next to Maven's repository.
 
 === Environment variables
 
@@ -225,7 +246,8 @@ CAUTION: The testkit mimics Maven for downloading and caching dependencies, but 
 
 |`LAZYVAL_TESTKIT_MIRROR_USERNAME` +
 `LAZYVAL_TESTKIT_MIRROR_PASSWORD`
-|Basic-Auth credentials for the mirror. Required when the repository server does not allow anonymous access.
+|Basic-Auth credentials for the mirror configured in `lazyval.testkit.maven-mirror`, sent to no other server. Set
+both or neither.
 
 |===
 
