@@ -3,9 +3,9 @@
   "private": true,
   "description": "Antora toolchain for the Lazyval documentation site; see _documentation/README.adoc",
   "dependencies": {
-    "@antora/cli": "3.1.15",
+    "@antora/cli": "3.2.3",
     "@antora/collector-extension": "1.0.3",
-    "@antora/site-generator": "3.1.15",
+    "@antora/site-generator": "3.2.3",
     "@asciidoctor/tabs": "1.0.0-beta.6"
   }
 }
