@@ -208,8 +208,8 @@ Runtime behavior is controlled via JVM system properties and environment variabl
 
 |`lazyval.testkit.maven-repo`
 |`<user-home>/.m2/lazyval-testkit/repository`
-|Folder where the testkit caches the jars it downloads. Keep it writable by you alone: a jar placed there ends up on
-the classpath of a scenario.
+|Folder where the testkit caches the jars it downloads, apart from Maven's local repository. Keep it writable by you
+alone: a jar placed there ends up on the classpath of a scenario.
 
 |`lazyval.testkit.maven-local-repo`
 |`<user-home>/.m2/repository`
