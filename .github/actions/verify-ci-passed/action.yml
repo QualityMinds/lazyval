@@ -22,21 +22,31 @@ runs:
     - name: Check CI status
       id: check
       uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      env:
+        WORKFLOW_NAME: ${{ inputs.workflow-name }}
+        BRANCH: ${{ inputs.branch }}
       with:
         script: |
-          const workflowName = '${{ inputs.workflow-name }}';
-          const branch = '${{ inputs.branch }}';
+          const workflowName = process.env.WORKFLOW_NAME;
+          const branch = process.env.BRANCH;
+          const repoFullName = `${context.repo.owner}/${context.repo.repo}`;
 
+          // Only a push to this repository's branch counts. A pull request from a fork's branch of the same
+          // name also reports that branch as head_branch, so event and head repository are checked as well.
           const { data: workflows } = await github.rest.actions.listWorkflowRunsForRepo({
             owner: context.repo.owner,
             repo: context.repo.repo,
             branch: branch,
+            event: 'push',
+            head_sha: context.sha,
             per_page: 100
           });
 
           const ciRuns = workflows.workflow_runs.filter(run =>
             run.name === workflowName &&
-            run.head_sha === context.sha
+            run.event === 'push' &&
+            run.head_sha === context.sha &&
+            run.head_repository?.full_name === repoFullName
           );
 
           if (ciRuns.length === 0) {
