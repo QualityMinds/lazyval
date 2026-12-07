@@ -35,6 +35,7 @@ import java.util.regex.Pattern;
  * A jar is looked up in Maven's local repository first, then in the Testkit's own cache, and downloaded into
  * that cache last. Maven's local repository is only ever read: Maven takes any jar it finds there for one it
  * downloaded or installed itself and never checks it again, so nothing the Testkit fetched may end up in it.
+ * That is why the cache has to be a folder of its own, neither Maven's repository nor inside or around it.
  * <p>
  * A downloaded jar only reaches the cache once it has passed every check:
  * <ul>
@@ -159,7 +160,8 @@ class MavenResolver {
         var cacheRepo = getCacheRepo();
         var mavenRepo = getMavenLocalRepo();
 
-        if (mavenRepo != null && !isSameDirectory(mavenRepo, cacheRepo)) {
+        if (mavenRepo != null) {
+            requireSeparateRepositories(cacheRepo, mavenRepo);
             var mavenJar = findInLocalRepository(mavenRepo, groupId, artifactId, version);
             if (mavenJar.isFile()) {
                 var problem = problemWithCachedJar(mavenJar.toPath());
@@ -177,6 +179,7 @@ class MavenResolver {
             var problem = problemWithCachedJar(cachedJar.toPath());
             if (problem == null) {
                 logger.debug("Found in the Testkit's cache: {}", cachedJar);
+                deleteLeftoverDownloadsBeside(cacheRepo.toPath(), cachedJar.toPath());
                 return cachedJar;
             }
             logger.warn("Not using {} from the Testkit's cache ({}); downloading it again", cachedJar, problem);
@@ -184,8 +187,37 @@ class MavenResolver {
         return downloadToCache(cacheRepo, coord, groupId, artifactId, version);
     }
 
-    private static boolean isSameDirectory(File a, File b) {
-        return a.toPath().toAbsolutePath().normalize().equals(b.toPath().toAbsolutePath().normalize());
+    /**
+     * Fails if the Testkit's cache and Maven's local repository are the same folder, or one lies inside the
+     * other, links resolved: what the Testkit downloads would land in Maven's repository, where Maven takes it
+     * for its own.
+     */
+    private static void requireSeparateRepositories(File cacheRepo, File mavenRepo) {
+        var cache = withLinksResolved(cacheRepo.toPath());
+        var maven = withLinksResolved(mavenRepo.toPath());
+        if (cache.startsWith(maven) || maven.startsWith(cache)) {
+            throw new IllegalStateException(PROP_RESOLVER_REPO + " (" + cacheRepo + ") must not be Maven's local "
+                    + "repository (" + mavenRepo + "), nor lie inside it or contain it, since the Testkit writes into "
+                    + "its cache: point it to a folder of its own, or set " + PROP_RESOLVER_MAVEN_LOCAL_REPO
+                    + " to an empty value to stop reading Maven's repository");
+        }
+    }
+
+    /** {@code path} made absolute, with its links resolved as far as it exists. */
+    private static Path withLinksResolved(Path path) {
+        var absolute = path.toAbsolutePath().normalize();
+        var existing = absolute;
+        while (existing != null && !Files.exists(existing)) {
+            existing = existing.getParent();
+        }
+        if (existing == null) {
+            return absolute;
+        }
+        try {
+            return existing.toRealPath().resolve(existing.relativize(absolute));
+        } catch (IOException e) {
+            return absolute;
+        }
     }
 
     /**
@@ -199,12 +231,12 @@ class MavenResolver {
         } catch (IOException e) {
             return "it is not a readable jar: " + e.getMessage();
         }
-        var checksumFile = checksumFileOf(jar, LOCAL_CHECKSUM);
+        var checksumFile = checksumFileOf(jar);
         if (!Files.isRegularFile(checksumFile)) {
             return null;
         }
         try {
-            var recorded = LOCAL_CHECKSUM.parse(readAtMost(checksumFile, MAX_CHECKSUM_FILE_BYTES));
+            var recorded = LOCAL_CHECKSUM.parse(readAtMost(checksumFile));
             return recorded != null && recorded.equals(digest(jar, LOCAL_CHECKSUM))
                     ? null
                     : "it does not match " + checksumFile.getFileName();
@@ -260,7 +292,7 @@ class MavenResolver {
 
             moveIntoPlace(tempFile, target);
             // what the next lookup checks the cached jar against
-            writeAtomically(directory, checksumFileOf(target, LOCAL_CHECKSUM), digest(target, LOCAL_CHECKSUM));
+            writeAtomically(directory, checksumFileOf(target), digest(target, LOCAL_CHECKSUM));
             logger.debug("Downloaded and cached: {} ({} bytes)", target.getFileName(), Files.size(target));
             return target.toFile();
 
@@ -708,9 +740,9 @@ class MavenResolver {
         }
     }
 
-    private static String readAtMost(Path file, int limit) throws IOException {
+    private static String readAtMost(Path file) throws IOException {
         try (var input = Files.newInputStream(file)) {
-            return new String(input.readNBytes(limit), StandardCharsets.US_ASCII);
+            return new String(input.readNBytes(MavenResolver.MAX_CHECKSUM_FILE_BYTES), StandardCharsets.US_ASCII);
         }
     }
 
@@ -724,13 +756,37 @@ class MavenResolver {
         var current = repo;
         for (var segment : repo.relativize(directory)) {
             current = current.resolve(segment);
-            if (Files.isSymbolicLink(current)) {
-                throw new IOException(current + " is a symbolic link; the Testkit does not write through links in its cache");
-            }
+            requireNoLink(current);
             if (!Files.isDirectory(current, LinkOption.NOFOLLOW_LINKS)) {
-                Files.createDirectory(current);
+                try {
+                    Files.createDirectory(current);
+                } catch (FileAlreadyExistsException e) {
+                    // a concurrent resolution created it in the meantime, which is fine if it is a plain directory
+                    requireNoLink(current);
+                    if (!Files.isDirectory(current, LinkOption.NOFOLLOW_LINKS)) {
+                        throw new IOException(current + " is in the way of a directory of the Testkit's cache", e);
+                    }
+                }
             }
         }
+    }
+
+    private static void requireNoLink(Path path) throws IOException {
+        if (Files.isSymbolicLink(path)) {
+            throw new IOException(path + " is a symbolic link; the Testkit does not write through links in its cache");
+        }
+    }
+
+    /** Whether every directory from {@code repo} down to {@code directory} is a plain one, none of them a link. */
+    private static boolean isPlainDirectoryWithin(Path repo, Path directory) {
+        var current = repo;
+        for (var segment : repo.relativize(directory)) {
+            current = current.resolve(segment);
+            if (!Files.isDirectory(current, LinkOption.NOFOLLOW_LINKS)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -760,8 +816,8 @@ class MavenResolver {
 
     /**
      * Deletes the temporary files that downloads of {@code jarName}, and of its checksum, left in
-     * {@code directory} when their JVM was killed. A killed download leaves the jar missing, so the next run
-     * downloads it again and comes by here. A file of a JVM that still runs, this one included, is left alone.
+     * {@code directory} when their JVM was killed. A file of a JVM that still runs, this one included, is left
+     * alone.
      */
     private static void deleteLeftoverDownloads(Path directory, String jarName) {
         var names = List.of(jarName, jarName + "." + LOCAL_CHECKSUM.extension());
@@ -780,6 +836,18 @@ class MavenResolver {
             }
         } catch (IOException e) {
             logger.debug("Could not look for leftover downloads in {}", directory, e);
+        }
+    }
+
+    /**
+     * {@link #deleteLeftoverDownloads} for a jar found in the cache: once another JVM has downloaded it, nothing
+     * downloads it again, and the leftovers of one killed meanwhile would stay. Skipped where a directory on the
+     * way is a link, since what it deletes would then be outside the cache.
+     */
+    private static void deleteLeftoverDownloadsBeside(Path repo, Path jar) {
+        var directory = jar.getParent();
+        if (directory != null && isPlainDirectoryWithin(repo, directory)) {
+            deleteLeftoverDownloads(directory, jar.getFileName().toString());
         }
     }
 
@@ -809,8 +877,8 @@ class MavenResolver {
         }
     }
 
-    private static Path checksumFileOf(Path jar, ChecksumAlgorithm algorithm) {
-        return jar.resolveSibling(jar.getFileName() + "." + algorithm.extension());
+    private static Path checksumFileOf(Path jar) {
+        return jar.resolveSibling(jar.getFileName() + "." + MavenResolver.LOCAL_CHECKSUM.extension());
     }
 
     private static String digest(Path file, ChecksumAlgorithm algorithm) throws IOException {

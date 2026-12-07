@@ -10,8 +10,10 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
+import java.util.concurrent.Callable
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -389,6 +391,124 @@ class MavenResolverDownloadValidationSpec extends Specification {
         noFilesIn(cacheRepo)
     }
 
+    void "concurrent resolutions of artifacts sharing a new group all succeed"() {
+        given: 'many threads that start at once, each creating the same group directories'
+        def jar = jarBytes('concurrent')
+        answer = serving(jar, [sha1: sha1(jar)])
+        System.setProperty(MavenResolver.PROP_RESOLVER_MAVEN_LOCAL_REPO, '')
+        def threads = Executors.newFixedThreadPool(16)
+
+        when:
+        def failures = (1..10).collectMany { round ->
+            def start = new CountDownLatch(1)
+            def resolutions = (1..16).collect { artifact ->
+                threads.submit({
+                    start.await()
+                    new Dependency("resolver.concurrent.round${round}", "artifact${artifact}", '1.0').resolve()
+                } as Callable)
+            }
+            start.countDown()
+            resolutions.findResults { resolution ->
+                try {
+                    resolution.get()
+                    null
+                } catch (ExecutionException e) {
+                    e.cause.message
+                }
+            }
+        }
+
+        then:
+        failures == []
+
+        cleanup:
+        threads.shutdownNow()
+    }
+
+    void "a cache that #relation Maven's local repository is refused before anything is fetched"() {
+        given:
+        def (cache, maven) = repositories(relation)
+        System.setProperty(MavenResolver.PROP_RESOLVER_REPO, cache.toString())
+        System.setProperty(MavenResolver.PROP_RESOLVER_MAVEN_LOCAL_REPO, maven.toString())
+        def jar = jarBytes('overlapping')
+        answer = serving(jar, [sha1: sha1(jar)])
+
+        when:
+        new Dependency('resolver.validation', "overlapping-${relation.replace(' ', '-')}", '1.0').resolve()
+
+        then:
+        def e = thrown(IllegalStateException)
+        e.message.contains("must not be Maven's local repository")
+        e.message.contains(MavenResolver.PROP_RESOLVER_MAVEN_LOCAL_REPO)
+        requests.get() == 0
+        noFilesIn(cacheRepo)
+        noFilesIn(mavenRepo)
+
+        where:
+        relation << ['is', 'lies inside', 'contains', 'links to']
+    }
+
+    void "a cache next to Maven's local repository is fine, even with a name that starts the same"() {
+        given:
+        def maven = Files.createDirectories(mavenRepo.resolve('repository'))
+        def cache = mavenRepo.resolve('repository-cache')
+        System.setProperty(MavenResolver.PROP_RESOLVER_REPO, cache.toString())
+        System.setProperty(MavenResolver.PROP_RESOLVER_MAVEN_LOCAL_REPO, maven.toString())
+        def jar = jarBytes('next-to-maven')
+        answer = serving(jar, [sha1: sha1(jar)])
+
+        when:
+        def resolved = new Dependency('resolver.validation', 'next-to-maven', '1.0').resolve().first().toPath()
+
+        then:
+        resolved.startsWith(cache)
+        noFilesIn(maven)
+    }
+
+    void "temporary files of a killed JVM are deleted on a cache hit too"() {
+        given: 'a jar another JVM finished downloading, next to what a killed download of it left'
+        long gone = 999_999_999L
+        assert ProcessHandle.of(gone).isEmpty()
+        def jar = jarBytes('hit-leftovers')
+        def cached = place(cacheRepo, 'resolver.validation', 'hit-leftovers', '1.0', jar)
+        Files.writeString(cached.resolveSibling('hit-leftovers-1.0.jar.sha1'), sha1(jar))
+        def leftover = Files.write(cached.resolveSibling("hit-leftovers-1.0.jar.${gone}.1.tmp"), new byte[100])
+        def inProgress = Files.write(cached.resolveSibling("hit-leftovers-1.0.jar.${ProcessHandle.current().pid()}.2.tmp"), new byte[100])
+        and: 'a mirror that would fail every request'
+        answer = { HttpExchange exchange -> send(exchange, 500, new byte[0]) }
+        System.setProperty(MavenResolver.PROP_RESOLVER_MAVEN_LOCAL_REPO, '')
+
+        when:
+        def resolved = new Dependency('resolver.validation', 'hit-leftovers', '1.0').resolve().first().toPath()
+
+        then:
+        resolved == cached
+        requests.get() == 0
+        !Files.exists(leftover)
+        Files.exists(inProgress)
+    }
+
+    void "on a cache hit through a linked directory, nothing is deleted where the link points"() {
+        given: 'a cached jar whose artifact directory is a link to a folder outside the cache'
+        long gone = 999_999_999L
+        def elsewhere = Files.createDirectories(mavenRepo.resolve('elsewhere'))
+        def jar = jarBytes('linked-hit')
+        def outside = Files.write(Files.createDirectories(elsewhere.resolve('1.0')).resolve('linked-hit-1.0.jar'), jar)
+        Files.writeString(outside.resolveSibling('linked-hit-1.0.jar.sha1'), sha1(jar))
+        def foreign = Files.write(outside.resolveSibling("linked-hit-1.0.jar.${gone}.1.tmp"), new byte[10])
+        Files.createDirectories(cacheRepo.resolve('resolver/validation'))
+        Files.createSymbolicLink(cacheRepo.resolve('resolver/validation/linked-hit'), elsewhere)
+        answer = { HttpExchange exchange -> send(exchange, 500, new byte[0]) }
+        System.setProperty(MavenResolver.PROP_RESOLVER_MAVEN_LOCAL_REPO, '')
+
+        when:
+        new Dependency('resolver.validation', 'linked-hit', '1.0').resolve()
+
+        then:
+        requests.get() == 0
+        Files.exists(foreign)
+    }
+
     void "a redirect from #from to #to is #outcome"() {
         expect:
         MavenResolver.isFollowableRedirect(URI.create(from), URI.create(to)) == followed
@@ -716,6 +836,22 @@ class MavenResolverDownloadValidationSpec extends Specification {
             exchange.responseBody.withCloseable { it.write(body) }
         }
         exchange.close()
+    }
+
+    /** A cache and a Maven repository in {@code relation}, both inside the feature's two temporary directories. */
+    private List<Path> repositories(String relation) {
+        switch (relation) {
+            case 'is':
+                return [mavenRepo, mavenRepo]
+            case 'lies inside':
+                return [mavenRepo.resolve('lazyval-testkit'), mavenRepo]
+            case 'contains':
+                return [cacheRepo, Files.createDirectories(cacheRepo.resolve('repository'))]
+            case 'links to':
+                return [Files.createSymbolicLink(cacheRepo.resolve('alias'), mavenRepo), mavenRepo]
+            default:
+                throw new IllegalArgumentException(relation)
+        }
     }
 
     /** The message of {@code e} and of everything it carries along: causes and suppressed exceptions. */
