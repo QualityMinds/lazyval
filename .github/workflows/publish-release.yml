@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       releaseVersion:
-        description: 'Release version (leave empty for auto-increment)'
-        required: false
+        description: 'Release version (X.Y.Z)'
+        required: true
       developmentVersion:
-        description: 'Next development version (leave empty for auto-increment)'
+        description: 'Next development version (X.Y.Z-SNAPSHOT, leave empty for auto-increment)'
         required: false
 
 permissions:
@@ -75,7 +75,7 @@ jobs:
         run: |
           args=(-Darguments=-DskipTests -DreleaseVersion="$RELEASE_VERSION")
           [[ -n "$DEVELOPMENT_VERSION" ]] && args+=(-DdevelopmentVersion="$DEVELOPMENT_VERSION")
-          
+
           ./mvnw --batch-mode --no-transfer-progress release:prepare release:perform "${args[@]}"
         env:
           MAVEN_USERNAME: ${{ secrets.MAVEN_USERTOKEN_USERNAME }}
@@ -83,12 +83,10 @@ jobs:
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
       - name: Update version references
         working-directory: examples
-        env:
-          VERSION: ${{ github.event.inputs.releaseVersion }}
         run: |
-          ./update-lazyval-version.sh "$VERSION"
+          ./update-lazyval-version.sh "$RELEASE_VERSION"
           git add -A
           git diff --cached --quiet || {
-            git commit -m "[release] update example versions to release $VERSION"
+            git commit -m "[release] update example versions to release $RELEASE_VERSION"
             git push
           }
