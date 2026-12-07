@@ -17,12 +17,26 @@ permissions:
 env:
   JAVA_VERSION: '25'
   JAVA_DISTRIBUTION: 'temurin'
+  RELEASE_VERSION: ${{ github.event.inputs.releaseVersion }}
+  DEVELOPMENT_VERSION: ${{ github.event.inputs.developmentVersion }}
 
 jobs:
   verify-ci:
-    name: Verify Main
+    name: Pre Checks
     runs-on: ubuntu-latest
     steps:
+      - name: Validate version inputs
+        run: |
+          regex_release='^[0-9]+\.[0-9]+\.[0-9]+$'
+          regex_dev='^[0-9]+\.[0-9]+\.[0-9]+-SNAPSHOT$'
+          if [[ ! "$RELEASE_VERSION" =~ $regex_release ]]; then
+            echo "::error::releaseVersion must match $regex_release"
+            exit 1
+          fi
+          if [[ -n "$DEVELOPMENT_VERSION" && ! "$DEVELOPMENT_VERSION" =~ $regex_dev ]]; then
+            echo "::error::developmentVersion must match $regex_dev"
+            exit 1
+          fi
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Verify CI passed
@@ -59,23 +73,18 @@ jobs:
 
       - name: Run Maven Release and Publish to Maven Central
         run: |
-          RELEASE_ARGS="-Darguments=-DskipTests"
-          if [ -n "${{ github.event.inputs.releaseVersion }}" ]; then
-            RELEASE_ARGS="$RELEASE_ARGS -DreleaseVersion=${{ github.event.inputs.releaseVersion }}"
-          fi
-          if [ -n "${{ github.event.inputs.developmentVersion }}" ]; then
-            RELEASE_ARGS="$RELEASE_ARGS -DdevelopmentVersion=${{ github.event.inputs.developmentVersion }}"
-          fi
-
-          ./mvnw --batch-mode --no-transfer-progress \
-            release:prepare release:perform \
-            $RELEASE_ARGS
+          args=(-Darguments=-DskipTests -DreleaseVersion="$RELEASE_VERSION")
+          [[ -n "$DEVELOPMENT_VERSION" ]] && args+=(-DdevelopmentVersion="$DEVELOPMENT_VERSION")
+          
+          ./mvnw --batch-mode --no-transfer-progress release:prepare release:perform "${args[@]}"
         env:
           MAVEN_USERNAME: ${{ secrets.MAVEN_USERTOKEN_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.MAVEN_USERTOKEN_PASSPHRASE }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
       - name: Update version references
         working-directory: examples
+        env:
+          VERSION: ${{ github.event.inputs.releaseVersion }}
         run: |
           ./update-lazyval-version.sh "$VERSION"
           git add -A
@@ -83,5 +92,3 @@ jobs:
             git commit -m "[release] update example versions to release $VERSION"
             git push
           }
-        env:
-          VERSION: ${{ github.event.inputs.releaseVersion }}
