@@ -54,6 +54,31 @@ that explains it. A new rule needs:
 What a rule judges is looked up beforehand and handed to it as data — `PayloadLookup` and `CreatorLookup` say how —
 so a rule that needs a new fact gets it added there rather than looked up inside `validate`.
 
+## 🔒 Updating the Maven Version
+
+`./mvnw` builds the project, including the release, and checks the downloaded Maven against `distributionSha256Sum` in
+`.mvn/wrapper/maven-wrapper.properties`. A download with any other checksum fails.
+When you change `distributionUrl`, update `distributionSha256Sum` in the same change.
+
+The trusted checksum is the SHA-512 on the official [Maven download page](https://maven.apache.org/download.cgi).
+The wrapper only accepts a SHA-256, so it can't be copied over directly.
+Paste the SHA-512 of the `-bin.zip` from that page into the command below.
+It downloads the distribution from `distributionUrl`, checks it against your SHA-512, and prints the SHA-256 only if
+they match:
+
+```bash
+v=3.10.2
+sha512='paste the SHA-512 from https://maven.apache.org/download.cgi here'
+
+f=$(mktemp)
+curl -fsSL -o "$f" "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$v/apache-maven-$v-bin.zip" \
+  && echo "$sha512  $f" | sha512sum -c - \
+  && sha256sum "$f"
+rm -f "$f"
+```
+
+The check passes if it prints `OK`.
+
 ## 🤝 Support & Contact
 
 If you need help or have questions, feel free to open an [issue](https://github.com/QualityMinds/lazyval/issues).
