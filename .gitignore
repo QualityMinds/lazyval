@@ -14,9 +14,7 @@ out/
 # nektos/act artifact-upload folder
 .artifacts/
 
-# only needed when running Antora locally
-package.json
-package-lock.json
+# Antora toolchain, installed via npm ci
 node_modules
 
 # BSP

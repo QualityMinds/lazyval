@@ -7,7 +7,7 @@ Antora is used to convert Asciidoc files to HTML which is published to Github Pa
 .Prerequisites
 [source, bash]
 ----
-npm install @antora/cli@3.1 @antora/site-generator@3.1 @antora/collector-extension@1.0 @asciidoctor/tabs
+npm ci --ignore-scripts
 ----
 
 .Build
@@ -15,3 +15,29 @@ npm install @antora/cli@3.1 @antora/site-generator@3.1 @antora/collector-extensi
 ----
 npx antora antora-playbook.yml
 ----
+
+== Toolchain
+
+The Antora packages are pinned to exact versions in `package.json` and locked with their integrity hashes in `package-lock.json`.
+CI installs them with `npm ci`, so the published site is built from exactly the locked packages.
+
+To update by hand, change the versions in `package.json`, then run `npm install --package-lock-only --ignore-scripts` and commit both files.
+
+== UI bundle
+
+`ui/ui-bundle.zip` is a vendored copy of the https://gitlab.com/antora/antora-ui-default[Antora default UI].
+The project publishes no versioned releases, only the build of its latest commit, so the bundle is committed instead of being downloaded at build time.
+
+[horizontal]
+Source:: `bundle-stable` job artifact of antora-ui-default commit `ba324a80` (2026-12-03)
+SHA-256:: `bde9b8701c2c67dacf0ccc12c74051c3ccc318d58864af96c3515bf3c2730354`
+
+.Update
+[source, bash]
+----
+curl -fsSL -o _documentation/ui/ui-bundle.zip \
+  'https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/HEAD/raw/build/ui-bundle.zip?job=bundle-stable'
+sha256sum _documentation/ui/ui-bundle.zip
+----
+
+Review the upstream changes since the recorded commit, build the site locally, then update the source commit and SHA-256 above.

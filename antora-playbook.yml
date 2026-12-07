@@ -23,8 +23,8 @@ asciidoc:
 
 ui:
   bundle:
-    url: https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/HEAD/raw/build/ui-bundle.zip?job=bundle-stable
-    snapshot: false
+    # vendored Antora default UI; see _documentation/README.adoc for its origin and how to update it
+    url: ./_documentation/ui/ui-bundle.zip
   supplemental_files:
     # needed to get rid of stuff in the default template
     # map your custom header-content.hbs explicitly as a virtual file as simple "- path" will not work together
