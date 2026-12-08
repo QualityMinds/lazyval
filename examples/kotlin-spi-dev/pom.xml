@@ -14,7 +14,8 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <version.kotlin>2.3.0</version.kotlin>
+        <!-- The testkit can only go down to 2.2.x and not 2.1.x -->
+        <version.kotlin>2.2.21</version.kotlin>
         <version.lazyval>0.4.0</version.lazyval>
     </properties>
 
@@ -45,7 +46,7 @@
                         </execution>
                         <execution>
                             <id>test</id>
-                            <phase>test</phase>
+                            <phase>test-compile</phase>
                             <goals>
                                 <goal>test-compile</goal>
                             </goals>
