@@ -488,6 +488,13 @@ classpath rather than from source. Since the consuming module is a different com
 reachability bar applies to the whole chain: the type, its factory method or constructor, and the
 accessor for the payload.
 
+JDK types, such as `java.time.Year`, cannot be listed in `externalTypes` when javac compiles with `--release`, which
+is what Maven's `maven.compiler.release` and Gradle's `options.release` set. With that flag, javac reads JDK classes
+from the JDK's API description (`ct.sym`) rather than from their class files. That description holds only the public
+API, so Lazyval finds no backing field and rejects the type under <<payload>>. This holds for every `--release`
+value, including the version of the JDK running the build. Types from your own modules and from libraries are read
+from their class files and are not affected.
+
 For Kotlin that rules out `internal` *members* twice over. Beyond the objection under <<visibility>>,
 `internal` is scoped to the module that declares it. No configuration widens that scope, so the
 generated Kotlin cannot call such a member at all — reachability really is the problem here, unlike for

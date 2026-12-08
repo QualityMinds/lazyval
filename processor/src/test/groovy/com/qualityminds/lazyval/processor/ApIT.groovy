@@ -157,20 +157,33 @@ class ApIT extends Specification {
     }
 
     void "Warning is issued when @LazyvalConfiguration.externalTypes lists the same type twice"() {
-        given: 'a Quantity driver to ensure generation runs, plus a package-info that lists OptionalInt twice'
+        given: 'a Quantity driver to ensure generation runs, plus a package-info that lists the library type Points twice'
         def scenario = Scenario.Java.of(
                 "package-config-duplicate-external",
                 "scenarios/java/Quantity.java",
                 "scenarios/duplicateexternal/package-info.java")
+                .withJavaLibrary("scenarios/shared/Points.java")
                 .withDependencies(dependencyMapstruct)
 
         when:
         def result = testkitJava.run(projectDir, scenario)
 
-        then: 'the duplicate is reported once; dedup happens at the source so generators see Year only once'
+        then: 'the duplicate is reported once; dedup happens at the source so generators see Points only once'
         result instanceof Testresult.Java.SuccessWithWarnings
         ((Testresult.Java.SuccessWithWarnings) result).warnings().contains(
-                "Lazyval: Duplicate type 'java.time.Year' in @LazyvalConfiguration.externalTypes. It will only be processed once.")
+                "Lazyval: Duplicate type 'scenarios.shared.Points' in @LazyvalConfiguration.externalTypes. It will only be processed once.")
+    }
+
+    void "A JDK type cannot be an external type when javac compiles with --release"() {
+        given: 'java.time.Year as an external type; the Testkit compiles with --release, as most builds do'
+        def scenario = Scenario.Java.of(
+                "package-config-jdk-external",
+                "scenarios/java/Quantity.java",
+                "scenarios/jdkexternal/package-info.java")
+                .withDependencies(dependencyMapstruct)
+
+        expect: 'ct.sym holds only the public API of JDK classes, so Year shows no backing field'
+        testkitJava.run(projectDir, scenario) == new Testresult.Java.Failure(ERROR_NO_FIELD)
     }
 
     void "Error is issued when LazyvalConfiguration marks an local type of the current compilation unit as external"() {
