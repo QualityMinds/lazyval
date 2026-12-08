@@ -34,7 +34,8 @@ public interface Versions {
    public static final String LAZYVAL_JETBRAINS_ANNOTATIONS_VERSION = "${version.jetbrains-annotations}";
 
    /**
-    * The JVM bytecode target for the Toolchains.
+    * Lazyval's Java baseline: the JVM target a scenario is compiled for unless it sets another one, and the lowest
+    * it may set. Internal use only.
     */
-   public static final String LAZYVAL_JVM_TARGET = "${version.java}";
+   public static final int LAZYVAL_JVM_TARGET = ${version.java};
 }

@@ -1,5 +1,6 @@
 package com.qualityminds.lazyval.testkit.internal.toolchain.kotlin
 
+import com.qualityminds.lazyval.testkit.internal.Versions
 import com.qualityminds.lazyval.testkit.internal.toolchain.JavaLibrary
 import spock.lang.Specification
 import spock.lang.TempDir
@@ -80,7 +81,7 @@ class KspClassLoaderSpec extends Specification {
             file
         }
         def classes = tempDir.resolve("$name-classes")
-        JavaLibrary.compile(paths, [], classes)
+        JavaLibrary.compile(paths, [], classes, Versions.LAZYVAL_JVM_TARGET)
         classes
     }
 }

@@ -1,5 +1,7 @@
 package com.qualityminds.lazyval.testkit.internal.toolchain
 
+import com.qualityminds.lazyval.testkit.internal.Versions
+import spock.lang.Requires
 import spock.lang.Specification
 import spock.lang.TempDir
 
@@ -17,6 +19,8 @@ import java.nio.file.Path
  */
 class JavaLibrarySpec extends Specification {
 
+    private static final int BASELINE = Versions.LAZYVAL_JVM_TARGET
+
     @TempDir
     Path tempDir
 
@@ -25,7 +29,7 @@ class JavaLibrarySpec extends Specification {
         def outputDir = tempDir.resolve('library')
 
         expect:
-        JavaLibrary.compile([], [], outputDir).isEmpty()
+        JavaLibrary.compile([], [], outputDir, BASELINE).isEmpty()
 
         and: 'not even an empty output directory'
         !Files.exists(outputDir)
@@ -40,7 +44,7 @@ class JavaLibrarySpec extends Specification {
         def outputDir = tempDir.resolve('library')
 
         when:
-        def classpath = JavaLibrary.compile([source], [], outputDir)
+        def classpath = JavaLibrary.compile([source], [], outputDir, BASELINE)
 
         then:
         classpath == [outputDir.toFile()]
@@ -52,17 +56,39 @@ class JavaLibrarySpec extends Specification {
         def upstream = JavaLibrary.compile([write('src/upstream/Meters.java', '''
                 package upstream;
                 public record Meters(int value) { }
-                ''')], [], tempDir.resolve('upstream'))
+                ''')], [], tempDir.resolve('upstream'), BASELINE)
         def source = write('src/shared/Distance.java', '''
                 package shared;
                 public record Distance(upstream.Meters meters) { }
                 ''')
 
         when:
-        def classpath = JavaLibrary.compile([source], upstream, tempDir.resolve('library'))
+        def classpath = JavaLibrary.compile([source], upstream, tempDir.resolve('library'), BASELINE)
 
         then:
         Files.exists(classpath.first().toPath().resolve('shared/Distance.class'))
+    }
+
+    @Requires({ jvm.isJavaVersionCompatible(21) })
+    void "The library compiles for the JVM target it is given, API included"() {
+        given: 'a library using SequencedCollection, which JDK 21 added'
+        def source = write('src/shared/Stops.java', '''
+                package shared;
+                public record Stops(java.util.SequencedCollection<String> names) { }
+                ''')
+
+        when: 'compiled for 21'
+        def classpath = JavaLibrary.compile([source], [], tempDir.resolve('library21'), 21)
+
+        then: 'it compiles to Java 21 bytecode'
+        ClassFiles.majorVersion(classpath.first().toPath().resolve('shared/Stops.class')) == ClassFiles.majorVersionOf(21)
+
+        when: 'compiled for the baseline'
+        JavaLibrary.compile([source], [], tempDir.resolve('library17'), BASELINE)
+
+        then: 'javac does not find the newer JDK type'
+        def e = thrown(IllegalStateException)
+        e.message.contains('SequencedCollection')
     }
 
     void "A library that does not compile fails the run, naming the error"() {
@@ -73,7 +99,7 @@ class JavaLibrarySpec extends Specification {
                 ''')
 
         when:
-        JavaLibrary.compile([source], [], tempDir.resolve('library'))
+        JavaLibrary.compile([source], [], tempDir.resolve('library'), BASELINE)
 
         then:
         def e = thrown(IllegalStateException)
@@ -95,7 +121,7 @@ class JavaLibrarySpec extends Specification {
         control.errors.contains('annotation processing ran')
 
         when:
-        def classpath = JavaLibrary.compile([source], trap, tempDir.resolve('library'))
+        def classpath = JavaLibrary.compile([source], trap, tempDir.resolve('library'), BASELINE)
 
         then:
         notThrown(IllegalStateException)
@@ -128,7 +154,7 @@ class JavaLibrarySpec extends Specification {
                 }
                 ''')
         def trapDir = tempDir.resolve('trap')
-        def classpath = JavaLibrary.compile([processor], [], trapDir)
+        def classpath = JavaLibrary.compile([processor], [], trapDir, BASELINE)
         def services = trapDir.resolve('META-INF/services/javax.annotation.processing.Processor')
         Files.createDirectories(services.parent)
         Files.writeString(services, 'trap.Trap\n')

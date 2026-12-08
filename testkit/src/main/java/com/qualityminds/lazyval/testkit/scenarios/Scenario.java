@@ -4,6 +4,7 @@ package com.qualityminds.lazyval.testkit.scenarios;
 import com.qualityminds.lazyval.testkit.Testkit;
 import com.qualityminds.lazyval.testkit.dependencies.Dependency;
 import com.qualityminds.lazyval.testkit.internal.ClasspathResources;
+import com.qualityminds.lazyval.testkit.internal.Versions;
 import org.eclipse.collections.api.collection.ImmutableCollection;
 import org.eclipse.collections.api.map.ImmutableMap;
 
@@ -567,13 +568,15 @@ public sealed interface Scenario {
      *                       the jar of another module. Can be empty (optional) but must not contain null elements.
      * @param dependencies will be added to the classpath of the temporary project. Optional but must not contain null elements.
      * @param options will be added as a processor-option "lazyval.generators.disable" to the compilation. Optional but must not contain null elements.
+     * @param jvmTarget the Java version every compiler of the run targets, see {@link ScenarioFactory#withJvmTarget(int)}
      */
     record Descriptor(
             String name,
             ImmutableCollection<Path> sources,
             ImmutableCollection<Path> librarySources,
             ImmutableCollection<Dependency> dependencies,
-            ImmutableMap<String, String> options){
+            ImmutableMap<String, String> options,
+            int jvmTarget){
 
         /**
          * Creates a new Descriptor instance.
@@ -582,6 +585,9 @@ public sealed interface Scenario {
          *                       the jar of another module. Can be empty (optional) but must not contain null elements.
          * @param dependencies will be added to the classpath of the temporary project. Can be empty (optional) but must not contain null elements.
          * @param options will be added as a processor-option. Can be empty (optional).
+         * @param jvmTarget the Java version every compiler of the run targets: from Lazyval's baseline up to the
+         *                  version of the JDK running the tests
+         * @throws IllegalArgumentException if {@code jvmTarget} is outside that range
          */
         public Descriptor {
             Objects.requireNonNull(name);
@@ -596,6 +602,16 @@ public sealed interface Scenario {
             }
             for (Dependency d : dependencies) {
                 Objects.requireNonNull(d, "dependencies must not contain null elements");
+            }
+            if (jvmTarget < Versions.LAZYVAL_JVM_TARGET) {
+                throw new IllegalArgumentException("JVM target " + jvmTarget + " is below Lazyval's baseline "
+                        + Versions.LAZYVAL_JVM_TARGET + ", which is the lowest Java version Lazyval supports");
+            }
+            // javac comes from the JDK running the tests, and compiles for no newer Java than its own
+            var runningJdk = Runtime.version().feature();
+            if (jvmTarget > runningJdk) {
+                throw new IllegalArgumentException("JVM target " + jvmTarget + " is newer than the JDK running the tests ("
+                        + runningJdk + "), whose javac cannot compile for it");
             }
         }
     }

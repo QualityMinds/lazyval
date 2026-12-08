@@ -129,6 +129,33 @@ var scenario = Scenario.Kotlin.ofSingle("scenarios/edge/SharedPointsConfig.kt") 
 It works for `Scenario.Java` and `Scenario.Kotlin` alike. A library that does not compile fails the run, since it is a
 broken fixture rather than a result.
 
+==== JVM target
+
+A scenario compiles for Lazyval's baseline, Java 17, whatever JDK runs the tests. That is the oldest Java a consumer of
+your generator can be on, so generated code that needs a newer Java's syntax or JDK API fails the run. Every compiler
+in the run gets the same target:
+
+* javac `--release`, for the scenario, its library and, in the Kotlin toolchain, the Java sources KSP generated;
+* kotlinc `-jvm-target` and `-Xjdk-release`, so Kotlin code is also checked against that version's JDK API;
+* KSP's JVM target.
+
+If your generator needs a newer Java, for example because its framework requires Java 21, raise the target with
+`withJvmTarget(...)`:
+
+[source, java]
+----
+var scenario = Scenario.Java.isbn()
+    .withDependencies(myDependency)
+    .withJvmTarget(21);
+----
+
+The target can be anything from 17 up to the version of the JDK running the tests. A dependency compiled for a newer
+Java does not need a higher target by itself: javac reads its class files at any target and fails only when code uses
+API or syntax that the target lacks.
+
+The target is set per scenario rather than taken from your build. Your build's target says what your generator is
+compiled for. The scenario stands for what its consumers compile, and that can be older.
+
 ==== Generators of the same dependency
 
 Lazyval runs every generator whose `requiredClasspath()` the scenario's dependencies satisfy. So a dependency you add
