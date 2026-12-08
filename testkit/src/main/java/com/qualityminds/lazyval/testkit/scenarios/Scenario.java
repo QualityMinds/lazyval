@@ -9,6 +9,7 @@ import org.eclipse.collections.api.map.ImmutableMap;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 
@@ -569,8 +570,8 @@ public sealed interface Scenario {
      */
     record Descriptor(
             String name,
-            ImmutableCollection<File> sources,
-            ImmutableCollection<File> librarySources,
+            ImmutableCollection<Path> sources,
+            ImmutableCollection<Path> librarySources,
             ImmutableCollection<Dependency> dependencies,
             ImmutableMap<String, String> options){
 
@@ -587,10 +588,10 @@ public sealed interface Scenario {
             Objects.requireNonNull(sources);
             Objects.requireNonNull(librarySources);
             Objects.requireNonNull(dependencies);
-            for (File f : sources) {
+            for (Path f : sources) {
                 Objects.requireNonNull(f, "sources must not contain null elements");
             }
-            for (File f : librarySources) {
+            for (Path f : librarySources) {
                 Objects.requireNonNull(f, "librarySources must not contain null elements");
             }
             for (Dependency d : dependencies) {
@@ -608,7 +609,7 @@ public sealed interface Scenario {
      * @return file pointing to the source file resource
      * @throws RuntimeException if the resource could not be found or loaded.
      */
-    static File loadSource(String resource) {
+    static Path loadSource(String resource) {
         var classloader = Thread.currentThread().getContextClassLoader();
         var resourceUrl = classloader.getResource(resource);
         if (resourceUrl == null) {
@@ -620,7 +621,7 @@ public sealed interface Scenario {
             // Loose file (Maven/IDE running tests directly from target/test-classes) → return the
             // real path. JavaCompiler reads it where it sits; no copy needed.
             if (!"jar".equals(uri.getScheme())) {
-                return new File(uri);
+                return new File(uri).toPath();
             }
 
             // JAR-packaged (Failsafe shading the testkit consumer, or the testkit itself being run
@@ -632,7 +633,7 @@ public sealed interface Scenario {
             File tempFile = new File(tempDir, fileName);
             tempFile.deleteOnExit();
             Files.write(tempFile.toPath(), ClasspathResources.readBytes(resource));
-            return tempFile;
+            return tempFile.toPath();
         } catch (Exception e) {
             throw new RuntimeException("Failed to load resource: " + resource, e);
         }

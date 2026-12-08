@@ -13,6 +13,8 @@
     <packaging>pom</packaging>
 
     <properties>
+        <!-- downgrade Kotlin to test older versions -->
+        <version.kotlin>2.3.21</version.kotlin>
         <!-- test-only modules should never be installed/deployed -->
         <maven.install.skip>true</maven.install.skip>
         <maven.deploy.skip>true</maven.deploy.skip>

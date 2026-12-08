@@ -8,11 +8,7 @@ import org.eclipse.collections.api.list.ImmutableList;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.EnumMap;
-import java.util.Map;
-import java.util.SortedSet;
-import java.util.TreeSet;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -20,8 +16,9 @@ import java.util.stream.Collectors;
  * {@link Step#KSP} → {@link Step#KOTLINC} → {@link Step#JAVAC}. Each step depends on the previous one
  * succeeding; the pipeline short-circuits on the first failure.
  * <p>
- * Holds an open {@link java.net.URLClassLoader} for KSP symbol-processor SPI discovery. Callers must
- * {@link #close()} the toolchain (or use try-with-resources) to release the file handles.
+ * The steps take KSP and the compiler from {@link KotlinToolchainLoaders}, not from the test classpath. A toolchain
+ * instance opens one class loader of its own, the processor loader of {@link KspStep}. Callers must
+ * {@link #close()} the toolchain (or use try-with-resources) to release its file handles.
  * <p>
  * The toolchain layout — where KSP writes Java sources, Kotlin sources and resources — is exposed via
  * the static helpers {@link #kspJavaOutputDir}, {@link #kspKotlinOutputDir} and
@@ -115,6 +112,15 @@ public class KotlinToolchain implements AutoCloseable {
         kspStep.close();
     }
 
+    /**
+     * Prepares a run of the scenario in {@code projectDir}: resolves what the scenario compiles against and compiles
+     * its library.
+     *
+     * @param classLoader        parent of {@link KspStep}'s processor loader
+     * @param projectDir         where the run writes its sources, classes and caches
+     * @param scenarioDescriptor what to compile
+     * @return a toolchain to {@link #run()} and then {@link #close()}
+     */
     public static KotlinToolchain create(
             ClassLoader classLoader,
             Path projectDir,
@@ -125,7 +131,7 @@ public class KotlinToolchain implements AutoCloseable {
         scenarioDescriptor.dependencies().stream().map(Dependency::resolve).forEach(deps -> libraryClasspath.addAll(deps.toSet()));
         var library = JavaLibrary.compile(scenarioDescriptor.librarySources().toList(), libraryClasspath, layout.libraryClasses());
         var kspStep = KspStep.create(classLoader, layout, scenarioDescriptor, library, logCollector);
-        var kotlinStep = KotlinCompileStep.create(classLoader, layout, scenarioDescriptor, library, logCollector);
+        var kotlinStep = KotlinCompileStep.create(layout, scenarioDescriptor, library, logCollector);
         var javaStep = JavaCompileStep.create(layout, scenarioDescriptor, library, logCollector);
         return new KotlinToolchain(kspStep, kotlinStep, javaStep, logCollector, layout);
     }

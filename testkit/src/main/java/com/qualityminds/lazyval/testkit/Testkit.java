@@ -148,6 +148,12 @@ public sealed abstract class Testkit<S extends Scenario, R extends Testresult, A
 
     /**
      * Prepares the testkit to be run with the KSP2 processor.
+     *
+     * <p>To test a generator, the test classpath needs Lazyval's KSP2 processor ({@code lazyval-ksp}) and
+     * the generator, registered in {@code META-INF/services} as for any consuming project. Give the
+     * scenario the dependencies the generator's {@code requiredClasspath()} asks for, see
+     * {@link ScenarioFactory#withDependencies}; without them, Lazyval skips the generator by design.</p>
+     *
      * @return a Kotlin-testkit instance
      * @throws IllegalStateException if Lazyvals KSP2 processor is not on the classpath.
      */
@@ -223,7 +229,7 @@ public sealed abstract class Testkit<S extends Scenario, R extends Testresult, A
      * </ul>
      * <p>
      * In contrast to Javac, which includes the annotation processing, KSP2 is not a Kotlin compiler plugin and runs
-     * in a separate process before the actual compilation.
+     * as a separate step before the actual compilation.
      * Hence, the testkit also runs the compiler to check if the generated code is correct.
      */
     public static final class Kotlin extends Testkit<Scenario.Kotlin, Testresult.Kotlin, Approval.ForKotlin> {

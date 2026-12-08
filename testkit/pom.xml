@@ -42,36 +42,27 @@
             <artifactId>java-diff-utils</artifactId>
             <version>${version.diff-utils}</version>
         </dependency>
+        <dependency>
+            <groupId>org.jetbrains.kotlin</groupId>
+            <artifactId>kotlin-build-tools-api</artifactId>
+            <version>${version.kotlin}</version>
+        </dependency>
         <!-- The following Dependencies are used to set up a KSP2 and Kotlin compiler toolchain in the testkit -->
+
         <dependency>
             <!-- needs to be explicitly defined because otherwise it is just a runtime dep -->
             <groupId>com.google.devtools.ksp</groupId>
             <artifactId>symbol-processing-api</artifactId>
             <version>${version.ksp}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.jetbrains.kotlin</groupId>
-            <artifactId>kotlin-compiler-embeddable</artifactId>
-            <version>${version.kotlin}</version>
-        </dependency>
-        <dependency>
-            <!-- currently experimental only -->
-            <!-- see https://github.com/Kotlin/KEEP/blob/build-tools-api/proposals/extensions/build-tools-api.md -->
-            <groupId>org.jetbrains.kotlin</groupId>
-            <artifactId>kotlin-build-tools-impl</artifactId>
-            <version>${version.kotlin}</version>
+            <!-- shipped by lazyval-ksp already -->
+            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>com.google.devtools.ksp</groupId>
             <artifactId>symbol-processing-common-deps</artifactId>
             <version>${version.ksp}</version>
         </dependency>
-        <dependency>
-            <!-- see https://github.com/google/ksp/blob/fd792aff8eb155f300a80b70855c862388331284/docs/ksp2entrypoints.md -->
-            <groupId>com.google.devtools.ksp</groupId>
-            <artifactId>symbol-processing-aa-embeddable</artifactId>
-            <version>${version.ksp}</version>
-        </dependency>
+
         <!-- Test Dependencies -->
         <dependency>
             <groupId>org.slf4j</groupId>

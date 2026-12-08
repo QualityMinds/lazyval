@@ -170,7 +170,7 @@ public class JavaToolchain implements AutoCloseable {
             fileManager.setLocation(StandardLocation.CLASS_PATH, additionalClasspath);
         }
 
-        var compilationUnits = fileManager.getJavaFileObjects(scenarioDescriptor.sources().toArray(new File[]{}));
+        var compilationUnits = fileManager.getJavaFileObjectsFromPaths(scenarioDescriptor.sources().toList());
 
         var processorOptions = scenarioDescriptor.options()
                 .keyValuesView()

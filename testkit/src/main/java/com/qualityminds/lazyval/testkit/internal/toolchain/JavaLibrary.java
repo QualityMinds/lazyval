@@ -34,7 +34,7 @@ public final class JavaLibrary {
      * @return the classpath entries the library adds: {@code outputDir}, or none for an empty library
      * @throws IllegalStateException if the library does not compile
      */
-    public static List<File> compile(Collection<File> sources, List<File> classpath, Path outputDir) {
+    public static List<File> compile(Collection<Path> sources, List<File> classpath, Path outputDir) {
         if (sources.isEmpty()) {
             return List.of();
         }
@@ -43,7 +43,7 @@ public final class JavaLibrary {
         try (var fileManager = compiler.getStandardFileManager(diagnostics, Locale.ROOT, null)) {
             fileManager.setLocation(StandardLocation.CLASS_OUTPUT, List.of(Files.createDirectories(outputDir).toFile()));
             fileManager.setLocation(StandardLocation.CLASS_PATH, classpath);
-            var compilationUnits = fileManager.getJavaFileObjectsFromFiles(sources);
+            var compilationUnits = fileManager.getJavaFileObjectsFromPaths(sources);
             var compiled = compiler.getTask(null, fileManager, diagnostics, List.of("-proc:none"), null, compilationUnits)
                     .call();
             if (!Boolean.TRUE.equals(compiled)) {
