@@ -5,10 +5,11 @@ import com.qualityminds.lazyval.testkit.Testkit
 import com.qualityminds.lazyval.testkit.Testresult
 import com.qualityminds.lazyval.testkit.dependencies.Dependency
 import com.qualityminds.lazyval.testkit.scenarios.Scenario
-import org.eclipse.collections.api.factory.Lists
 import spock.lang.*
 
 import java.nio.file.Path
+
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
 
 @Title("Kotlin Symbol Processor")
 class KspIT extends Specification {
@@ -94,7 +95,7 @@ class KspIT extends Specification {
 
     void "does not generate anything when classpath is empty"() {
         expect:
-        testkitKotlin.run(projectDir, Scenario.Kotlin.isbn()) == new Testresult.Kotlin.NothingGenerated()
+        testkitKotlin.run(projectDir, Scenario.Kotlin.isbn()) == Testresult.Kotlin.NothingGenerated.noActiveGenerator()
     }
 
     void "does not generate anything when generator is disabled"() {
@@ -104,7 +105,7 @@ class KspIT extends Specification {
                 .withDisabledGenerators(StockGeneratorIds.MAPSTRUCT)
 
         expect:
-        testkitKotlin.run(projectDir, scenario) == new Testresult.Kotlin.NothingGenerated()
+        testkitKotlin.run(projectDir, scenario) == Testresult.Kotlin.NothingGenerated.noActiveGenerator()
     }
 
     @Unroll("#scenario.name() fails with '#error'")
@@ -215,8 +216,8 @@ class KspIT extends Specification {
         Scenario.Kotlin.ofSingle("scenarios/edge/IsbnNotFinal.kt")                        | "Lazyval: Value Types should not be extendable, hence the class should be final."
         Scenario.Kotlin.ofSingle("scenarios/edge/QuantityMutable.kt")                     | "Lazyval: Value Types should be immutable, hence the payload property should be final (val)."
         expected = warning != null
-                ? new Testresult.Kotlin.SuccessWithWarnings(Lists.immutable.of(GENERATED_MAPSTRUCT_MAPPER_NAME), Lists.immutable.of(warning))
-                : new Testresult.Kotlin.Success(GENERATED_MAPSTRUCT_MAPPER_NAME)
+                ? new Testresult.Kotlin.Success(javaSource("test/$GENERATED_MAPSTRUCT_MAPPER_NAME")).withWarnings(warning)
+                : new Testresult.Kotlin.Success(javaSource("test/$GENERATED_MAPSTRUCT_MAPPER_NAME"))
         message = warning != null
                 ? "succeeds with warning '$warning'"
                 : "succeeds"
@@ -240,26 +241,26 @@ class KspIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_MAPSTRUCT_MAPPER_NAME, shim)
+        result == new Testresult.Kotlin.Success(javaSource("test/$GENERATED_MAPSTRUCT_MAPPER_NAME"), shim)
 
         where:
         scenario                                                             | shim
         // Public constructor and property on both halves: the plainest route there is.
-        Scenario.Kotlin.ofSingle("scenarios/edge/ValueClassPayload.kt")      | "ValueClassPayloadJvmAccess.kt"
+        Scenario.Kotlin.ofSingle("scenarios/edge/ValueClassPayload.kt")      | kotlinSource("scenarios/edge/ValueClassPayloadJvmAccess.kt")
         // UInt keeps its property and constructor internal to the stdlib, so this one can only go
         // through the toInt()/toUInt() conversion pair — and it is a classpath declaration besides.
-        Scenario.Kotlin.ofSingle("scenarios/edge/UnsignedPayload.kt")        | "UnsignedPayloadJvmAccess.kt"
+        Scenario.Kotlin.ofSingle("scenarios/edge/UnsignedPayload.kt")        | kotlinSource("scenarios/edge/UnsignedPayloadJvmAccess.kt")
         // The value class hides its constructor behind a validating factory, which the shim has to use
         // rather than construct around.
-        Scenario.Kotlin.ofSingle("scenarios/edge/ValueClassWithFactory.kt")  | "ValueClassWithFactoryJvmAccess.kt"
+        Scenario.Kotlin.ofSingle("scenarios/edge/ValueClassWithFactory.kt")  | kotlinSource("scenarios/edge/ValueClassWithFactoryJvmAccess.kt")
         // ...and where an init block does the validating, the constructor is the enforcing route, so
         // no factory is needed at all.
-        Scenario.Kotlin.ofSingle("scenarios/edge/ValueClassInitBlock.kt")    | "ValueClassInitBlockJvmAccess.kt"
+        Scenario.Kotlin.ofSingle("scenarios/edge/ValueClassInitBlock.kt")    | kotlinSource("scenarios/edge/ValueClassInitBlockJvmAccess.kt")
         // Transitive: Outer wraps Inner wraps Long, and the JVM flattens all of it to a long.
-        Scenario.Kotlin.ofSingle("scenarios/edge/NestedValueClassPayload.kt")| "NestedValueClassPayloadJvmAccess.kt"
+        Scenario.Kotlin.ofSingle("scenarios/edge/NestedValueClassPayload.kt")| kotlinSource("scenarios/edge/NestedValueClassPayloadJvmAccess.kt")
         // The testkit's own predefined scenario, so external SPI implementers inherit a shape that is
         // known to work rather than one that only ever ran here.
-        Scenario.Kotlin.valueClassPayload()                                  | "TemperatureJvmAccess.kt"
+        Scenario.Kotlin.valueClassPayload()                                  | kotlinSource("scenarios/kotlin/TemperatureJvmAccess.kt")
     }
 
     void "Warning is issued when package is not configured in any way"() {
@@ -273,7 +274,7 @@ class KspIT extends Specification {
 
         then: 'warning is issued'
         def expectedWarning = "Lazyval: Neither configuration for 'lazyval.generators.basePackage' nor 'lazyval.mapstruct.package' is set. Falling back to package of first element: 'scenarios.kotlin'"
-        result == new Testresult.Kotlin.SuccessWithWarnings(Lists.immutable.of("LazyvalMapper.java"), Lists.immutable.of(expectedWarning))
+        result == new Testresult.Kotlin.Success(javaSource("scenarios/kotlin/LazyvalMapper.java")).withWarnings(expectedWarning)
     }
 
     void "Error is issued when multiple LazyvalConfigurations are present"() {

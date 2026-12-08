@@ -9,6 +9,8 @@ import java.nio.file.Path
 
 import static com.qualityminds.lazyval.processor.APSpringDataStores.*
 
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+
 /**
  * The rules for user-supplied converters (`lazyval.springdata.<store>.converters`).
  *
@@ -43,7 +45,7 @@ class ApSpringDataConverterRulesIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(GENERATED_FILE)
+        result == new Testresult.Java.Success(javaSource(GENERATED_AT_DEFAULT))
 
         and: 'the converter and the marker comment naming its option are both present'
         generatedAtDefaultLocation().contains("new ${fqn('ValidConverter')}()")
@@ -63,7 +65,7 @@ class ApSpringDataConverterRulesIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(GENERATED_FILE)
+        result == new Testresult.Java.Success(javaSource(GENERATED_AT_DEFAULT))
 
         and:
         generatedAtDefaultLocation().contains("new ${fqn('ValidConverter')}()")
@@ -84,7 +86,7 @@ class ApSpringDataConverterRulesIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(GENERATED_FILE)
+        result == new Testresult.Java.Success(javaSource("scenarios/converters/$GENERATED_FILE"))
 
         and:
         testkitJava.generatedSourcePath(projectDir, "scenarios/converters/$GENERATED_FILE").toFile().text
@@ -204,7 +206,7 @@ class ApSpringDataConverterRulesIT extends Specification {
         then: 'the build succeeds — an unused option must never break a build'
         result instanceof Testresult.Java.SuccessWithWarnings
         def success = result as Testresult.Java.SuccessWithWarnings
-        success.generatedFiles().contains(GENERATED_FILE)
+        success.generatedFiles().contains(javaSource(GENERATED_AT_DEFAULT))
 
         and: 'the warning names the option and the store it was meant for'
         success.warnings().any {

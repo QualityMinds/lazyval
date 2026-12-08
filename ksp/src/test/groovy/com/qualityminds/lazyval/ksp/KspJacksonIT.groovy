@@ -5,14 +5,14 @@ import com.qualityminds.lazyval.testkit.Testkit
 import com.qualityminds.lazyval.testkit.Testresult
 import com.qualityminds.lazyval.testkit.dependencies.Dependency
 import com.qualityminds.lazyval.testkit.scenarios.Scenario
-import org.eclipse.collections.api.factory.Lists
 import spock.lang.Shared
 import spock.lang.Specification
 import spock.lang.TempDir
 import spock.lang.Title
 
-import java.nio.file.Files
 import java.nio.file.Path
+
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
 
 @Title("KSP Generator Integration - Jackson")
 class KspJacksonIT extends Specification {
@@ -62,7 +62,7 @@ class KspJacksonIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then: 'no warning is issued'
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME_2)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/custom/$GENERATED_FILE_NAME_2"), serviceLoader(GENERATED_SERVICELOADER_JACKSON_2))
 
         and: 'file is at correct package'
         testkitKotlin.generatedKotlinSourcePath(projectDir, "test/custom/$GENERATED_FILE_NAME_2").toFile().exists()
@@ -76,10 +76,10 @@ class KspJacksonIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME_2)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/$GENERATED_FILE_NAME_2"), serviceLoader(GENERATED_SERVICELOADER_JACKSON_2))
 
         and: 'doesnt contain @Generated'
-        !Files.readString(testkitKotlin.generatedKotlinSourcePath(projectDir, "test/$GENERATED_FILE_NAME_2")).contains("@Generated")
+        !result.content(kotlinSource("test/$GENERATED_FILE_NAME_2")).contains("@Generated")
     }
 
     void "Jackson 3.x with combined Scenarios"(){
@@ -110,7 +110,7 @@ class KspJacksonIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then: 'no warning is issued'
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME_3)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/custom/$GENERATED_FILE_NAME_3"), serviceLoader(GENERATED_SERVICELOADER_JACKSON_3))
 
         and: 'file is at correct package'
         testkitKotlin.generatedKotlinSourcePath(projectDir, "test/custom/$GENERATED_FILE_NAME_3").toFile().exists()
@@ -124,10 +124,10 @@ class KspJacksonIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME_3)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/$GENERATED_FILE_NAME_3"), serviceLoader(GENERATED_SERVICELOADER_JACKSON_3))
 
         and: 'doesnt contain @Generated'
-        !Files.readString(testkitKotlin.generatedKotlinSourcePath(projectDir, "test/$GENERATED_FILE_NAME_3")).contains("@Generated")
+        !result.content(kotlinSource("test/$GENERATED_FILE_NAME_3")).contains("@Generated")
     }
 
     void "every primitive payload produces a #generatedFile that compiles"(){
@@ -138,12 +138,12 @@ class KspJacksonIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(generatedFile)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/$generatedFile"), serviceLoader(services))
 
         where:
-        databind                     | core                     | generatedFile
-        dependencyJackson_2_Databind | dependencyJackson_2_Core | GENERATED_FILE_NAME_2
-        dependencyJackson_3_Databind | dependencyJackson_3_Core | GENERATED_FILE_NAME_3
+        databind                     | core                     | generatedFile         | services
+        dependencyJackson_2_Databind | dependencyJackson_2_Core | GENERATED_FILE_NAME_2 | GENERATED_SERVICELOADER_JACKSON_2
+        dependencyJackson_3_Databind | dependencyJackson_3_Core | GENERATED_FILE_NAME_3 | GENERATED_SERVICELOADER_JACKSON_3
     }
 
     void "a char payload is passed to the matched char factory, not to its nullable overload (#generatedFile)"(){
@@ -155,12 +155,12 @@ class KspJacksonIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then: 'a call bound to of(Char?) would not compile'
-        result == new Testresult.Kotlin.Success(generatedFile)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/$generatedFile"), serviceLoader(services))
 
         where:
-        databind                     | core                     | generatedFile
-        dependencyJackson_2_Databind | dependencyJackson_2_Core | GENERATED_FILE_NAME_2
-        dependencyJackson_3_Databind | dependencyJackson_3_Core | GENERATED_FILE_NAME_3
+        databind                     | core                     | generatedFile         | services
+        dependencyJackson_2_Databind | dependencyJackson_2_Core | GENERATED_FILE_NAME_2 | GENERATED_SERVICELOADER_JACKSON_2
+        dependencyJackson_3_Databind | dependencyJackson_3_Core | GENERATED_FILE_NAME_3 | GENERATED_SERVICELOADER_JACKSON_3
     }
 
     void "When Jackson 2 and 3 are active are warning is issued"(){
@@ -177,6 +177,7 @@ class KspJacksonIT extends Specification {
 
         then: 'no warning is issued'
 
-        result == new Testresult.Kotlin.SuccessWithWarnings(Lists.immutable.of(GENERATED_FILE_NAME_2, GENERATED_FILE_NAME_3), Lists.immutable.of(expectedWarning))
+        result == new Testresult.Kotlin.Success(kotlinSource("test/$GENERATED_FILE_NAME_2"), kotlinSource("test/$GENERATED_FILE_NAME_3"),
+                serviceLoader(GENERATED_SERVICELOADER_JACKSON_2), serviceLoader(GENERATED_SERVICELOADER_JACKSON_3)).withWarnings(expectedWarning)
     }
 }

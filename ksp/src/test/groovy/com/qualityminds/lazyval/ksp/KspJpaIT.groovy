@@ -9,6 +9,8 @@ import spock.lang.*
 
 import java.nio.file.Path
 
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+
 @Title("KSP Generator Integration - JPA")
 class KspJpaIT extends Specification {
 
@@ -51,7 +53,7 @@ class KspJpaIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then: 'no warning is issued'
-        result == new Testresult.Kotlin.Success("QuantityAttributeConverter.kt")
+        result == new Testresult.Kotlin.Success(kotlinSource("test/custom/QuantityAttributeConverter.kt"))
 
         and: 'file is at correct package'
         testkitKotlin.generatedKotlinSourcePath(projectDir, "test/custom/QuantityAttributeConverter.kt").toFile().exists()
@@ -82,7 +84,7 @@ class KspJpaIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then: 'the type is accepted and a converter is generated for the remaining property'
-        result == new Testresult.Kotlin.Success(converter)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/boundary/persistence/jpa/$converter"))
 
         where:
         placement              | source                                             | converter

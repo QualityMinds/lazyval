@@ -9,6 +9,8 @@ import java.nio.file.Path
 
 import static com.qualityminds.lazyval.ksp.KspSpringDataStores.*
 
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+
 /**
  * The rules for user-supplied converters (`lazyval.springdata.<store>.converters`).
  *
@@ -43,7 +45,7 @@ class KspSpringDataConverterRulesIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE)
+        result == new Testresult.Kotlin.Success(kotlinSource(GENERATED_AT_DEFAULT))
 
         and: 'the converter and the marker comment naming its option are both present'
         generatedAtDefaultLocation().contains("${fqn('ValidConverter')}()")
@@ -63,7 +65,7 @@ class KspSpringDataConverterRulesIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE)
+        result == new Testresult.Kotlin.Success(kotlinSource(GENERATED_AT_DEFAULT))
 
         and:
         generatedAtDefaultLocation().contains("${fqn('ValidConverter')}()")
@@ -83,7 +85,7 @@ class KspSpringDataConverterRulesIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE)
+        result == new Testresult.Kotlin.Success(kotlinSource(GENERATED_AT_DEFAULT))
 
         and:
         generatedAtDefaultLocation().contains("${fqn('NonPublicConverter')}()")
@@ -189,7 +191,7 @@ class KspSpringDataConverterRulesIT extends Specification {
         then: 'the build succeeds — an unused option must never break a build'
         result instanceof Testresult.Kotlin.SuccessWithWarnings
         def success = result as Testresult.Kotlin.SuccessWithWarnings
-        success.generatedFiles().contains(GENERATED_FILE)
+        success.generatedFiles().contains(kotlinSource(GENERATED_AT_DEFAULT))
 
         and: 'the warning names the option and the store it was meant for'
         success.warnings().any {

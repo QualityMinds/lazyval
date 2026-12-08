@@ -10,8 +10,9 @@ import spock.lang.Specification
 import spock.lang.TempDir
 import spock.lang.Title
 
-import java.nio.file.Files
 import java.nio.file.Path
+
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
 
 @Title("KSP Generator Integration - JSON-B")
 class KspJsonbIT extends Specification {
@@ -59,7 +60,7 @@ class KspJsonbIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then: 'no warning is issued'
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/custom/$GENERATED_FILE_NAME"))
 
         and: 'file is at correct package'
         testkitKotlin.generatedKotlinSourcePath(projectDir, "test/custom/$GENERATED_FILE_NAME").toFile().exists()
@@ -109,7 +110,7 @@ class KspJsonbIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then: 'only adapters file is generated'
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/$GENERATED_FILE_NAME"))
 
         and: 'ContextResolver file is not generated'
         !testkitKotlin.generatedKotlinSourcePath(projectDir, "test/$GENERATED_RESOLVER_FILE_NAME").toFile().exists()
@@ -124,7 +125,7 @@ class KspJsonbIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then: 'only the adapters file is generated — the LazyvalJsonbAdapters itself becomes the customizer'
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/$GENERATED_FILE_NAME"))
 
         and: 'no ContextResolver is emitted (avoids registering the same adapters twice in Quarkus REST)'
         !testkitKotlin.generatedKotlinSourcePath(projectDir, "test/$GENERATED_RESOLVER_FILE_NAME").toFile().exists()
@@ -140,7 +141,7 @@ class KspJsonbIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then: 'Quarkus wins: only adapters file is generated, no resolver'
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/$GENERATED_FILE_NAME"))
 
         and: 'ContextResolver file is not generated'
         !testkitKotlin.generatedKotlinSourcePath(projectDir, "test/$GENERATED_RESOLVER_FILE_NAME").toFile().exists()
@@ -154,9 +155,9 @@ class KspJsonbIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/$GENERATED_FILE_NAME"))
 
         and: 'doesnt contain @Generated'
-        !Files.readString(testkitKotlin.generatedKotlinSourcePath(projectDir, "test/$GENERATED_FILE_NAME")).contains("@Generated")
+        !result.content(kotlinSource("test/$GENERATED_FILE_NAME")).contains("@Generated")
     }
 }

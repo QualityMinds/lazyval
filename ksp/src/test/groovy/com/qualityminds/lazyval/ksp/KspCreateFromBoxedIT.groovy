@@ -10,6 +10,8 @@ import spock.lang.Title
 
 import java.nio.file.Path
 
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+
 /**
  * {@code element.java.createFromBoxed} against real declarations, through the test-only
  * {@link CreateFromBoxedProbeGenerator}: every domain-primitive is rebuilt in generated Java from an {@code Integer}.
@@ -40,7 +42,7 @@ class KspCreateFromBoxedIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(generatedFile)
+        result == new Testresult.Kotlin.Success(javaSource("probe/$generatedFile"))
 
         where:
         creator                         | source                                       | library                          || generatedFile

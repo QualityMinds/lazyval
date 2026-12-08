@@ -86,7 +86,9 @@ Approval.ServiceLoader.of("jakarta.validation.valueextraction.ValueExtractor", /
 
 A surplus file no approval covers surfaces as `ApprovalMismatch` with `UnexpectedFile`. This prevents the silent-pass failure mode where a generator emits an extra artifact nobody asserted against.
 
-If you only want to assert *some* of the produced files, use `Testresult.X.Success(filenames...)` (loose check on file names) instead of approvals.
+If the content of the files doesn't matter (for instance when testing edge-cases),
+compare with `Testresult.X.Success(javaSource(...), ...)` instead, which names the files by kind and path and leaves
+their content out. To assert on *some* of the produced files only, check `result.generatedFiles().contains(javaSource(...))`.
 
 == Diff tolerances
 
@@ -110,4 +112,4 @@ When approvals don't match, `Testresult.X.ApprovalMismatch` carries one entry pe
 
 `UnexpectedFile(generatedPath)`:: The run produced a file no approval was declared for.
 
-Because `ApprovalMismatch.toString()` already renders the diff, no custom matcher is needed — Spock PowerAssert, Kotest `shouldEqual`, and JUnit `assertEquals` all print the rendered failure inline.
+Because `ApprovalMismatch.toString()` already renders the diff, no custom matcher is needed — Spock PowerAssert, Kotest `shouldBe`, and JUnit `assertEquals` all print the rendered failure inline.

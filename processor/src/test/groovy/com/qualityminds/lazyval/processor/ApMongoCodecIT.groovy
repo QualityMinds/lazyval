@@ -12,6 +12,8 @@ import spock.lang.Title
 
 import java.nio.file.Path
 
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+
 @Title("Generator Integration - MongoDB Codec")
 class ApMongoCodecIT extends Specification {
 
@@ -77,7 +79,7 @@ class ApMongoCodecIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then: 'no warning is issued'
-        result == new Testresult.Java.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Java.Success(javaSource("test/custom/$GENERATED_FILE_NAME"))
 
         and: 'file is at correct package'
         testkitJava.generatedSourcePath(projectDir, "test/custom/LazyvalMongoCodecs.java").toFile().exists()
@@ -91,7 +93,7 @@ class ApMongoCodecIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Java.Success(javaSource("test/boundary/persistence/mongodb/$GENERATED_FILE_NAME"))
     }
 
     void "Quarkus Registrar can be disabled via option"() {
@@ -110,7 +112,7 @@ class ApMongoCodecIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Java.Success(javaSource("test/boundary/persistence/mongodb/$GENERATED_FILE_NAME"))
     }
 
     void "single valid user codec is added to userCodecs"() {
@@ -126,7 +128,7 @@ class ApMongoCodecIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Java.Success(javaSource("test/boundary/persistence/mongodb/$GENERATED_FILE_NAME"))
 
         and: 'generated file references the user codec'
         def generated = testkitJava.generatedSourcePath(projectDir, "test/boundary/persistence/mongodb/LazyvalMongoCodecs.java").toFile().text
@@ -148,7 +150,7 @@ class ApMongoCodecIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Java.Success(javaSource("test/boundary/persistence/mongodb/$GENERATED_FILE_NAME"))
 
         and:
         def generated = testkitJava.generatedSourcePath(projectDir, "test/boundary/persistence/mongodb/LazyvalMongoCodecs.java").toFile().text
@@ -173,7 +175,7 @@ class ApMongoCodecIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Java.Success(javaSource("test/boundary/persistence/mongodb/$GENERATED_FILE_NAME"))
 
         and:
         def generated = testkitJava.generatedSourcePath(projectDir, "test/boundary/persistence/mongodb/LazyvalMongoCodecs.java").toFile().text
@@ -251,7 +253,7 @@ class ApMongoCodecIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Java.Success(javaSource("scenarios/mongocodecs/$GENERATED_FILE_NAME"))
 
         and:
         def generated = testkitJava.generatedSourcePath(projectDir, "scenarios/mongocodecs/LazyvalMongoCodecs.java").toFile().text

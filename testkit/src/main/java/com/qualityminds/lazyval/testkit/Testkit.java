@@ -9,10 +9,10 @@ import org.eclipse.collections.api.list.ImmutableList;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
-import java.util.stream.Stream;
 
 import static org.eclipse.collections.impl.collector.Collectors2.toImmutableList;
 
@@ -215,6 +215,24 @@ public sealed abstract class Testkit<S extends Scenario, R extends Testresult, A
     }
 
     /**
+     * The files under {@code root} as {@link GeneratedFile}s of {@code kind}, with their content.
+     */
+    private static ImmutableList<GeneratedFile> generatedFiles(GeneratedFile.Kind kind, Path root, SortedSet<Path> files) {
+        return collectGeneratedFiles(root, files).entrySet().stream()
+                .map(entry -> new GeneratedFile(kind, entry.getKey(), readContent(entry.getValue())))
+                .collect(toImmutableList());
+    }
+
+    private static String readContent(Path file) {
+        try {
+            // decoded leniently: a binary resource yields replacement characters rather than failing the run
+            return new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to read generated file: " + file, e);
+        }
+    }
+
+    /**
      * Kotlin-specific testkit which accepts only {@link Scenario.Kotlin} scenarios and returns {@link Testresult.Kotlin}.
      * <p>
      * Runs KSP2 and the Kotlin compiler with dependencies configured within the scenario, collects compiler output,
@@ -243,7 +261,7 @@ public sealed abstract class Testkit<S extends Scenario, R extends Testresult, A
                     Thread.currentThread().getContextClassLoader(),
                     projectDir,
                     scenario.desc())) {
-                return convertToolchainResult(toolchain.run());
+                return convertToolchainResult(projectDir, toolchain.run());
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
@@ -267,16 +285,17 @@ public sealed abstract class Testkit<S extends Scenario, R extends Testresult, A
                 var outcome = ApprovalEvaluator.evaluate(
                         collectKotlinGeneratedFiles(projectDir, toolchainResult),
                         approvals.toArray(Approval[]::new));
-                return toKotlinTestresult(outcome, toolchainResult.warnings());
+                return toKotlinTestresult(outcome, kotlinGeneratedFiles(projectDir, toolchainResult), toolchainResult.warnings());
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
         }
 
         private static Testresult.Kotlin toKotlinTestresult(ApprovalEvaluator.Outcome outcome,
+                                                            ImmutableList<GeneratedFile> generatedFiles,
                                                             ImmutableList<String> warnings) {
-            if (outcome instanceof ApprovalEvaluator.Outcome.Approved approved) {
-                return new Testresult.Kotlin.Approved(approved.generatedFiles(), warnings);
+            if (outcome instanceof ApprovalEvaluator.Outcome.Approved) {
+                return new Testresult.Kotlin.Approved(generatedFiles, warnings);
             }
             var mismatch = (ApprovalEvaluator.Outcome.Mismatch) outcome;
             var mapped = mismatch.failures().collect(Kotlin::mapFailure);
@@ -342,21 +361,23 @@ public sealed abstract class Testkit<S extends Scenario, R extends Testresult, A
                     collectGeneratedFiles(KotlinToolchain.kspResourceOutputDir(projectDir), result.generatedResources()));
         }
 
-        private Testresult.Kotlin convertToolchainResult(KotlinToolchain.Result toolchainResult){
+        /** Every file KSP generated, Java and Kotlin sources and resources, each relative to the root of its kind. */
+        private static ImmutableList<GeneratedFile> kotlinGeneratedFiles(Path projectDir, KotlinToolchain.Result result) {
+            return generatedFiles(GeneratedFile.Kind.JAVA_SOURCE, KotlinToolchain.kspJavaOutputDir(projectDir), result.generatedJavaSources())
+                    .newWithAll(generatedFiles(GeneratedFile.Kind.KOTLIN_SOURCE, KotlinToolchain.kspKotlinOutputDir(projectDir), result.generatedKotlinSources()))
+                    .newWithAll(generatedFiles(GeneratedFile.Kind.RESOURCE, KotlinToolchain.kspResourceOutputDir(projectDir), result.generatedResources()));
+        }
+
+        private Testresult.Kotlin convertToolchainResult(Path projectDir, KotlinToolchain.Result toolchainResult){
             if(toolchainResult.isSuccessful()){
                 if(toolchainResult.generatedNoFiles()){
-                    return new Testresult.Kotlin.NothingGenerated();
+                    return new Testresult.Kotlin.NothingGenerated(toolchainResult.warnings());
                 }
-                var generatedFileNames = Stream.concat(
-                        toolchainResult.generatedJavaSources().stream(),
-                        toolchainResult.generatedKotlinSources().stream())
-                        .map(s -> s.getFileName().toString()).collect(toImmutableList());
+                var generatedFiles = kotlinGeneratedFiles(projectDir, toolchainResult);
                 if(!toolchainResult.warnings().isEmpty()){
-                    return new Testresult.Kotlin.SuccessWithWarnings(
-                            generatedFileNames,
-                            toolchainResult.warnings());
+                    return new Testresult.Kotlin.SuccessWithWarnings(generatedFiles, toolchainResult.warnings());
                 }else {
-                    return new Testresult.Kotlin.Success(generatedFileNames);
+                    return new Testresult.Kotlin.Success(generatedFiles);
                 }
             }else {
                 return new Testresult.Kotlin.Failure(toolchainResult.errors());
@@ -386,7 +407,7 @@ public sealed abstract class Testkit<S extends Scenario, R extends Testresult, A
         public Testresult.Java run(Path projectDir, Scenario.Java scenario) {
             cleanProjectDir(projectDir);
             try (var toolchain = JavaToolchain.create(projectDir, scenario.desc())) {
-                return convertToolchainResult(toolchain.run());
+                return convertToolchainResult(projectDir, toolchain.run());
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
@@ -408,16 +429,17 @@ public sealed abstract class Testkit<S extends Scenario, R extends Testresult, A
                 var outcome = ApprovalEvaluator.evaluate(
                         collectJavaGeneratedFiles(projectDir, toolchainResult),
                         approvals.toArray(Approval[]::new));
-                return toJavaTestresult(outcome, toolchainResult.getWarnings());
+                return toJavaTestresult(outcome, javaGeneratedFiles(projectDir, toolchainResult), toolchainResult.getWarnings());
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
         }
 
         private static Testresult.Java toJavaTestresult(ApprovalEvaluator.Outcome outcome,
+                                                        ImmutableList<GeneratedFile> generatedFiles,
                                                         ImmutableList<String> warnings) {
-            if (outcome instanceof ApprovalEvaluator.Outcome.Approved approved) {
-                return new Testresult.Java.Approved(approved.generatedFiles(), warnings);
+            if (outcome instanceof ApprovalEvaluator.Outcome.Approved) {
+                return new Testresult.Java.Approved(generatedFiles, warnings);
             }
             var mismatch = (ApprovalEvaluator.Outcome.Mismatch) outcome;
             var mapped = mismatch.failures().collect(Java::mapFailure);
@@ -473,18 +495,22 @@ public sealed abstract class Testkit<S extends Scenario, R extends Testresult, A
                     collectGeneratedFiles(JavaToolchain.classOutputDir(projectDir), result.generatedResources()));
         }
 
-        private Testresult.Java convertToolchainResult(JavaToolchain.Result toolchainResult){
+        /** Every file the annotation processor generated, sources and resources, each relative to the root of its kind. */
+        private static ImmutableList<GeneratedFile> javaGeneratedFiles(Path projectDir, JavaToolchain.Result result) {
+            return generatedFiles(GeneratedFile.Kind.JAVA_SOURCE, JavaToolchain.sourceOutputDir(projectDir), result.generatedSources())
+                    .newWithAll(generatedFiles(GeneratedFile.Kind.RESOURCE, JavaToolchain.classOutputDir(projectDir), result.generatedResources()));
+        }
+
+        private Testresult.Java convertToolchainResult(Path projectDir, JavaToolchain.Result toolchainResult){
             if(toolchainResult.isSuccessful()){
                 if(toolchainResult.generatedNoFiles()){
-                    return new Testresult.Java.NothingGenerated();
+                    return new Testresult.Java.NothingGenerated(toolchainResult.getWarnings());
                 }
-                var generatedFileNames = toolchainResult.generatedSources().stream().map(s -> s.getFileName().toString()).collect(toImmutableList());
+                var generatedFiles = javaGeneratedFiles(projectDir, toolchainResult);
                 if(!toolchainResult.getWarnings().isEmpty()){
-                    return new Testresult.Java.SuccessWithWarnings(
-                            generatedFileNames,
-                            toolchainResult.getWarnings());
+                    return new Testresult.Java.SuccessWithWarnings(generatedFiles, toolchainResult.getWarnings());
                 }else {
-                    return new Testresult.Java.Success(generatedFileNames);
+                    return new Testresult.Java.Success(generatedFiles);
                 }
             }else {
                 return new Testresult.Java.Failure(toolchainResult.getErrors());

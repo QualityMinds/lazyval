@@ -23,6 +23,76 @@ import static org.eclipse.collections.impl.collector.Collectors2.toImmutableList
 public sealed interface Testresult {
 
     /**
+     * A result that lists the files a successful run generated, and gives access to their content.
+     */
+    interface WithGeneratedFiles {
+
+        /**
+         * Every file the run generated, sorted by kind and path.
+         * @return the generated files
+         */
+        ImmutableList<GeneratedFile> generatedFiles();
+
+        /**
+         * The content of one of the {@link #generatedFiles()}, decoded as UTF-8.
+         *
+         * @param file the file, e.g. {@code GeneratedFile.javaSource("test/a/Dup.java")}
+         * @return its content
+         * @throws IllegalArgumentException if the run did not generate {@code file}
+         * @throws IllegalStateException if this is an expectation rather than the result of a run, which carries no
+         *                               content
+         */
+        default String content(GeneratedFile file) {
+            var generated = generatedFiles().detect(file::equals);
+            if (generated == null) {
+                throw new IllegalArgumentException(file + " was not generated; the run generated " + generatedFiles());
+            }
+            var content = generated.content();
+            if (content == null) {
+                throw new IllegalStateException("only the result of a run carries the content of its files, not an expectation");
+            }
+            return content;
+        }
+    }
+
+    // Groovy (and raw Java) can hand a list of Strings where GeneratedFiles belong; the result would never equal a
+    // run's, so such an expectation fails here, saying what to write instead.
+    private static ImmutableList<GeneratedFile> checkedFiles(ImmutableList<GeneratedFile> files) {
+        Objects.requireNonNull(files);
+        for (Object file : files) {
+            if (!(file instanceof GeneratedFile)) {
+                throw new IllegalArgumentException("expected GeneratedFile elements, got "
+                        + (file == null ? "null" : file.getClass().getSimpleName() + " '" + file + "'")
+                        + "; name each file with GeneratedFile.javaSource(...), kotlinSource(...), resource(...) or serviceLoader(...)");
+            }
+        }
+        return files;
+    }
+
+    // What both of Lazyval's processors warn, word for word, when no generator is active. The Testkit cannot read it
+    // from them (their tests use the Testkit), so ApIT and KspIT check that it still matches.
+    private static String noActiveGeneratorWarning() {
+        return "Lazyval: None of the required classes are available on the classpath! Lazyval will not generate any sources.";
+    }
+
+    private static ImmutableList<GeneratedFile> filesOf(Approval... approvals) {
+        return Arrays.stream(approvals)
+                .map(Testresult::fileOf)
+                .collect(toImmutableList());
+    }
+
+    private static GeneratedFile fileOf(Approval approval) {
+        if (approval instanceof Approval.JavaSource) {
+            return GeneratedFile.javaSource(approval.generatedPath());
+        }
+        if (approval instanceof Approval.KotlinSource) {
+            return GeneratedFile.kotlinSource(approval.generatedPath());
+        }
+        // Resource and ServiceLoader both name a file under the resource root
+        return GeneratedFile.resource(approval.generatedPath());
+    }
+
+    /**
      * Test result ADT specific to Lazyvals Java annotation processor.
      * <p>
      * Use this to set up the expected result for a test case.
@@ -31,41 +101,48 @@ public sealed interface Testresult {
 
         /**
          * Compilation was a success, without any warnings.
-         * @param generatedFiles list of expected generated files (order does not matter)
+         * @param generatedFiles every file the run generated (order does not matter)
          */
-        record Success(ImmutableList<String> generatedFiles) implements Java {
+        record Success(ImmutableList<GeneratedFile> generatedFiles) implements Java, WithGeneratedFiles {
             @SuppressWarnings("doclint:accessibility,missing")
             public Success {
-                Objects.requireNonNull(generatedFiles);
-                generatedFiles = generatedFiles.toSortedList().toImmutable();
+                generatedFiles = checkedFiles(generatedFiles).toSortedList().toImmutable();
             }
 
             /**
              * Convenience constructor for better interop with Groovy list literals
-             * @param generatedFiles list of expected generated files
+             * @param generatedFiles every file the run is expected to generate
              */
-            public Success(List<String> generatedFiles) {
+            public Success(List<GeneratedFile> generatedFiles) {
                 this(Lists.immutable.ofAll(generatedFiles));
             }
 
             @SuppressWarnings("doclint:accessibility,missing")
-            public Success(String... generatedFiles) {
-                this(Lists.immutable.ofAll(Arrays.asList(generatedFiles)));
+            public Success(GeneratedFile... generatedFiles) {
+                this(Lists.immutable.of(generatedFiles));
+            }
+
+            /**
+             * The same files, with warnings.
+             * @param warnings the warnings the run is expected to report
+             * @return a {@code SuccessWithWarnings} expectation
+             */
+            public SuccessWithWarnings withWarnings(String... warnings) {
+                return new SuccessWithWarnings(generatedFiles, Lists.immutable.of(warnings));
             }
         }
 
         /**
-         * Compilation was a success, but warnings were generated.
-         * @param generatedFiles list of expected generated files (order does not matter)
-         * @param warnings list of expected warnings
+         * Compilation was a success, but warnings were reported.
+         * @param generatedFiles every file the run generated (order does not matter)
+         * @param warnings the warnings, never empty
          */
-        record SuccessWithWarnings(ImmutableList<String> generatedFiles,
-                                   ImmutableList<String> warnings) implements Java {
+        record SuccessWithWarnings(ImmutableList<GeneratedFile> generatedFiles,
+                                   ImmutableList<String> warnings) implements Java, WithGeneratedFiles {
             @SuppressWarnings("doclint:accessibility,missing")
             public SuccessWithWarnings {
-                Objects.requireNonNull(generatedFiles);
                 Objects.requireNonNull(warnings);
-                generatedFiles = generatedFiles.toSortedList().toImmutable();
+                generatedFiles = checkedFiles(generatedFiles).toSortedList().toImmutable();
                 warnings = warnings.toSortedList().toImmutable();
                 if(warnings.isEmpty()){
                     throw new IllegalArgumentException("Warnings must not be empty");
@@ -76,9 +153,34 @@ public sealed interface Testresult {
         /**
          * Compilation was a success, but nothing was generated by the processor.
          * This is the case when, for instance, none of the classpath-requirements for any generator have been met,
-         * or when no generator was active.
+         * or when no generator was active; {@link #noActiveGenerator()} is the expectation for that case.
+         * @param warnings the warnings the run reported, possibly none
          */
-        record NothingGenerated() implements Java {
+        record NothingGenerated(ImmutableList<String> warnings) implements Java {
+            @SuppressWarnings("doclint:accessibility,missing")
+            public NothingGenerated {
+                Objects.requireNonNull(warnings);
+                warnings = warnings.toSortedList().toImmutable();
+            }
+
+            /**
+             * Expectation by warnings; {@code new NothingGenerated()} expects a run without any.
+             * @param warnings the warnings the run is expected to report
+             */
+            public NothingGenerated(String... warnings) {
+                this(Lists.immutable.of(warnings));
+            }
+
+            /**
+             * The result of a run in which no generator was active, because the scenario's classpath has the required
+             * classes of none of them, or the scenario disabled them: nothing is generated, and Lazyval warns that
+             * none of the required classes are available. Spares the test the wording of that warning; a run that
+             * reports any other warning as well does not equal it.
+             * @return the expectation
+             */
+            public static NothingGenerated noActiveGenerator() {
+                return new NothingGenerated(noActiveGeneratorWarning());
+            }
         }
 
         /**
@@ -112,26 +214,24 @@ public sealed interface Testresult {
          * Returned by the testkit only when one or more {@link Approval}s were passed to
          * {@link Testkit.Java}.
          *
-         * @param generatedFiles relative paths of every file produced; in an {@code Approved} result
-         *                       this is exactly the set of {@link Approval#generatedPath()}s
-         *                       that were passed in
+         * @param generatedFiles every file the run generated; in an {@code Approved} result this is exactly the set of
+         *                       files the approvals that were passed in name
          * @param warnings warnings observed during the run; default empty, but assert non-empty if a
          *                 specific warning is expected
          */
-        record Approved(ImmutableList<String> generatedFiles,
-                        ImmutableList<String> warnings) implements Java {
+        record Approved(ImmutableList<GeneratedFile> generatedFiles,
+                        ImmutableList<String> warnings) implements Java, WithGeneratedFiles {
             @SuppressWarnings("doclint:accessibility,missing")
             public Approved {
-                Objects.requireNonNull(generatedFiles);
                 Objects.requireNonNull(warnings);
-                generatedFiles = generatedFiles.toSortedList().toImmutable();
+                generatedFiles = checkedFiles(generatedFiles).toSortedList().toImmutable();
                 warnings = warnings.toSortedList().toImmutable();
             }
 
             /**
              * Builds the expected {@code Approved} from the same approvals passed to
-             * {@code Testkit.run(...)}. The generated-files list is derived directly from the definitions'
-             * {@link Approval#generatedPath() generatedPath}s — no duplication needed at the call site.
+             * {@code Testkit.run(...)}. The generated files are derived directly from the definitions: their kind
+             * and {@link Approval#generatedPath() generatedPath} — no duplication needed at the call site.
              * <p>
              * Parameter type {@link Approval.ForJava} prevents passing {@link Approval.KotlinSource}:
              * the Java testkit has no Kotlin output to compare against, and the constraint is enforced
@@ -142,10 +242,7 @@ public sealed interface Testresult {
              *         when a specific warning is expected
              */
             public static Approved of(Approval.ForJava... approvals) {
-                var paths = Arrays.stream(approvals)
-                        .map(Approval::generatedPath)
-                        .collect(toImmutableList());
-                return new Approved(paths, Lists.immutable.empty());
+                return new Approved(filesOf(approvals), Lists.immutable.empty());
             }
 
             /**
@@ -260,42 +357,48 @@ public sealed interface Testresult {
     sealed interface Kotlin extends Testresult {
         /**
          * Compilation was a success, without any warnings.
-         * @param generatedFiles list of expected generated files (order does not matter)
+         * @param generatedFiles every file the run generated (order does not matter)
          */
-        record Success(ImmutableList<String> generatedFiles) implements Kotlin {
-
+        record Success(ImmutableList<GeneratedFile> generatedFiles) implements Kotlin, WithGeneratedFiles {
             @SuppressWarnings("doclint:accessibility,missing")
             public Success {
-                Objects.requireNonNull(generatedFiles);
-                generatedFiles = generatedFiles.toSortedList().toImmutable();
+                generatedFiles = checkedFiles(generatedFiles).toSortedList().toImmutable();
             }
 
             /**
              * Convenience constructor for better interop with Groovy list literals
-             * @param generatedFiles list of expected generated files
+             * @param generatedFiles every file the run is expected to generate
              */
-            public Success(List<String> generatedFiles) {
+            public Success(List<GeneratedFile> generatedFiles) {
                 this(Lists.immutable.ofAll(generatedFiles));
             }
 
             @SuppressWarnings("doclint:accessibility,missing")
-            public Success(String... generatedFiles) {
-                this(Lists.immutable.ofAll(Arrays.asList(generatedFiles)));
+            public Success(GeneratedFile... generatedFiles) {
+                this(Lists.immutable.of(generatedFiles));
+            }
+
+            /**
+             * The same files, with warnings.
+             * @param warnings the warnings the run is expected to report
+             * @return a {@code SuccessWithWarnings} expectation
+             */
+            public SuccessWithWarnings withWarnings(String... warnings) {
+                return new SuccessWithWarnings(generatedFiles, Lists.immutable.of(warnings));
             }
         }
 
         /**
-         * Compilation was a success, but warnings were generated.
-         * @param generatedFiles list of expected generated files (order does not matter)
-         * @param warnings list of expected warnings
+         * Compilation was a success, but warnings were reported.
+         * @param generatedFiles every file the run generated (order does not matter)
+         * @param warnings the warnings, never empty
          */
-        record SuccessWithWarnings(ImmutableList<String> generatedFiles,
-                                   ImmutableList<String> warnings) implements Kotlin {
+        record SuccessWithWarnings(ImmutableList<GeneratedFile> generatedFiles,
+                                   ImmutableList<String> warnings) implements Kotlin, WithGeneratedFiles {
             @SuppressWarnings("doclint:accessibility,missing")
             public SuccessWithWarnings {
-                Objects.requireNonNull(generatedFiles);
                 Objects.requireNonNull(warnings);
-                generatedFiles = generatedFiles.toSortedList().toImmutable();
+                generatedFiles = checkedFiles(generatedFiles).toSortedList().toImmutable();
                 warnings = warnings.toSortedList().toImmutable();
                 if(warnings.isEmpty()){
                     throw new IllegalArgumentException("Warnings must not be empty");
@@ -306,9 +409,34 @@ public sealed interface Testresult {
         /**
          * Compilation was a success, but nothing was generated by the processor.
          * This is the case when, for instance, none of the classpath-requirements for any generator have been met,
-         * or when no generator was active.
+         * or when no generator was active; {@link #noActiveGenerator()} is the expectation for that case.
+         * @param warnings the warnings the run reported, possibly none
          */
-        record NothingGenerated() implements Kotlin {
+        record NothingGenerated(ImmutableList<String> warnings) implements Kotlin {
+            @SuppressWarnings("doclint:accessibility,missing")
+            public NothingGenerated {
+                Objects.requireNonNull(warnings);
+                warnings = warnings.toSortedList().toImmutable();
+            }
+
+            /**
+             * Expectation by warnings; {@code new NothingGenerated()} expects a run without any.
+             * @param warnings the warnings the run is expected to report
+             */
+            public NothingGenerated(String... warnings) {
+                this(Lists.immutable.of(warnings));
+            }
+
+            /**
+             * The result of a run in which no generator was active, because the scenario's classpath has the required
+             * classes of none of them, or the scenario disabled them: nothing is generated, and Lazyval warns that
+             * none of the required classes are available. Spares the test the wording of that warning; a run that
+             * reports any other warning as well does not equal it.
+             * @return the expectation
+             */
+            public static NothingGenerated noActiveGenerator() {
+                return new NothingGenerated(noActiveGeneratorWarning());
+            }
         }
 
         /**
@@ -335,16 +463,15 @@ public sealed interface Testresult {
         /**
          * See {@link Java.Approved} — the Kotlin equivalent.
          *
-         * @param generatedFiles relative paths of every file produced
+         * @param generatedFiles every file the run generated
          * @param warnings warnings observed during the run
          */
-        record Approved(ImmutableList<String> generatedFiles,
-                        ImmutableList<String> warnings) implements Kotlin {
+        record Approved(ImmutableList<GeneratedFile> generatedFiles,
+                        ImmutableList<String> warnings) implements Kotlin, WithGeneratedFiles {
             @SuppressWarnings("doclint:accessibility,missing")
             public Approved {
-                Objects.requireNonNull(generatedFiles);
                 Objects.requireNonNull(warnings);
-                generatedFiles = generatedFiles.toSortedList().toImmutable();
+                generatedFiles = checkedFiles(generatedFiles).toSortedList().toImmutable();
                 warnings = warnings.toSortedList().toImmutable();
             }
 
@@ -355,10 +482,7 @@ public sealed interface Testresult {
              * @return an {@code Approved} expectation with no warnings
              */
             public static Approved of(Approval.ForKotlin... approvals) {
-                var paths = Arrays.stream(approvals)
-                        .map(Approval::generatedPath)
-                        .collect(toImmutableList());
-                return new Approved(paths, Lists.immutable.empty());
+                return new Approved(filesOf(approvals), Lists.immutable.empty());
             }
 
             /**

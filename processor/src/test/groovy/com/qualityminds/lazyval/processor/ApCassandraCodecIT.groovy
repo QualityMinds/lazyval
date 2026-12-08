@@ -12,6 +12,8 @@ import spock.lang.Title
 
 import java.nio.file.Path
 
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+
 @Title("Generator Integration - Cassandra Codec")
 class ApCassandraCodecIT extends Specification {
 
@@ -83,7 +85,7 @@ class ApCassandraCodecIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then: 'no warning is issued'
-        result == new Testresult.Java.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Java.Success(javaSource("test/custom/$GENERATED_FILE_NAME"))
 
         and: 'file is at correct package'
         testkitJava.generatedSourcePath(projectDir, "test/custom/$GENERATED_FILE_NAME").toFile().exists()
@@ -98,7 +100,7 @@ class ApCassandraCodecIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Java.Success(javaSource("test/boundary/persistence/cassandra/$GENERATED_FILE_NAME"))
     }
 
     void "Cassandra-Quarkus auto-registration fails because version to low"() {
@@ -137,7 +139,7 @@ class ApCassandraCodecIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Java.Success(javaSource("test/boundary/persistence/cassandra/$GENERATED_FILE_NAME"))
 
         and: 'generated file references the user codec'
         def generated = testkitJava.generatedSourcePath(projectDir, "test/boundary/persistence/cassandra/$GENERATED_FILE_NAME").toFile().text
@@ -159,7 +161,7 @@ class ApCassandraCodecIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Java.Success(javaSource("test/boundary/persistence/cassandra/$GENERATED_FILE_NAME"))
 
         and:
         def generated = testkitJava.generatedSourcePath(projectDir, "test/boundary/persistence/cassandra/$GENERATED_FILE_NAME").toFile().text
@@ -184,7 +186,7 @@ class ApCassandraCodecIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Java.Success(javaSource("test/boundary/persistence/cassandra/$GENERATED_FILE_NAME"))
 
         and:
         def generated = testkitJava.generatedSourcePath(projectDir, "test/boundary/persistence/cassandra/$GENERATED_FILE_NAME").toFile().text
@@ -262,7 +264,7 @@ class ApCassandraCodecIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Java.Success(javaSource("scenarios/cassandracodecs/$GENERATED_FILE_NAME"))
 
         and:
         def generated = testkitJava.generatedSourcePath(projectDir, "scenarios/cassandracodecs/$GENERATED_FILE_NAME").toFile().text

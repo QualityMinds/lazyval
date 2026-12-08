@@ -12,6 +12,8 @@ import spock.lang.Title
 
 import java.nio.file.Path
 
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+
 @Title("KSP Generator Integration - Lettuce Codec")
 class KspRedisLettuceCodecIT extends Specification {
 
@@ -62,7 +64,7 @@ class KspRedisLettuceCodecIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/custom/$GENERATED_FILE_NAME"))
         testkitKotlin.generatedKotlinSourcePath(projectDir, "test/custom/$GENERATED_FILE_NAME").toFile().exists()
     }
 
@@ -74,7 +76,7 @@ class KspRedisLettuceCodecIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(kotlinSource(GENERATED_AT_DEFAULT))
     }
 
     void "a value class payload is encoded through its unwrapped type"() {
@@ -86,7 +88,7 @@ class KspRedisLettuceCodecIT extends Specification {
 
         then:
         result instanceof Testresult.Kotlin.Success
-        (result as Testresult.Kotlin.Success).generatedFiles().contains(GENERATED_FILE_NAME)
+        (result as Testresult.Kotlin.Success).generatedFiles().contains(kotlinSource(GENERATED_AT_DEFAULT))
     }
 
     void "a payload without text encoding is skipped with a warning"() {
@@ -101,7 +103,7 @@ class KspRedisLettuceCodecIT extends Specification {
         then: 'the build succeeds and the codecs are generated for the supported type'
         result instanceof Testresult.Kotlin.SuccessWithWarnings
         def success = result as Testresult.Kotlin.SuccessWithWarnings
-        success.generatedFiles().contains(GENERATED_FILE_NAME)
+        success.generatedFiles().contains(kotlinSource(GENERATED_AT_DEFAULT))
         success.warnings().any { it.contains("scenarios.lettuce.LanguageTag") && it.contains("java.util.Locale") }
 
         and:
@@ -117,8 +119,8 @@ class KspRedisLettuceCodecIT extends Specification {
         when:
         def result = testkitKotlin.run(projectDir, scenario)
 
-        then:
-        result instanceof Testresult.Kotlin.SuccessWithWarnings || result instanceof Testresult.Kotlin.NothingGenerated
-        !testkitKotlin.generatedKotlinSourcePath(projectDir, GENERATED_AT_DEFAULT).toFile().exists()
+        then: 'nothing is generated, and the warning says why'
+        result == new Testresult.Kotlin.NothingGenerated("Lazyval: [redis-lettuce] scenarios.lettuce.LanguageTag: no Lettuce codec is generated, " +
+                "its payload type java.util.Locale has no text encoding; write a RedisCodec for it yourself")
     }
 }

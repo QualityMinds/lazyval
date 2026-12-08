@@ -6,6 +6,7 @@ include::example$DataDrivenSpockIT.groovy[]
 ----
 <1> Create multiple test-runs from the predefined Java scenario listing
 <2> Enhance the scenario with the required compile-time-dependency.
-<3> Compute the required name (if needed) for the generated file.
+<3> Compute the path of the generated file, relative to the source output and with the package it is generated in
+(`test` is the base package the testkit sets).
 <4> Construct expected `Testresult`
 <5> Use Spock PowerAssert to compare
