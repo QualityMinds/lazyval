@@ -185,7 +185,7 @@
                     </dependency>
                 </dependencies>
                 <configuration>
-                    <apOptions>
+                    <processorOptions>
                         <lazyval.generators.basePackage>
                             com.qualityminds.lazyval.integration
                         </lazyval.generators.basePackage>
@@ -204,7 +204,7 @@
                         <lazyval.springdata.jdbc.converters>
                             com.qualityminds.lazyval.integration.boundary.persistence.SqlDateToOrderDateConverter,com.qualityminds.lazyval.integration.boundary.persistence.CurrencyToStringConverter,com.qualityminds.lazyval.integration.boundary.persistence.StringToCurrencyConverter
                         </lazyval.springdata.jdbc.converters>
-                    </apOptions>
+                    </processorOptions>
                 </configuration>
             </plugin>
 

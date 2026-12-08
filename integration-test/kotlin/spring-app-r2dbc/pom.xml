@@ -165,7 +165,7 @@
                     </dependency>
                 </dependencies>
                 <configuration>
-                    <apOptions>
+                    <processorOptions>
                         <lazyval.generators.basePackage>
                             com.qualityminds.lazyval.integration
                         </lazyval.generators.basePackage>
@@ -175,7 +175,7 @@
                         <lazyval.springdata.r2dbc.converters>
                             com.qualityminds.lazyval.integration.boundary.persistence.CurrencyToStringConverter,com.qualityminds.lazyval.integration.boundary.persistence.StringToCurrencyConverter
                         </lazyval.springdata.r2dbc.converters>
-                    </apOptions>
+                    </processorOptions>
                 </configuration>
             </plugin>
 

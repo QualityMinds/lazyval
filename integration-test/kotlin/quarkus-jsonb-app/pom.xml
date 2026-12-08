@@ -79,13 +79,13 @@
                     </dependency>
                 </dependencies>
                 <configuration>
-                    <apOptions>
+                    <processorOptions>
                         <!-- disabled, only jsonb is needed for this sample -->
                         <lazyval.generators.disable>jackson-2,jackson-3,jpa,cassandra,beanvalidation,mapstruct</lazyval.generators.disable>
                         <lazyval.generators.basePackage>
                             com.qualityminds.lazyval.integration
                         </lazyval.generators.basePackage>
-                    </apOptions>
+                    </processorOptions>
                 </configuration>
             </plugin>
 
