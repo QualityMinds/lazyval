@@ -5,10 +5,11 @@ import com.qualityminds.lazyval.testkit.Testkit
 import com.qualityminds.lazyval.testkit.Testresult
 import com.qualityminds.lazyval.testkit.dependencies.Dependency
 import com.qualityminds.lazyval.testkit.scenarios.Scenario
-import org.eclipse.collections.api.factory.Lists
 import spock.lang.*
 
 import java.nio.file.Path
+
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
 
 @Title("Annotation Processor")
 class ApIT extends Specification {
@@ -58,7 +59,7 @@ class ApIT extends Specification {
 
     void "does not generate anything when classpath is empty"() {
         expect:
-        testkitJava.run(projectDir, Scenario.Java.isbn()) == new Testresult.Java.NothingGenerated()
+        testkitJava.run(projectDir, Scenario.Java.isbn()) == Testresult.Java.NothingGenerated.noActiveGenerator()
     }
 
     void "does not generate anything when generator is disabled"() {
@@ -68,7 +69,7 @@ class ApIT extends Specification {
                 .withDisabledGenerators(StockGeneratorIds.MAPSTRUCT)
 
         expect:
-        testkitJava.run(projectDir, scenario) == new Testresult.Java.NothingGenerated()
+        testkitJava.run(projectDir, scenario) == Testresult.Java.NothingGenerated.noActiveGenerator()
     }
 
     @Unroll("#scenario.name() fails with '#error'")
@@ -124,8 +125,8 @@ class ApIT extends Specification {
         // An unreachable second field must not make the type ambiguous.
         Scenario.Java.ofSingle("scenarios/edge/ObjectWithPrivateExtraField.java") | null
         expected = warning != null
-                ? new Testresult.Java.SuccessWithWarnings(Lists.immutable.of("LazyvalMapper.java"), Lists.immutable.of(warning))
-                : new Testresult.Java.Success("LazyvalMapper.java")
+                ? new Testresult.Java.Success(javaSource("test/LazyvalMapper.java")).withWarnings(warning)
+                : new Testresult.Java.Success(javaSource("test/LazyvalMapper.java"))
         message = warning != null
                 ? "succeeds with warning '$warning'"
                 : "succeeds"
@@ -142,7 +143,7 @@ class ApIT extends Specification {
 
         then: 'warning is issued'
         def expectedWarning = "Lazyval: Neither configuration for 'lazyval.generators.basePackage' nor 'lazyval.mapstruct.package' is set. Falling back to package of first element: 'scenarios.java'"
-        result == new Testresult.Java.SuccessWithWarnings(Lists.immutable.of("LazyvalMapper.java"), Lists.immutable.of(expectedWarning))
+        result == new Testresult.Java.Success(javaSource("scenarios/java/LazyvalMapper.java")).withWarnings(expectedWarning)
     }
 
     void "Error is issued when multiple LazyvalConfigurations are present"() {

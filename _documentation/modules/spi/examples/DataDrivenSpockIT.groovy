@@ -1,5 +1,7 @@
 package com.acme
 
+import com.qualityminds.lazyval.testkit.Testkit
+import com.qualityminds.lazyval.testkit.Testresult
 import com.qualityminds.lazyval.testkit.dependencies.Dependency
 import com.qualityminds.lazyval.testkit.scenarios.Scenario
 import spock.lang.Specification
@@ -7,6 +9,8 @@ import spock.lang.TempDir
 import spock.lang.Unroll
 
 import java.nio.file.Path
+
+import static com.qualityminds.lazyval.testkit.GeneratedFile.javaSource
 
 class DataDrivenSpockIT extends Specification {
 
@@ -26,7 +30,7 @@ class DataDrivenSpockIT extends Specification {
 
         where:
         scenario << Scenario.Java.all() // <1>
-        expectedFile = scenario.name().replace(".java", "Gen.java") // <3>
-        expected = new Testresult.Java.Success(expectedFile) // <4>
+        expectedFile = "test/" + scenario.name().replace(".java", "Gen.java") // <3>
+        expected = new Testresult.Java.Success(javaSource(expectedFile)) // <4>
     }
 }

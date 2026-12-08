@@ -1,10 +1,14 @@
 package com.acme
 
+import com.qualityminds.lazyval.testkit.GeneratedFile.kotlinSource
+import com.qualityminds.lazyval.testkit.Testkit
+import com.qualityminds.lazyval.testkit.Testresult
 import com.qualityminds.lazyval.testkit.dependencies.Dependency
 import com.qualityminds.lazyval.testkit.scenarios.Scenario
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.datatest.withData
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.types.shouldBeInstanceOf
+import java.nio.file.Files
 
 class DataDrivenKotestIT : DescribeSpec({
 
@@ -15,12 +19,12 @@ class DataDrivenKotestIT : DescribeSpec({
             Scenario.Kotlin.all() // <1>
         ){ scenario ->
             val tempDir = Files.createTempDirectory("test")
-            def kit = Testkit.kotlin()
+            val kit = Testkit.kotlin()
             scenario.withDependencies(dependencyNeededByGenerator) // <2>
 
-            val expectedFile = scenario.name().replace(".kt", "Gen.kt") // <3>
-            val expected = Testresult.Kotlin.Success(expectedFile) // <4>
-            kit.run(tempDir, scenario) shouldEqual expected // <5>
+            val expectedFile = "test/" + scenario.name().replace(".kt", "Gen.kt") // <3>
+            val expected = Testresult.Kotlin.Success(kotlinSource(expectedFile)) // <4>
+            kit.run(tempDir, scenario) shouldBe expected // <5>
         }
     }
 })

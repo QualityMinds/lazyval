@@ -13,6 +13,8 @@ import spock.lang.Title
 import java.nio.file.Files
 import java.nio.file.Path
 
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+
 @Title("KSP Generator Integration - MongoDB Codec")
 class KspMongoCodecIT extends Specification {
 
@@ -69,7 +71,7 @@ class KspMongoCodecIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then: 'no warning is issued'
-        result == new Testresult.Kotlin.Success([GENERATED_FILE_NAME])
+        result == new Testresult.Kotlin.Success(kotlinSource("test/custom/$GENERATED_FILE_NAME"))
 
         and: 'file is at correct package'
         testkitKotlin.generatedKotlinSourcePath(projectDir, "test/custom/$GENERATED_FILE_NAME").toFile().exists()
@@ -83,7 +85,7 @@ class KspMongoCodecIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/boundary/persistence/mongodb/$GENERATED_FILE_NAME"))
     }
 
     void "Quarkus Registrar can be disabled via option"() {
@@ -102,7 +104,7 @@ class KspMongoCodecIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/boundary/persistence/mongodb/$GENERATED_FILE_NAME"))
     }
 
     void "single valid user codec is added to userCodecs"() {
@@ -118,7 +120,7 @@ class KspMongoCodecIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/boundary/persistence/mongodb/$GENERATED_FILE_NAME"))
 
         and: 'generated file references the user codec'
         def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/boundary/persistence/mongodb/LazyvalMongoCodecs.kt").toFile().text
@@ -140,7 +142,7 @@ class KspMongoCodecIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/boundary/persistence/mongodb/$GENERATED_FILE_NAME"))
 
         and:
         def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/boundary/persistence/mongodb/LazyvalMongoCodecs.kt").toFile().text
@@ -165,7 +167,7 @@ class KspMongoCodecIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/boundary/persistence/mongodb/$GENERATED_FILE_NAME"))
 
         and:
         def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/boundary/persistence/mongodb/LazyvalMongoCodecs.kt").toFile().text
@@ -222,7 +224,7 @@ class KspMongoCodecIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/boundary/persistence/mongodb/$GENERATED_FILE_NAME"))
 
         and:
         def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/boundary/persistence/mongodb/LazyvalMongoCodecs.kt").toFile().text
@@ -305,7 +307,7 @@ class KspMongoCodecIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/boundary/persistence/mongodb/$GENERATED_FILE_NAME"))
 
         and: 'doesnt contain @Generated'
         !Files.readString(testkitKotlin.generatedKotlinSourcePath(projectDir, "test/boundary/persistence/mongodb/$GENERATED_FILE_NAME")).contains("@Generated")

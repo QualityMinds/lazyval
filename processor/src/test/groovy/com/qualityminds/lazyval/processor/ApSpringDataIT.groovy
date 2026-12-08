@@ -11,6 +11,8 @@ import java.nio.file.Path
 
 import static com.qualityminds.lazyval.processor.APSpringDataStores.*
 
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+
 /**
  * Behaviour of the Spring Data generator: when it produces a configuration at all, where that
  * configuration lands, what it looks like per store, and how it supersedes the native codec
@@ -110,7 +112,7 @@ class ApSpringDataIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(GENERATED_FILE)
+        result == new Testresult.Java.Success(javaSource("test/custom/$GENERATED_FILE"))
 
         and:
         testkitJava.generatedSourcePath(projectDir, "test/custom/$GENERATED_FILE").toFile().exists()
@@ -136,7 +138,7 @@ class ApSpringDataIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then: 'the type is accepted and the configuration is generated for the remaining value'
-        result == new Testresult.Java.Success(GENERATED_FILE)
+        result == new Testresult.Java.Success(javaSource(GENERATED_AT_DEFAULT))
 
         where:
         placement           | source
@@ -153,6 +155,6 @@ class ApSpringDataIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(GENERATED_FILE)
+        result == new Testresult.Java.Success(javaSource(GENERATED_AT_DEFAULT))
     }
 }

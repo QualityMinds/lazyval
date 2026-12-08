@@ -1,17 +1,19 @@
 package com.qualityminds.lazyval.processor
 
 import com.qualityminds.lazyval.testkit.Approval
+import com.qualityminds.lazyval.testkit.GeneratedFile
 import com.qualityminds.lazyval.testkit.Testkit
 import com.qualityminds.lazyval.testkit.Testresult
 import com.qualityminds.lazyval.testkit.dependencies.Dependency
 import com.qualityminds.lazyval.testkit.scenarios.Scenario
-import org.eclipse.collections.api.factory.Lists
 import spock.lang.Shared
 import spock.lang.Specification
 import spock.lang.TempDir
 import spock.lang.Title
 
 import java.nio.file.Path
+
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
 
 @Title("Generator Integration - Jackson")
 class ApJacksonIT extends Specification {
@@ -23,6 +25,9 @@ class ApJacksonIT extends Specification {
 
     private static final String GENERATED_FILE_NAME_2 = "LazyvalJackson2Module.java"
     private static final String GENERATED_FILE_NAME_3 = "LazyvalJacksonModule.java"
+    // each module is registered for the ServiceLoader of its Jackson version
+    private static final GeneratedFile SERVICES_JACKSON_2 = serviceLoader("com.fasterxml.jackson.databind.Module")
+    private static final GeneratedFile SERVICES_JACKSON_3 = serviceLoader("tools.jackson.databind.JacksonModule")
     private static final String GENERATED_SERVICELOADER_JACKSON_2 = "com.fasterxml.jackson.databind.Module"
     private static final String GENERATED_SERVICELOADER_JACKSON_3 = "tools.jackson.databind.JacksonModule"
 
@@ -60,7 +65,7 @@ class ApJacksonIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then: 'no warning is issued'
-        result == new Testresult.Java.Success(GENERATED_FILE_NAME_2)
+        result == new Testresult.Java.Success(javaSource("test/custom/$GENERATED_FILE_NAME_2"), SERVICES_JACKSON_2)
 
         and: 'file is at correct package'
         testkitJava.generatedSourcePath(projectDir, "test/custom/$GENERATED_FILE_NAME_2").toFile().exists()
@@ -94,7 +99,7 @@ class ApJacksonIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then: 'no warning is issued'
-        result == new Testresult.Java.Success(GENERATED_FILE_NAME_3)
+        result == new Testresult.Java.Success(javaSource("test/custom/$GENERATED_FILE_NAME_3"), SERVICES_JACKSON_3)
 
         and: 'file is at correct package'
         testkitJava.generatedSourcePath(projectDir, "test/custom/$GENERATED_FILE_NAME_3").toFile().exists()
@@ -108,12 +113,12 @@ class ApJacksonIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(generatedFile)
+        result == new Testresult.Java.Success(javaSource("test/$generatedFile"), services)
 
         where:
-        databind                     | core                     | generatedFile
-        dependencyJackson_2_Databind | dependencyJackson_2_Core | GENERATED_FILE_NAME_2
-        dependencyJackson_3_Databind | dependencyJackson_3_Core | GENERATED_FILE_NAME_3
+        databind                     | core                     | generatedFile         | services
+        dependencyJackson_2_Databind | dependencyJackson_2_Core | GENERATED_FILE_NAME_2 | SERVICES_JACKSON_2
+        dependencyJackson_3_Databind | dependencyJackson_3_Core | GENERATED_FILE_NAME_3 | SERVICES_JACKSON_3
     }
 
     void "a char payload is passed to the matched char factory, not to its boxed overload (#generatedFile)"(){
@@ -125,12 +130,12 @@ class ApJacksonIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then: 'a call bound to of(Character) would not compile'
-        result == new Testresult.Java.Success(generatedFile)
+        result == new Testresult.Java.Success(javaSource("test/$generatedFile"), services)
 
         where:
-        databind                     | core                     | generatedFile
-        dependencyJackson_2_Databind | dependencyJackson_2_Core | GENERATED_FILE_NAME_2
-        dependencyJackson_3_Databind | dependencyJackson_3_Core | GENERATED_FILE_NAME_3
+        databind                     | core                     | generatedFile         | services
+        dependencyJackson_2_Databind | dependencyJackson_2_Core | GENERATED_FILE_NAME_2 | SERVICES_JACKSON_2
+        dependencyJackson_3_Databind | dependencyJackson_3_Core | GENERATED_FILE_NAME_3 | SERVICES_JACKSON_3
     }
 
     void "When Jackson 2 and 3 are active are warning is issued"(){
@@ -147,6 +152,7 @@ class ApJacksonIT extends Specification {
 
         then: 'no warning is issued'
 
-        result == new Testresult.Java.SuccessWithWarnings(Lists.immutable.of(GENERATED_FILE_NAME_2, GENERATED_FILE_NAME_3), Lists.immutable.of(expectedWarning))
+        result == new Testresult.Java.Success(javaSource("test/$GENERATED_FILE_NAME_2"), javaSource("test/$GENERATED_FILE_NAME_3"),
+                SERVICES_JACKSON_2, SERVICES_JACKSON_3).withWarnings(expectedWarning)
     }
 }

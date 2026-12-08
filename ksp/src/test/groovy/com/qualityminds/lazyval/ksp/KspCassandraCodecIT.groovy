@@ -12,6 +12,8 @@ import spock.lang.Title
 
 import java.nio.file.Path
 
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+
 @Title("KSP Generator Integration - Cassandra Codec")
 class KspCassandraCodecIT extends Specification {
 
@@ -72,7 +74,7 @@ class KspCassandraCodecIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then: 'no warning is issued'
-        result == new Testresult.Kotlin.Success([GENERATED_FILE_NAME])
+        result == new Testresult.Kotlin.Success(kotlinSource("test/custom/$GENERATED_FILE_NAME"))
 
         and: 'file is at correct package'
         testkitKotlin.generatedKotlinSourcePath(projectDir, "test/custom/$GENERATED_FILE_NAME").toFile().exists()
@@ -109,7 +111,7 @@ class KspCassandraCodecIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/boundary/persistence/cassandra/$GENERATED_FILE_NAME"))
 
         and: 'doesnt contain @Generated'
         def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/boundary/persistence/cassandra/$GENERATED_FILE_NAME").toFile().text
@@ -129,7 +131,7 @@ class KspCassandraCodecIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/boundary/persistence/cassandra/$GENERATED_FILE_NAME"))
 
         and: 'generated file references the user codec'
         def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/boundary/persistence/cassandra/$GENERATED_FILE_NAME").toFile().text
@@ -151,7 +153,7 @@ class KspCassandraCodecIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/boundary/persistence/cassandra/$GENERATED_FILE_NAME"))
 
         and:
         def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/boundary/persistence/cassandra/$GENERATED_FILE_NAME").toFile().text
@@ -210,7 +212,7 @@ class KspCassandraCodecIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then: 'internal in current module is accessible — the codec is included'
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/boundary/persistence/cassandra/$GENERATED_FILE_NAME"))
 
         and:
         def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/boundary/persistence/cassandra/$GENERATED_FILE_NAME").toFile().text

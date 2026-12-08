@@ -12,6 +12,8 @@ import spock.lang.Title
 
 import java.nio.file.Path
 
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+
 @Title("Generator Integration - BeanValidation")
 class ApBeanValidationIT extends Specification {
 
@@ -58,7 +60,8 @@ class ApBeanValidationIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then: 'no warning is issued'
-        result == new Testresult.Java.Success("IsbnValueExtractor.java")
+        result == new Testresult.Java.Success(javaSource("test/custom/IsbnValueExtractor.java"),
+                serviceLoader("jakarta.validation.valueextraction.ValueExtractor"))
 
         and: 'file is at correct package'
         testkitJava.generatedSourcePath(projectDir, "test/custom/IsbnValueExtractor.java").toFile().exists()

@@ -7,10 +7,10 @@ import com.qualityminds.lazyval.testkit.Testresult
 import com.qualityminds.lazyval.testkit.scenarios.Scenario
 import spock.lang.*
 
-import java.nio.file.Files
 import java.nio.file.Path
 
 import static com.qualityminds.lazyval.ksp.KspSpringDataStores.*
+import static com.qualityminds.lazyval.testkit.GeneratedFile.kotlinSource
 
 /**
  * Behaviour of the Spring Data generator under KSP: when it produces a configuration at all, where
@@ -111,7 +111,7 @@ class KspSpringDataIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/custom/$GENERATED_FILE"))
 
         and:
         testkitKotlin.generatedKotlinSourcePath(projectDir, "test/custom/$GENERATED_FILE").toFile().exists()
@@ -126,7 +126,7 @@ class KspSpringDataIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then: 'the type is accepted and the configuration is generated for the remaining property'
-        result == new Testresult.Kotlin.Success(GENERATED_FILE)
+        result == new Testresult.Kotlin.Success(kotlinSource(GENERATED_AT_DEFAULT))
 
         where:
         placement               | source
@@ -161,10 +161,9 @@ class KspSpringDataIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE)
+        result == new Testresult.Kotlin.Success(kotlinSource(GENERATED_AT_DEFAULT))
 
         and:
-        !Files.readString(testkitKotlin.generatedKotlinSourcePath(projectDir, GENERATED_AT_DEFAULT))
-                .contains("@Generated")
+        !result.content(kotlinSource(GENERATED_AT_DEFAULT)).contains("@Generated")
     }
 }

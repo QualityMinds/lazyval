@@ -5,14 +5,14 @@ import com.qualityminds.lazyval.testkit.Testkit
 import com.qualityminds.lazyval.testkit.Testresult
 import com.qualityminds.lazyval.testkit.dependencies.Dependency
 import com.qualityminds.lazyval.testkit.scenarios.Scenario
-import org.eclipse.collections.api.factory.Lists
 import spock.lang.Shared
 import spock.lang.Specification
 import spock.lang.TempDir
 import spock.lang.Title
 
-import java.nio.file.Files
 import java.nio.file.Path
+
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
 
 @Title("KSP Generator Integration - Mapstruct")
 class KspMapstructIT extends Specification {
@@ -134,7 +134,7 @@ class KspMapstructIT extends Specification {
 
         then: 'warning is issued'
         def expectedWarning = "Lazyval: Neither configuration for 'lazyval.generators.basePackage' nor 'lazyval.mapstruct.package' is set. Falling back to package of first element: 'scenarios.kotlin'"
-        result == new Testresult.Kotlin.SuccessWithWarnings(Lists.immutable.of(GENERATED_FILE_NAME), Lists.immutable.of(expectedWarning))
+        result == new Testresult.Kotlin.Success(javaSource("scenarios/kotlin/$GENERATED_FILE_NAME")).withWarnings(expectedWarning)
     }
 
     void "Package override by Generator works as expected"(){
@@ -147,7 +147,7 @@ class KspMapstructIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then: 'no warning is issued'
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(javaSource("test/custom/$GENERATED_FILE_NAME"))
 
         and: 'file is at correct package'
         testkitKotlin.generatedJavaSourcePath(projectDir, "test/custom/$GENERATED_FILE_NAME").toFile().exists()
@@ -161,9 +161,9 @@ class KspMapstructIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Kotlin.Success(javaSource("test/$GENERATED_FILE_NAME"))
 
         and: 'doesnt contain @Generated'
-        !Files.readString(testkitKotlin.generatedJavaSourcePath(projectDir, "test/$GENERATED_FILE_NAME")).contains("@Generated")
+        !result.content(javaSource("test/$GENERATED_FILE_NAME")).contains("@Generated")
     }
 }

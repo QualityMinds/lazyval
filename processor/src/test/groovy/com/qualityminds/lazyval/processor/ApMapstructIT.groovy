@@ -5,13 +5,14 @@ import com.qualityminds.lazyval.testkit.Testkit
 import com.qualityminds.lazyval.testkit.Testresult
 import com.qualityminds.lazyval.testkit.dependencies.Dependency
 import com.qualityminds.lazyval.testkit.scenarios.Scenario
-import org.eclipse.collections.api.factory.Lists
 import spock.lang.Shared
 import spock.lang.Specification
 import spock.lang.TempDir
 import spock.lang.Title
 
 import java.nio.file.Path
+
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
 
 @Title("Generator Integration - Mapstruct")
 class ApMapstructIT extends Specification {
@@ -71,7 +72,7 @@ class ApMapstructIT extends Specification {
 
         then: 'warning is issued'
         def expectedWarning = "Lazyval: Neither configuration for 'lazyval.generators.basePackage' nor 'lazyval.mapstruct.package' is set. Falling back to package of first element: 'scenarios.java'"
-        result == new Testresult.Java.SuccessWithWarnings(Lists.immutable.of(GENERATED_FILE_NAME), Lists.immutable.of(expectedWarning))
+        result == new Testresult.Java.Success(javaSource("scenarios/java/$GENERATED_FILE_NAME")).withWarnings(expectedWarning)
     }
 
     void "Package override by generator works as expected"(){
@@ -84,7 +85,7 @@ class ApMapstructIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then: 'no warning is issued'
-        result == new Testresult.Java.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Java.Success(javaSource("test/custom/$GENERATED_FILE_NAME"))
 
         and: 'file is at correct package'
         testkitJava.generatedSourcePath(projectDir, "test/custom/$GENERATED_FILE_NAME").toFile().exists()

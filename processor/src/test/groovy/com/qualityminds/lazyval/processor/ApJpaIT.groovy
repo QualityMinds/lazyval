@@ -9,6 +9,8 @@ import spock.lang.*
 
 import java.nio.file.Path
 
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+
 @Title("Generator Integration - JPA")
 class ApJpaIT extends Specification {
 
@@ -50,7 +52,7 @@ class ApJpaIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then: 'file is generated in the overridden package'
-        result == new Testresult.Java.Success("QuantityAttributeConverter.java")
+        result == new Testresult.Java.Success(javaSource("test/custom/QuantityAttributeConverter.java"))
 
         and: 'file is at correct package'
         testkitJava.generatedSourcePath(projectDir, "test/custom/QuantityAttributeConverter.java").toFile().exists()
@@ -65,7 +67,7 @@ class ApJpaIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then: 'the type is accepted and a converter is generated for the remaining value'
-        result == new Testresult.Java.Success(converter)
+        result == new Testresult.Java.Success(javaSource("test/boundary/persistence/jpa/$converter"))
 
         where:
         placement           | source                                            | converter

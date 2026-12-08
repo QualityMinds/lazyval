@@ -12,6 +12,8 @@ import spock.lang.Title
 
 import java.nio.file.Path
 
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+
 @Title("KSP Generator Integration - BeanValidation")
 class KspBeanValidationIT extends Specification {
 
@@ -67,7 +69,9 @@ class KspBeanValidationIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then: 'no warning is issued'
-        result == new Testresult.Kotlin.Success("IsbnValueExtractorBase.java", "IsbnValueExtractor.kt")
+        result == new Testresult.Kotlin.Success(javaSource("test/custom/IsbnValueExtractorBase.java"),
+                kotlinSource("test/custom/IsbnValueExtractor.kt"),
+                serviceLoader("jakarta.validation.valueextraction.ValueExtractor"))
 
         and: 'files are at the correct package'
         testkitKotlin.generatedJavaSourcePath(projectDir, "test/custom/IsbnValueExtractorBase.java").toFile().exists()

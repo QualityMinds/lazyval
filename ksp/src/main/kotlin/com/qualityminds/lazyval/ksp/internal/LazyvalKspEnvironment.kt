@@ -95,7 +95,7 @@ internal class LazyvalKspEnvironment(
                 element: KSNode,
                 message: String
             ) {
-                warn(element, " [${generator.generatorId()}] $message")
+                warn(element, "[${generator.generatorId()}] $message")
             }
 
             override fun logError(generator: Generator, message: String) {
@@ -107,7 +107,7 @@ internal class LazyvalKspEnvironment(
                 element: KSNode,
                 message: String
             ) {
-                error(element, " [${generator.generatorId()}] $message")
+                error(element, "[${generator.generatorId()}] $message")
             }
         }
     }

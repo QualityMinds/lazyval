@@ -129,6 +129,12 @@ var scenario = Scenario.Kotlin.ofSingle("scenarios/edge/SharedPointsConfig.kt") 
 It works for `Scenario.Java` and `Scenario.Kotlin` alike. A library that does not compile fails the run, since it is a
 broken fixture rather than a result.
 
+==== Generators of the same dependency
+
+Lazyval runs every generator whose `requiredClasspath()` the scenario's dependencies satisfy. So a dependency you add
+for your generator, `jakarta.persistence-api` say, also makes Lazyval's stock generator for it run, and its files join
+your result. Disable that one with `withDisabledGenerators(StockGeneratorIds.JPA)`.
+
 === Data-driven runs
 
 See the xref:spi:testkit-spock.adoc[Spock] or xref:spi:testkit-kotest.adoc[Kotest] example for a data-driven setup that fans out over the predefined scenarios.
@@ -146,8 +152,9 @@ See the xref:spi:testkit-spock.adoc[Spock] or xref:spi:testkit-kotest.adoc[Kotes
 |`SuccessWithWarnings(generatedFiles, warnings)`
 |Compilation succeeded but the listed warnings were emitted.
 
-|`NothingGenerated`
-|Compilation succeeded but no generator was active — typically because the required classpath was absent.
+|`NothingGenerated(warnings)`
+|Compilation succeeded but nothing was generated. `NothingGenerated.noActiveGenerator()` is the typical case: no
+generator was active because the required classpath was absent, and Lazyval warned about it.
 
 |`Failure(errors)`
 |Compilation failed; the listed compiler errors were observed.
@@ -167,26 +174,51 @@ JUnit::
 +
 [source, java]
 ----
-assertEquals(new Testresult.Java.Success("LazyvalMapper.java"), result);
+assertEquals(new Testresult.Java.Success(javaSource("test/LazyvalMapper.java")), result);
 ----
 
 Spock::
 +
 [source, groovy]
 ----
-result == new Testresult.Java.Success("LazyvalMapper.java")
+result == new Testresult.Java.Success(javaSource("test/LazyvalMapper.java"))
 ----
 
 Kotest::
 +
 [source, kotlin]
 ----
-result shouldEqual Testresult.Kotlin.Success("LazyvalMapper.java")
+result shouldBe Testresult.Kotlin.Success(javaSource("test/LazyvalMapper.java"))
 ----
 ====
 
 NOTE: The testkit API uses *Eclipse Collections* `ImmutableList` — which provides stronger guarantees than `Collections.unmodifiableList`.
-For convenience, every constructor/factory also has a `List<String>` / varargs overload so call-sites can stay in the stdlib idiom (like Groovy list literal).
+For convenience, every constructor/factory also has a `List` / varargs overload so call-sites can stay in the stdlib idiom (like Groovy list literal).
+
+=== Generated files
+
+A result names each file by its kind and its path relative to the output root of that kind, package directories
+included: the same keys approvals use. So a file generated into the wrong package, or two files of the same name in
+different packages, show up in the comparison.
+
+|===
+|Factory (`GeneratedFile`) |Matches
+
+|`javaSource("test/a/X.java")`
+|A Java source, from the annotation processor or KSP.
+
+|`kotlinSource("test/a/X.kt")`
+|A Kotlin source, from KSP.
+
+|`resource("META-INF/lazyval.properties")`
+|Any other file, e.g. one written with `Filer.createResource` or `createNewFileByPath`.
+
+|`serviceLoader("com.acme.Spi")`
+|The resource `META-INF/services/com.acme.Spi`, as a `ServiceLoader` registration.
+|===
+
+The files in a result also carry their content, which equality leaves out. Read it with
+`result.content(javaSource("test/a/X.java"))`.
 
 == Approval testing
 

@@ -12,6 +12,8 @@ import spock.lang.Title
 
 import java.nio.file.Path
 
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+
 @Title("Generator Integration - Lettuce Codec")
 class ApRedisLettuceCodecIT extends Specification {
 
@@ -62,7 +64,7 @@ class ApRedisLettuceCodecIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Java.Success(javaSource("test/custom/$GENERATED_FILE_NAME"))
         testkitJava.generatedSourcePath(projectDir, "test/custom/$GENERATED_FILE_NAME").toFile().exists()
     }
 
@@ -74,7 +76,7 @@ class ApRedisLettuceCodecIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(GENERATED_FILE_NAME)
+        result == new Testresult.Java.Success(javaSource(GENERATED_AT_DEFAULT))
     }
 
     void "a payload without text encoding is skipped with a warning"() {
@@ -89,7 +91,7 @@ class ApRedisLettuceCodecIT extends Specification {
         then: 'the build succeeds and the codecs are generated for the supported type'
         result instanceof Testresult.Java.SuccessWithWarnings
         def success = result as Testresult.Java.SuccessWithWarnings
-        success.generatedFiles().contains(GENERATED_FILE_NAME)
+        success.generatedFiles().contains(javaSource(GENERATED_AT_DEFAULT))
         success.warnings().any { it.contains("scenarios.lettuce.LanguageTag") && it.contains("java.util.Locale") }
 
         and:
@@ -106,7 +108,8 @@ class ApRedisLettuceCodecIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result instanceof Testresult.Java.SuccessWithWarnings || result instanceof Testresult.Java.NothingGenerated
+        result == new Testresult.Java.NothingGenerated("Lazyval: [redis-lettuce] scenarios.lettuce.LanguageTag: no Lettuce codec is generated, " +
+                "its payload type java.util.Locale has no text encoding; write a RedisCodec for it yourself")
         !testkitJava.generatedSourcePath(projectDir, GENERATED_AT_DEFAULT).toFile().exists()
     }
 }
