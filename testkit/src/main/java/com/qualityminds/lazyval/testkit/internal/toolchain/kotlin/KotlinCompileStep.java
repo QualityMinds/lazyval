@@ -1,10 +1,12 @@
 package com.qualityminds.lazyval.testkit.internal.toolchain.kotlin;
 
+import com.qualityminds.lazyval.testkit.internal.Versions;
 import com.qualityminds.lazyval.testkit.scenarios.Scenario;
 import org.jetbrains.kotlin.buildtools.api.CompilationResult;
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi;
 import org.jetbrains.kotlin.buildtools.api.KotlinLogger;
 import org.jetbrains.kotlin.buildtools.api.arguments.JvmCompilerArguments;
+import org.jetbrains.kotlin.buildtools.api.arguments.enums.JvmTarget;
 import org.jetbrains.kotlin.buildtools.api.jvm.JvmPlatformToolchain;
 
 import java.io.File;
@@ -76,6 +78,7 @@ record KotlinCompileStep(ProjectLayout layout,
                     .jvmCompilationOperationBuilder(allSources, layout.classes().toAbsolutePath());
             var arguments = compilerBuilder.getCompilerArguments();
             arguments.set(JvmCompilerArguments.CLASSPATH, classpath);
+            arguments.set(JvmCompilerArguments.JVM_TARGET, JvmTarget.getEntries().stream().filter(t -> t.getStringValue().equals(Versions.LAZYVAL_JVM_TARGET)).findFirst().orElseThrow());
             // needed to resolve Java types like LocalDate
             arguments.set(JvmCompilerArguments.JDK_HOME, Path.of(System.getProperty("java.home")));
             // must match what KSP was told; see KotlinToolchain.MODULE_NAME
