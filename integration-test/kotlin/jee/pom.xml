@@ -271,7 +271,7 @@
                     </dependency>
                 </dependencies>
                 <configuration>
-                    <apOptions>
+                    <processorOptions>
                         <lazyval.generators.basePackage>
                             com.qualityminds.lazyval.integration
                         </lazyval.generators.basePackage>
@@ -281,7 +281,7 @@
                         <lazyval.mongodb.codecs>
                             com.qualityminds.lazyval.integration.boundary.persistence.mongodb.CurrencyCodec
                         </lazyval.mongodb.codecs>
-                    </apOptions>
+                    </processorOptions>
                 </configuration>
             </plugin>
 
