@@ -32,4 +32,9 @@ public interface Versions {
     * The version of JetBrains' annotations the Testkit's Kotlin compiler runs on. Internal use only.
     */
    public static final String LAZYVAL_JETBRAINS_ANNOTATIONS_VERSION = "${version.jetbrains-annotations}";
+
+   /**
+    * The JVM bytecode target for the Toolchains.
+    */
+   public static final String LAZYVAL_JVM_TARGET = "${version.java}";
 }

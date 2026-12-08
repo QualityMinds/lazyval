@@ -1,5 +1,7 @@
 package com.qualityminds.lazyval.testkit.internal.toolchain;
 
+import com.qualityminds.lazyval.testkit.internal.Versions;
+
 import javax.tools.*;
 import java.io.File;
 import java.io.IOException;
@@ -44,7 +46,8 @@ public final class JavaLibrary {
             fileManager.setLocation(StandardLocation.CLASS_OUTPUT, List.of(Files.createDirectories(outputDir).toFile()));
             fileManager.setLocation(StandardLocation.CLASS_PATH, classpath);
             var compilationUnits = fileManager.getJavaFileObjectsFromPaths(sources);
-            var compiled = compiler.getTask(null, fileManager, diagnostics, List.of("-proc:none"), null, compilationUnits)
+            var options = List.of("-proc:none", "--release", Versions.LAZYVAL_JVM_TARGET);
+            var compiled = compiler.getTask(null, fileManager, diagnostics, options, null, compilationUnits)
                     .call();
             if (!Boolean.TRUE.equals(compiled)) {
                 var errors = diagnostics.getDiagnostics().stream()

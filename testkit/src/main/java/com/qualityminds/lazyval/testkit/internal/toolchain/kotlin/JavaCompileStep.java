@@ -1,6 +1,7 @@
 package com.qualityminds.lazyval.testkit.internal.toolchain.kotlin;
 
 import com.qualityminds.lazyval.testkit.dependencies.Dependency;
+import com.qualityminds.lazyval.testkit.internal.Versions;
 import com.qualityminds.lazyval.testkit.scenarios.Scenario;
 
 import javax.tools.StandardLocation;
@@ -65,8 +66,10 @@ class JavaCompileStep {
                 fileManager.setLocation(StandardLocation.CLASS_OUTPUT, List.of(classesDir));
                 fileManager.setLocation(StandardLocation.CLASS_PATH, fullClasspath);
 
+                var options = List.of("--release", Versions.LAZYVAL_JVM_TARGET);
+
                 var compilationUnits = fileManager.getJavaFileObjects(javaSources.toArray(File[]::new));
-                var task = compiler.getTask(null, fileManager, diagnostics, null, null, compilationUnits);
+                var task = compiler.getTask(null, fileManager, diagnostics, options, null, compilationUnits);
                 task.setProcessors(List.of());
                 return task.call() ? StepOutcome.SUCCESS : StepOutcome.COMPILE_ERROR;
             }

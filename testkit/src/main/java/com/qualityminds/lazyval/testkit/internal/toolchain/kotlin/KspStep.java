@@ -124,7 +124,7 @@ class KspStep implements AutoCloseable {
             // the version of the compiler the Testkit pins, not whatever kotlin-stdlib the test classpath has
             var kotlinVersion = Versions.LAZYVAL_KOTLIN_VERSION;
             var builder = new KSPJvmConfig.Builder();
-            builder.setJvmTarget("17");
+            builder.setJvmTarget(Versions.LAZYVAL_JVM_TARGET);
             builder.setLanguageVersion(kotlinVersion);
             builder.setApiVersion(majorMinor(kotlinVersion));
             builder.setModuleName(KotlinToolchain.MODULE_NAME);
