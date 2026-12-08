@@ -13,7 +13,6 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.MalformedURLException;
 import java.net.URL;
-import java.net.URLClassLoader;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -74,6 +73,14 @@ import java.util.List;
  * Hence the KSP loader's parent is the test class loader. Its own jar, {@code aa-embeddable} (see
  * {@link KotlinToolchainDependencies#KSP}), carries everything else KSP needs, relocated below {@code ksp.*}, so
  * nothing in it collides with the test classpath.
+ * <p>
+ * The test classpath may still hold an {@code aa-embeddable} of its own, for example from a KSP test harness the
+ * project also uses. Asking the parent first, as rule 1 has it, would then run that copy at the project's version
+ * against the Testkit's {@code KSPConfig}, which fails, e.g. with a {@code NoSuchMethodError}. So the KSP loader
+ * ({@link KspClassLoader}) turns rule 1 around for what its own jar contains: those classes and resources come from
+ * there, and only everything else from the parent. The shared types stay shared because {@code aa-embeddable}
+ * contains none of the classes of {@code symbol-processing-api} or {@code symbol-processing-common-deps}. That holds
+ * for KSP 2.3.15; check it again when upgrading KSP.
  *
  * <h3>Why KSP needs reflection</h3>
  * Unlike the Build Tools API, KSP has no API jar with an interface for its entry point.
@@ -149,7 +156,7 @@ final class KotlinToolchainLoaders {
 
         static {
             // the KSP loader; its parent is the loader that loaded the Testkit, see "The KSP loader"
-            var loader = new URLClassLoader("lazyval-testkit-ksp", urls(KotlinToolchainDependencies.KSP),
+            var loader = new KspClassLoader(urls(KotlinToolchainDependencies.KSP),
                     KotlinToolchainLoaders.class.getClassLoader());
             try {
                 // the explicit step down, see "Why KSP needs reflection"; the loader stays reachable through the class
