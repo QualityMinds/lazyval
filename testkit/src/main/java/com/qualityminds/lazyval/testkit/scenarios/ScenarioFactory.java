@@ -1,6 +1,7 @@
 package com.qualityminds.lazyval.testkit.scenarios;
 
 import com.qualityminds.lazyval.testkit.dependencies.Dependency;
+import com.qualityminds.lazyval.testkit.internal.Versions;
 import org.eclipse.collections.api.collection.ImmutableCollection;
 import org.eclipse.collections.api.factory.Lists;
 import org.eclipse.collections.api.factory.Maps;
@@ -25,6 +26,7 @@ public class ScenarioFactory<T extends Scenario> {
     private ImmutableCollection<Dependency> dependencies = Lists.immutable.empty();
     private ImmutableCollection<String> disabledGenerators = Lists.immutable.empty();
     private boolean basePackageDisabled = false;
+    private int jvmTarget = Versions.LAZYVAL_JVM_TARGET;
     private final Map<String, String> options = new HashMap<>();
 
     /**
@@ -122,6 +124,33 @@ public class ScenarioFactory<T extends Scenario> {
     }
 
     /**
+     * Sets the Java version the scenario is compiled for. Without it, that is Lazyval's baseline, Java 17, the
+     * lowest version a consumer of a generator can be on. Raise it when the scenario's sources or the generated
+     * code need a newer Java's syntax or JDK API, e.g. for a generator whose framework requires Java 21.
+     * <p>
+     * Every compiler of the run gets the same target:
+     * <ul>
+     *     <li>javac {@code --release}, for the scenario, its {@link #withJavaLibrary library} and, in the Kotlin
+     *     toolchain, the Java sources KSP generated;</li>
+     *     <li>kotlinc {@code -jvm-target} and {@code -Xjdk-release}, so Kotlin code is checked against that
+     *     version's JDK API, as javac's {@code --release} does;</li>
+     *     <li>KSP's JVM target.</li>
+     * </ul>
+     * A dependency compiled for a newer Java does not need a higher target by itself: javac reads its class files
+     * at any target, and fails only once code uses API or syntax the target lacks.
+     * <p>
+     * The last call wins. The target must lie between Lazyval's baseline and the version of the JDK running the
+     * tests, otherwise {@link #build()} fails; for a Kotlin scenario, the Testkit's Kotlin compiler must support
+     * it as well, otherwise the run fails.
+     * @param jvmTarget the Java feature version, e.g. {@code 21}
+     * @return this scenario factory
+     */
+    public ScenarioFactory<T> withJvmTarget(int jvmTarget) {
+        this.jvmTarget = jvmTarget;
+        return this;
+    }
+
+    /**
      * Appends an additional processor-option to the scenario.
      * @param key the processor option key
      * @param value the option value
@@ -146,7 +175,7 @@ public class ScenarioFactory<T extends Scenario> {
         if(!basePackageDisabled){
             options.put("lazyval.generators.basePackage", "test");
         }
-        var descriptor = new Scenario.Descriptor(name, sources, librarySources, dependencies, Maps.immutable.ofMap(options));
+        var descriptor = new Scenario.Descriptor(name, sources, librarySources, dependencies, Maps.immutable.ofMap(options), jvmTarget);
         return constructionFunction.apply(descriptor);
     }
 }

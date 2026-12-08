@@ -124,9 +124,9 @@ class KspStep implements AutoCloseable {
             // the version of the compiler the Testkit pins, not whatever kotlin-stdlib the test classpath has
             var kotlinVersion = Versions.LAZYVAL_KOTLIN_VERSION;
             var builder = new KSPJvmConfig.Builder();
-            builder.setJvmTarget(Versions.LAZYVAL_JVM_TARGET);
+            builder.setJvmTarget(String.valueOf(scenarioDescriptor.jvmTarget()));
             builder.setLanguageVersion(kotlinVersion);
-            builder.setApiVersion(majorMinor(kotlinVersion));
+            builder.setApiVersion(KotlinToolchain.majorMinor(kotlinVersion));
             builder.setModuleName(KotlinToolchain.MODULE_NAME);
             builder.setJdkHome(Path.of(System.getProperty("java.home")).toFile());
             builder.setProjectBaseDir(layout.projectDir().toFile());
@@ -143,11 +143,5 @@ class KspStep implements AutoCloseable {
         } catch (Exception e) {
             throw new RuntimeException("Failed to setup KSP", e);
         }
-    }
-
-    /** {@code "2.5.0"} → {@code "2.5"}, the form KSP expects for the API version. */
-    private static String majorMinor(String version) {
-        var parts = version.split("\\.", 3);
-        return parts.length < 2 ? version : parts[0] + "." + parts[1];
     }
 }

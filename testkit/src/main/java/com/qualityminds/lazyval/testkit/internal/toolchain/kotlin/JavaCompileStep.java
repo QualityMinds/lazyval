@@ -1,7 +1,6 @@
 package com.qualityminds.lazyval.testkit.internal.toolchain.kotlin;
 
 import com.qualityminds.lazyval.testkit.dependencies.Dependency;
-import com.qualityminds.lazyval.testkit.internal.Versions;
 import com.qualityminds.lazyval.testkit.scenarios.Scenario;
 
 import javax.tools.StandardLocation;
@@ -27,11 +26,13 @@ class JavaCompileStep {
     private final ProjectLayout layout;
     private final List<File> classpath;
     private final LogCollector logCollector;
+    private final int jvmTarget;
 
-    private JavaCompileStep(ProjectLayout layout, List<File> classpath, LogCollector logCollector) {
+    private JavaCompileStep(ProjectLayout layout, List<File> classpath, LogCollector logCollector, int jvmTarget) {
         this.layout = layout;
         this.classpath = classpath;
         this.logCollector = logCollector;
+        this.jvmTarget = jvmTarget;
     }
 
     public StepOutcome run() {
@@ -66,7 +67,7 @@ class JavaCompileStep {
                 fileManager.setLocation(StandardLocation.CLASS_OUTPUT, List.of(classesDir));
                 fileManager.setLocation(StandardLocation.CLASS_PATH, fullClasspath);
 
-                var options = List.of("--release", Versions.LAZYVAL_JVM_TARGET);
+                var options = List.of("--release", String.valueOf(jvmTarget));
 
                 var compilationUnits = fileManager.getJavaFileObjects(javaSources.toArray(File[]::new));
                 var task = compiler.getTask(null, fileManager, diagnostics, options, null, compilationUnits);
@@ -84,6 +85,6 @@ class JavaCompileStep {
         classpath.addAll(library);
         KotlinToolchainDependencies.KOTLIN_STDLIB.resolve().forEach(classpath::add);
         scenarioDescriptor.dependencies().stream().map(Dependency::resolve).forEach(deps -> classpath.addAll(deps.toSet()));
-        return new JavaCompileStep(layout, List.copyOf(classpath), logCollector);
+        return new JavaCompileStep(layout, List.copyOf(classpath), logCollector, scenarioDescriptor.jvmTarget());
     }
 }

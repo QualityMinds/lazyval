@@ -5,8 +5,11 @@ import com.qualityminds.lazyval.testkit.scenarios.Scenario;
 import org.jetbrains.kotlin.buildtools.api.CompilationResult;
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi;
 import org.jetbrains.kotlin.buildtools.api.KotlinLogger;
+import org.jetbrains.kotlin.buildtools.api.arguments.CommonCompilerArguments;
 import org.jetbrains.kotlin.buildtools.api.arguments.JvmCompilerArguments;
+import org.jetbrains.kotlin.buildtools.api.arguments.enums.JdkRelease;
 import org.jetbrains.kotlin.buildtools.api.arguments.enums.JvmTarget;
+import org.jetbrains.kotlin.buildtools.api.arguments.enums.KotlinVersion;
 import org.jetbrains.kotlin.buildtools.api.jvm.JvmPlatformToolchain;
 
 import java.io.File;
@@ -14,6 +17,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 
@@ -33,12 +38,19 @@ import java.util.stream.Stream;
  * The Kotlin compiler reads {@code .java} sources only for symbol resolution (so that referenced Java
  * types resolve), it does <em>not</em> emit bytecode for them. That responsibility falls to
  * {@link JavaCompileStep}, which runs afterward.
+ * <p>
+ * The scenario's JVM target goes in twice: as {@code -jvm-target}, which sets the bytecode version, and as
+ * {@code -Xjdk-release}, which limits the JDK API to that version the way javac's {@code --release} does. With the
+ * target alone, Kotlin code could call API of the newer JDK running the tests and still compile.
  */
 @ExperimentalBuildToolsApi
 record KotlinCompileStep(ProjectLayout layout,
                          KotlinLogger logger,
                          List<Path> sources,
-                         List<File> scenarioClasspath) {
+                         List<File> scenarioClasspath,
+                         JvmTarget jvmTarget,
+                         JdkRelease jdkRelease,
+                         KotlinVersion kotlinVersion) {
 
     private List<Path> findAllSourceFiles(File dir) {
         if (dir.isDirectory()) {
@@ -78,7 +90,11 @@ record KotlinCompileStep(ProjectLayout layout,
                     .jvmCompilationOperationBuilder(allSources, layout.classes().toAbsolutePath());
             var arguments = compilerBuilder.getCompilerArguments();
             arguments.set(JvmCompilerArguments.CLASSPATH, classpath);
-            arguments.set(JvmCompilerArguments.JVM_TARGET, JvmTarget.getEntries().stream().filter(t -> t.getStringValue().equals(Versions.LAZYVAL_JVM_TARGET)).findFirst().orElseThrow());
+            arguments.set(JvmCompilerArguments.JVM_TARGET, jvmTarget);
+            arguments.set(JvmCompilerArguments.X_JDK_RELEASE, jdkRelease);
+            // the same version KSP is told, rather than whatever kotlinc defaults to
+            arguments.set(CommonCompilerArguments.LANGUAGE_VERSION, kotlinVersion);
+            arguments.set(CommonCompilerArguments.API_VERSION, kotlinVersion);
             // needed to resolve Java types like LocalDate
             arguments.set(JvmCompilerArguments.JDK_HOME, Path.of(System.getProperty("java.home")));
             // must match what KSP was told; see KotlinToolchain.MODULE_NAME
@@ -108,6 +124,12 @@ record KotlinCompileStep(ProjectLayout layout,
             Scenario.Descriptor scenarioDescriptor,
             List<File> library,
             LogCollector logCollector) {
+        // outside the try, so an unsupported target fails with its own message
+        var target = String.valueOf(scenarioDescriptor.jvmTarget());
+        var jvmTarget = lookup(JvmTarget.getEntries(), JvmTarget::getStringValue, target, "JVM target");
+        var jdkRelease = lookup(JdkRelease.getEntries(), JdkRelease::getStringValue, target, "JDK release");
+        var kotlinVersion = lookup(KotlinVersion.getEntries(), KotlinVersion::getStringValue,
+                KotlinToolchain.majorMinor(Versions.LAZYVAL_KOTLIN_VERSION), "language version");
         try {
             // kotlin-stdlib explicitly, see NO_STDLIB in run()
             var scenarioClasspath = new ArrayList<File>();
@@ -120,10 +142,23 @@ record KotlinCompileStep(ProjectLayout layout,
                     layout,
                     new KotlinCompilerSlf4jLogger(logCollector),
                     scenarioDescriptor.sources().toList(),
-                    List.copyOf(scenarioClasspath)
+                    List.copyOf(scenarioClasspath),
+                    jvmTarget,
+                    jdkRelease,
+                    kotlinVersion
             );
         } catch (Exception e) {
             throw new RuntimeException("Failed to setup Kotlin compiler", e);
         }
+    }
+
+    /** The entry of a compiler-argument enum whose CLI value is {@code value}. */
+    private static <E> E lookup(List<E> entries, Function<E, String> cliValue, String value, String what) {
+        return entries.stream()
+                .filter(entry -> cliValue.apply(entry).equals(value))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("The Testkit's Kotlin compiler "
+                        + Versions.LAZYVAL_KOTLIN_VERSION + " does not support " + what + " " + value + "; it supports "
+                        + entries.stream().map(cliValue).collect(Collectors.joining(", "))));
     }
 }

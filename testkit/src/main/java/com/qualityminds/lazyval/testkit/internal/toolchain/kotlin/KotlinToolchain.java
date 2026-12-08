@@ -51,6 +51,15 @@ public class KotlinToolchain implements AutoCloseable {
      */
     static final String MODULE_NAME = "test";
 
+    /**
+     * {@code "2.5.0"} → {@code "2.5"}: the form KSP expects for the API version, and the one kotlinc's language and
+     * API versions take.
+     */
+    static String majorMinor(String version) {
+        var parts = version.split("\\.", 3);
+        return parts.length < 2 ? version : parts[0] + "." + parts[1];
+    }
+
     private final KspStep kspStep;
     private final KotlinCompileStep kotlinStep;
     private final JavaCompileStep javaStep;
@@ -129,7 +138,11 @@ public class KotlinToolchain implements AutoCloseable {
         var logCollector = new LogCollector();
         var libraryClasspath = new ArrayList<>(CoreModuleDependency.RESOLVED_FILE.toSet());
         scenarioDescriptor.dependencies().stream().map(Dependency::resolve).forEach(deps -> libraryClasspath.addAll(deps.toSet()));
-        var library = JavaLibrary.compile(scenarioDescriptor.librarySources().toList(), libraryClasspath, layout.libraryClasses());
+        var library = JavaLibrary.compile(
+                scenarioDescriptor.librarySources().toList(),
+                libraryClasspath,
+                layout.libraryClasses(),
+                scenarioDescriptor.jvmTarget());
         var kspStep = KspStep.create(classLoader, layout, scenarioDescriptor, library, logCollector);
         var kotlinStep = KotlinCompileStep.create(layout, scenarioDescriptor, library, logCollector);
         var javaStep = JavaCompileStep.create(layout, scenarioDescriptor, library, logCollector);

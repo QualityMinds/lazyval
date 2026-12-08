@@ -1,7 +1,5 @@
 package com.qualityminds.lazyval.testkit.internal.toolchain;
 
-import com.qualityminds.lazyval.testkit.internal.Versions;
-
 import javax.tools.*;
 import java.io.File;
 import java.io.IOException;
@@ -33,10 +31,11 @@ public final class JavaLibrary {
      * @param sources   the library's Java sources; empty for a scenario without a library
      * @param classpath what the library compiles against
      * @param outputDir where its classes go
+     * @param jvmTarget the scenario's JVM target, passed as {@code --release}
      * @return the classpath entries the library adds: {@code outputDir}, or none for an empty library
      * @throws IllegalStateException if the library does not compile
      */
-    public static List<File> compile(Collection<Path> sources, List<File> classpath, Path outputDir) {
+    public static List<File> compile(Collection<Path> sources, List<File> classpath, Path outputDir, int jvmTarget) {
         if (sources.isEmpty()) {
             return List.of();
         }
@@ -46,7 +45,7 @@ public final class JavaLibrary {
             fileManager.setLocation(StandardLocation.CLASS_OUTPUT, List.of(Files.createDirectories(outputDir).toFile()));
             fileManager.setLocation(StandardLocation.CLASS_PATH, classpath);
             var compilationUnits = fileManager.getJavaFileObjectsFromPaths(sources);
-            var options = List.of("-proc:none", "--release", Versions.LAZYVAL_JVM_TARGET);
+            var options = List.of("-proc:none", "--release", String.valueOf(jvmTarget));
             var compiled = compiler.getTask(null, fileManager, diagnostics, options, null, compilationUnits)
                     .call();
             if (!Boolean.TRUE.equals(compiled)) {

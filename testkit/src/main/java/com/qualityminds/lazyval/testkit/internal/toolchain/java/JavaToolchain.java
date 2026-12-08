@@ -138,7 +138,7 @@ public class JavaToolchain implements AutoCloseable {
         List<File> additionalClasspath = new ArrayList<>(CoreModuleDependency.RESOLVED_FILE.toSet());
         scenarioDescriptor.dependencies().stream().map(Dependency::resolve).forEach(x -> additionalClasspath.addAll(x.toSet()));
         additionalClasspath.addAll(JavaLibrary.compile(scenarioDescriptor.librarySources().toList(),
-                List.copyOf(additionalClasspath), libraryClassOutputDir(projectDir)));
+                List.copyOf(additionalClasspath), libraryClassOutputDir(projectDir), scenarioDescriptor.jvmTarget()));
 
         var fileManager = compiler.getStandardFileManager(diagnostics, null, null);
         try {
@@ -172,11 +172,12 @@ public class JavaToolchain implements AutoCloseable {
 
         var compilationUnits = fileManager.getJavaFileObjectsFromPaths(scenarioDescriptor.sources().toList());
 
-        var processorOptions = scenarioDescriptor.options()
-                .keyValuesView()
-                .collect(pair -> "-A" + pair.getOne() + "=" + pair.getTwo());
+        var options = new ArrayList<String>();
+        options.add("--release");
+        options.add(String.valueOf(scenarioDescriptor.jvmTarget()));
+        scenarioDescriptor.options().forEachKeyValue((key, value) -> options.add("-A" + key + "=" + value));
 
-        var task = compiler.getTask(null, fileManager, diagnostics, processorOptions, null, compilationUnits);
+        var task = compiler.getTask(null, fileManager, diagnostics, options, null, compilationUnits);
 
         URL[] processorClasspathUrls = additionalClasspath.stream()
                 .map(file -> {
