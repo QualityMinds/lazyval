@@ -302,7 +302,8 @@ jobs:
         run: mvn --no-transfer-progress -N wrapper:wrapper -Dmaven=$MAVEN_3_VERSION
       - name: Run Java-Example with Maven
         working-directory: examples/java-spi-dev
-        run: ./mvnw --no-snapshot-updates --no-transfer-progress --batch-mode -Dversion.lazyval=$VERSION_LAZYVAL compile
+        # verify, not compile: runs the generator's Testkit test
+        run: ./mvnw --no-snapshot-updates --no-transfer-progress --batch-mode -Dversion.lazyval=$VERSION_LAZYVAL verify
 
   examples-kotlin-spi:
     name: Kotlin-Example - SPI-Dev
@@ -318,4 +319,5 @@ jobs:
         run: mvn --no-transfer-progress -N wrapper:wrapper -Dmaven=$MAVEN_3_VERSION
       - name: Run Java-Example with Maven
         working-directory: examples/kotlin-spi-dev
-        run: ./mvnw --no-snapshot-updates --no-transfer-progress --batch-mode -Dversion.lazyval=$VERSION_LAZYVAL compile
+        # verify, not compile: runs the generator's Testkit test on the example's older Kotlin
+        run: ./mvnw --no-snapshot-updates --no-transfer-progress --batch-mode -Dversion.lazyval=$VERSION_LAZYVAL verify
