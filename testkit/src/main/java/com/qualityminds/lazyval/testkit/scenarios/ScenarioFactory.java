@@ -5,7 +5,7 @@ import org.eclipse.collections.api.collection.ImmutableCollection;
 import org.eclipse.collections.api.factory.Lists;
 import org.eclipse.collections.api.factory.Maps;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
@@ -19,9 +19,9 @@ import static org.eclipse.collections.impl.collector.Collectors2.toImmutableList
  */
 public class ScenarioFactory<T extends Scenario> {
     private final String name;
-    private final ImmutableCollection<File> sources;
+    private final ImmutableCollection<Path> sources;
     private final java.util.function.Function<Scenario.Descriptor, T> constructionFunction;
-    private ImmutableCollection<File> librarySources = Lists.immutable.empty();
+    private ImmutableCollection<Path> librarySources = Lists.immutable.empty();
     private ImmutableCollection<Dependency> dependencies = Lists.immutable.empty();
     private ImmutableCollection<String> disabledGenerators = Lists.immutable.empty();
     private boolean basePackageDisabled = false;

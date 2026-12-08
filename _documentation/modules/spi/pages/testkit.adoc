@@ -26,9 +26,14 @@ The testkit just provides a convenience method which handles the call to `build(
 
 `Testkit.kotlin()`:: Runs `KSP2` with Lazyvals ksp processor followed by `kotlinc`, and in case Java code is emitted also `javac`.
 Accepts `Scenario.Kotlin`, returns `Testresult.Kotlin`. In contrast to javac, KSP2 is not a Kotlin compiler plugin and
-runs in a separate process before compilation — so the testkit invokes the compiler afterward to verify the generated code is valid.
+runs as a separate step before compilation — so the testkit invokes the compiler afterward to verify the generated code is valid.
 
 Both factories throw `IllegalStateException` if the respective Lazyval processor is missing from the test classpath.
+
+The Kotlin toolchain is not a dependency of the testkit. To avoid conflicts with your project's Kotlin version and
+dependency management, the testkit downloads KSP2 and the Kotlin compiler itself on the first Kotlin run and keeps them
+apart from your test classpath. A project that only tests Java generators never downloads them. They are cached like
+scenario dependencies, see <<configuration>>.
 
 == Defining a scenario
 
@@ -197,6 +202,7 @@ assertEquals(Testresult.Java.Approved.of(approvals), result);
 
 See xref:testkit-approvals.adoc[Approval Testing] for the full flow: variants, factories, strict closed-set semantics, diff tolerances, failure diagnostics, and how to refresh approvals after intentional changes.
 
+[#configuration]
 == Configuration
 
 Runtime behavior is controlled via JVM system properties and environment variables.

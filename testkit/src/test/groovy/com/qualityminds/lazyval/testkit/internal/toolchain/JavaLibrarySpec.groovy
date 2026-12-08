@@ -139,7 +139,7 @@ class JavaLibrarySpec extends Specification {
      * Plain javac over the same source and classpath, with {@code -proc:full}: since JDK 23 javac no longer
      * runs processors it merely discovers, so the control has to ask for them.
      */
-    private Map compileWithProcessing(File source, List<File> classpath) {
+    private Map compileWithProcessing(Path source, List<File> classpath) {
         def compiler = ToolProvider.systemJavaCompiler
         def diagnostics = new DiagnosticCollector<JavaFileObject>()
         def fileManager = compiler.getStandardFileManager(diagnostics, Locale.ROOT, null)
@@ -148,17 +148,17 @@ class JavaLibrarySpec extends Specification {
             fileManager.setLocation(StandardLocation.CLASS_OUTPUT, [outputDir])
             fileManager.setLocation(StandardLocation.CLASS_PATH, classpath)
             def compiled = compiler.getTask(null, fileManager, diagnostics, ['-proc:full'], null,
-                    fileManager.getJavaFileObjectsFromFiles([source])).call()
+                    fileManager.getJavaFileObjectsFromPaths([source])).call()
             [compiled: compiled, errors: diagnostics.diagnostics*.getMessage(Locale.ROOT).join('; ')]
         } finally {
             fileManager.close()
         }
     }
 
-    private File write(String relativePath, String content) {
+    private Path write(String relativePath, String content) {
         def file = tempDir.resolve(relativePath)
         Files.createDirectories(file.parent)
         Files.writeString(file, content.stripIndent())
-        file.toFile()
+        file
     }
 }

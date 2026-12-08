@@ -14,7 +14,7 @@ class MultipleFactoriesClass private constructor(val value: String) {
         }
 
         fun of(value: String): MultipleFactoriesClass {
-            MultipleFactoriesClass(value)
+            return MultipleFactoriesClass(value)
         }
     }
 }
