@@ -9,6 +9,8 @@ import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+import com.qualityminds.lazyval.testkit.GeneratedFile.*
+
 class UtilsGeneratorTest {
 
     @Test
@@ -21,7 +23,7 @@ class UtilsGeneratorTest {
         val result: Testresult.Kotlin = kit.run(tempDir, scenario)
 
         // THEN
-        val expected = Testresult.Kotlin.Success("Utils.kt")
+        val expected = Testresult.Kotlin.Success(kotlinSource("test/Utils.kt"))
         assertEquals(expected, result)
     }
 }

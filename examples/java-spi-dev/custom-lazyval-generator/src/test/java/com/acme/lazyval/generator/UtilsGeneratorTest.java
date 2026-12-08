@@ -9,6 +9,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static com.qualityminds.lazyval.testkit.GeneratedFile.*;
 
 public class UtilsGeneratorTest {
 
@@ -22,7 +23,7 @@ public class UtilsGeneratorTest {
         Testresult.Java result = kit.run(tempDir, scenario);
 
         // THEN
-        var expected = new Testresult.Java.Success("Utils.java");
+        var expected = new Testresult.Java.Success(javaSource("test/Utils.java"));
         assertEquals(expected, result);
     }
 }
