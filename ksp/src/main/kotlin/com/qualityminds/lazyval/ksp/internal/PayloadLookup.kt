@@ -18,10 +18,12 @@ private val TRANSIENT_ANNOTATIONS = setOf(
  * Lazyval's conventions and judged by [LazyvalKspElementValidator], which reports every case but [Found].
  *
  * The conventions: every property that is neither static nor declared derived, paired with the accessor
- * generated code reads it through, which [AccessorLookup] finds. A property counts as derived when it, its getter
- * or its accessor carries one of [TRANSIENT_ANNOTATIONS]: Kotlin routes `@get:Transient` — and any Java annotation
- * whose only applicable target is `METHOD` — onto the getter, while an external Java type's accessor is a function
- * of its own, so all three have to be consulted, and accessors are paired before anything is filtered.
+ * generated code reads it through, which [AccessorLookup] finds. A property counts as derived when it, its backing
+ * field, its getter or its accessor carries one of [TRANSIENT_ANNOTATIONS]: Kotlin routes `@get:Transient` — and
+ * any Java annotation whose only applicable target is `METHOD` — onto the getter, a plain `@Transient` that fits a
+ * field onto the backing field, which KSP reports apart from the property once backing fields are enabled (see
+ * [LazyvalSymbolProcessor.apiFeatures]), while an external Java type's accessor is a function of its own, so all
+ * four have to be consulted, and accessors are paired before anything is filtered.
  */
 internal sealed interface PayloadLookup {
 
@@ -107,9 +109,10 @@ private data class PropertyAccessorPair(val property: KSPropertyDeclaration, val
 private fun KSPropertyDeclaration.isStatic(): Boolean =
     Modifier.CONST in modifiers || (parent as? KSClassDeclaration)?.isCompanionObject == true
 
-/** True when the property, its getter, or a separately declared bean accessor is marked transient. */
+/** True when the property, its backing field, its getter, or a separately declared bean accessor is marked transient. */
 private fun KSPropertyDeclaration.isTransient(accessor: KSFunctionDeclaration?): Boolean =
     annotations.hasTransientMarker() ||
+            backingFieldAnnotations.hasTransientMarker() ||
             getter?.annotations?.hasTransientMarker() == true ||
             accessor?.annotations?.hasTransientMarker() == true
 

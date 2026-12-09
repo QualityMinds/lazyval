@@ -1,5 +1,7 @@
 package com.qualityminds.lazyval.ksp.internal
 
+import com.google.devtools.ksp.ApiFeatures
+import com.google.devtools.ksp.buildApiFeatures
 import com.google.devtools.ksp.processing.Dependencies
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.processing.SymbolProcessor
@@ -59,6 +61,17 @@ class LazyvalSymbolProcessor(
             }
         }
     }
+
+    /**
+     * Opts in to every KSP API feature, which KSP otherwise flags on each run because it may turn them on for
+     * good. The features apply to this processor and so to every generator running inside it.
+     *
+     * With backing fields enabled, annotations Kotlin puts on a property's field — `@field:`, or a Java
+     * annotation such as `@Transient` that only fits a field — are on `KSPropertyDeclaration.backingField`, no
+     * longer on the property, so code looking for one has to consult both.
+     */
+    override val apiFeatures: ApiFeatures
+        get() = AllApiFeatures.value
 
     private lateinit var lazyvalEnvironment: LazyvalKspEnvironment
     private lateinit var elementValidator: LazyvalKspElementValidator
@@ -309,5 +322,16 @@ class LazyvalSymbolProcessor(
             .forEach { (key, _) ->
                 lazyvalEnvironment.warn("Unrecognized option for lazyval-processor: $key")
             }
+    }
+}
+
+/**
+ * Holder, so that the [ApiFeatures] types are only loaded when KSP asks for [LazyvalSymbolProcessor.apiFeatures]:
+ * KSP before 2.3.15 neither has them nor asks.
+ */
+private object AllApiFeatures {
+    val value: ApiFeatures = buildApiFeatures {
+        enableBackingFields = true
+        enableContextParameters = true
     }
 }
