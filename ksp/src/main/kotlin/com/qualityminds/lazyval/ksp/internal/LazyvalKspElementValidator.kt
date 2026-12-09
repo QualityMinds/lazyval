@@ -74,8 +74,8 @@ internal class LazyvalKspElementValidator(
             errors += payload.property to payload.valueClass.message
         }
         // Visibility: without an accessor function, generated Java reads through the getter, which @JvmField
-        // suppresses.
-        if (payload.accessor == null && payload.property.annotations.hasMarker(JVM_FIELD_ANNOTATION)) {
+        // suppresses. @JvmField targets the field, so KSP reports it on the backing field.
+        if (payload.accessor == null && payload.property.hasJvmField()) {
             errors += payload.property to jvmFieldPropertyMessage(payload.property)
         }
 
@@ -232,3 +232,22 @@ internal fun Sequence<KSAnnotation>.hasMarker(qualifiedName: String): Boolean {
         annotation.annotationType.resolve().declaration.qualifiedName?.asString() == qualifiedName
     }
 }
+
+/**
+ * Whether this property is `@JvmField`. Checked on the backing field, where the annotation lands as it only fits a
+ * field, and on the property, where KSP reports it as long as backing fields are not enabled.
+ */
+private fun KSPropertyDeclaration.hasJvmField(): Boolean =
+    annotations.hasMarker(JVM_FIELD_ANNOTATION) ||
+            backingFieldAnnotations.hasMarker(JVM_FIELD_ANNOTATION)
+
+/**
+ * Annotations on this property's backing field. KSP 2.3.15 reports them apart from the property's own once backing
+ * fields are enabled; older KSP has no `backingField` to ask, but merges them into the property's annotations.
+ */
+internal val KSPropertyDeclaration.backingFieldAnnotations: Sequence<KSAnnotation>
+    get() = if (KSP_HAS_BACKING_FIELDS) backingField?.annotations.orEmpty() else emptySequence()
+
+/** Whether the KSP running this processor knows backing fields; asked of the interface KSP itself loaded. */
+private val KSP_HAS_BACKING_FIELDS: Boolean =
+    KSPropertyDeclaration::class.java.methods.any { it.name == "getBackingField" && it.parameterCount == 0 }
