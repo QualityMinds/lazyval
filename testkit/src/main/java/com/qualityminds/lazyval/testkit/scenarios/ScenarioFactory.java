@@ -5,12 +5,14 @@ import com.qualityminds.lazyval.testkit.internal.Versions;
 import org.eclipse.collections.api.collection.ImmutableCollection;
 import org.eclipse.collections.api.factory.Lists;
 import org.eclipse.collections.api.factory.Maps;
+import org.eclipse.collections.api.list.ImmutableList;
 
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.StreamSupport;
 
 import static org.eclipse.collections.impl.collector.Collectors2.toImmutableList;
 
@@ -23,9 +25,7 @@ public class ScenarioFactory<T extends Scenario> {
     private final ImmutableCollection<Path> sources;
     private final java.util.function.Function<Scenario.Descriptor, T> constructionFunction;
     private ImmutableCollection<Path> librarySources = Lists.immutable.empty();
-    private ImmutableCollection<Dependency> dependencies = Lists.immutable.empty();
-    private ImmutableCollection<String> disabledGenerators = Lists.immutable.empty();
-    private boolean basePackageDisabled = false;
+    private ImmutableList<Dependency> dependencies = Lists.immutable.empty(); // keep dependencies in order
     private int jvmTarget = Versions.LAZYVAL_JVM_TARGET;
     private final Map<String, String> options = new HashMap<>();
 
@@ -62,14 +62,20 @@ public class ScenarioFactory<T extends Scenario> {
         // this function is needed to call either the Java- or the Kotlin-typed constructor from the respective
         // factory-methods
         this.constructionFunction = constructionFunction;
+        // set default
+        options.put("lazyval.generators.basePackage", "test");
     }
 
     /**
-     * Configures additional classpath-dependencies for the scenario.
+     * Configures the classpath-dependencies to be used for the scenario.
      * @param dependencies dependencies to use
      * @return this scenario factory
      */
     public ScenarioFactory<T> withDependencies(Dependency... dependencies) {
+        Objects.requireNonNull(dependencies);
+        if (dependencies.length == 0) {
+            throw new IllegalArgumentException("At least one dependency must be provided");
+        }
         this.dependencies = Lists.immutable.of(dependencies);
         return this;
     }
@@ -80,8 +86,8 @@ public class ScenarioFactory<T extends Scenario> {
      * @return this scenario factory
      */
     public ScenarioFactory<T> withDependencies(Iterable<Dependency> dependencies) {
-        this.dependencies = Lists.immutable.ofAll(dependencies);
-        return this;
+        Objects.requireNonNull(dependencies);
+        return withDependencies(StreamSupport.stream(dependencies.spliterator(), false).toArray(Dependency[]::new));
     }
 
     /**
@@ -105,11 +111,17 @@ public class ScenarioFactory<T extends Scenario> {
     /**
      * Disables the given generators for this scenario.
      * Convenience method in favor of {@link #withOption(String, String)}.
+     * <p>
+     * Last wins: overrides disabled generators from {@link #withOption(String, String)}.
+     * </p>
      * @param disabledGenerators the generators to disable
      * @return this scenario factory
      */
     public ScenarioFactory<T> withDisabledGenerators(String... disabledGenerators) {
-        this.disabledGenerators = Lists.immutable.of(disabledGenerators);
+        Objects.requireNonNull(disabledGenerators);
+        if(disabledGenerators.length == 0)
+            throw new IllegalArgumentException("disabledGenerators must not be empty");
+        withOption("lazyval.generators.disable", String.join(",", disabledGenerators));
         return this;
     }
 
@@ -119,7 +131,7 @@ public class ScenarioFactory<T extends Scenario> {
      * @return this scenario factory
      */
     public ScenarioFactory<T> withDisabledBasePackage() {
-        basePackageDisabled = true;
+        options.remove("lazyval.generators.basePackage");
         return this;
     }
 
@@ -151,7 +163,8 @@ public class ScenarioFactory<T extends Scenario> {
     }
 
     /**
-     * Appends an additional processor-option to the scenario.
+     * Appends/Overrides an additional processor-option to the scenario.
+     * Last wins: overrides disabled generators from {@link #withDisabledGenerators(String...)}.
      * @param key the processor option key
      * @param value the option value
      * @return this scenario factory
@@ -169,12 +182,6 @@ public class ScenarioFactory<T extends Scenario> {
      * @return scenario to be used by testkit
      */
     public T build() {
-        if(!disabledGenerators.isEmpty()){
-            options.put("lazyval.generators.disable", String.join(",", disabledGenerators));
-        }
-        if(!basePackageDisabled){
-            options.put("lazyval.generators.basePackage", "test");
-        }
         var descriptor = new Scenario.Descriptor(name, sources, librarySources, dependencies, Maps.immutable.ofMap(options), jvmTarget);
         return constructionFunction.apply(descriptor);
     }
