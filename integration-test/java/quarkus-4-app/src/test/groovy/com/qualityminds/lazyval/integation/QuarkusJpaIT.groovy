@@ -1,6 +1,5 @@
 package com.qualityminds.lazyval.integation
 
-import com.qualityminds.lazyval.integration.CassandraTestResource
 import com.qualityminds.lazyval.integration.TestMapper
 import com.qualityminds.lazyval.integration.application.Startup
 import com.qualityminds.lazyval.integration.client.ApiClient
@@ -13,7 +12,6 @@ import com.qualityminds.lazyval.integration.client.model.ValidationProblem
 import com.qualityminds.lazyval.integration.shared.EMail
 import com.qualityminds.lazyval.integration.shared.Isbn
 import com.qualityminds.lazyval.integration.shared.Quantity
-import io.quarkus.test.common.QuarkusTestResource
 import io.quarkus.test.common.http.TestHTTPResource
 import io.quarkus.test.junit.QuarkusTest
 import jakarta.inject.Inject
@@ -28,7 +26,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows
 @DisplayName("Java - Quarkus 4 JPA")
 @QuarkusTest
 @TestMethodOrder(MethodOrderer.OrderAnnotation)
-@QuarkusTestResource(value = CassandraTestResource.class)
 class QuarkusJpaIT {
 
     @TestHTTPResource

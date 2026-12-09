@@ -19,7 +19,7 @@ import java.util.Currency;
 public class Startup {
 
     private final OrderRepository jpaRepository;
-    private final OrderRepository cassandraRepository;
+    // private final OrderRepository cassandraRepository;
     private final OrderRepository mongoRepository;
     private final OrderRepository redisRepository;
 
@@ -39,12 +39,12 @@ public class Startup {
     @Inject
     public Startup(
             @Identifier("jpa") OrderRepository jpaRepository,
-            @Identifier("cassandra") OrderRepository cassandraRepository,
+            // @Identifier("cassandra") OrderRepository cassandraRepository,
             @Identifier("mongo") OrderRepository mongoRepository,
             @Identifier("redis") OrderRepository redisRepository)
     {
         this.jpaRepository = jpaRepository;
-        this.cassandraRepository = cassandraRepository;
+        // this.cassandraRepository = cassandraRepository;
         this.mongoRepository = mongoRepository;
         this.redisRepository = redisRepository;
     }
@@ -56,10 +56,10 @@ public class Startup {
             jpaRepository.save(DefaultOrderA);
             jpaRepository.save(DefaultOrderB);
         }
-        if(cassandraRepository.findAll().isEmpty()) {
-            cassandraRepository.save(DefaultOrderA);
-            cassandraRepository.save(DefaultOrderB);
-        }
+        // if(cassandraRepository.findAll().isEmpty()) {
+        //     cassandraRepository.save(DefaultOrderA);
+        //     cassandraRepository.save(DefaultOrderB);
+        // }
         if(mongoRepository.findAll().isEmpty()) {
             mongoRepository.save(DefaultOrderA);
             mongoRepository.save(DefaultOrderB);

@@ -26,7 +26,7 @@ import java.util.Currency
 class OrderResource @Inject constructor(
     private val mapper: RestMapper,
     @Identifier("jpa") private val jpaRepository: OrderRepository,
-    @Identifier("cassandra") private val cassandraRepository: OrderRepository,
+    // @Identifier("cassandra") private val cassandraRepository: OrderRepository,
     @Identifier("mongo") private val mongoRepository: OrderRepository,
     @Identifier("redis") private val redisRepository: OrderRepository,
 ) : OrderApi {
@@ -57,10 +57,11 @@ class OrderResource @Inject constructor(
     private fun repository(persistenceType: PersistenceType): OrderRepository =
         when (persistenceType) {
             PersistenceType.JPA -> jpaRepository
-            PersistenceType.CASSANDRA -> cassandraRepository
+            // PersistenceType.CASSANDRA -> cassandraRepository
             PersistenceType.MONGO -> mongoRepository
             PersistenceType.REDIS -> redisRepository
-            // JDBC and R2DBC are Spring-only scenarios and answer with 501 here.
+            // JDBC and R2DBC are Spring-only scenarios and answer with 501 here. So does Cassandra for now:
+            // cassandra-quarkus does not support Quarkus 4 yet, https://github.com/datastax/cassandra-quarkus/issues/288
             else -> throw UnsupportedPersistenceTypeException(persistenceType)
         }
 }

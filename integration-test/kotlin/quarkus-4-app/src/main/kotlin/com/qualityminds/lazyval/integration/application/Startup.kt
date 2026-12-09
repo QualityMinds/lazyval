@@ -17,7 +17,7 @@ import java.util.Currency
 @ApplicationScoped
 class Startup @Inject constructor(
     @Identifier("jpa") private val jpaRepository: OrderRepository,
-    @Identifier("cassandra") private val cassandraRepository: OrderRepository,
+    // @Identifier("cassandra") private val cassandraRepository: OrderRepository,
     @Identifier("mongo") private val mongoRepository: OrderRepository,
     @Identifier("redis") private val redisRepository: OrderRepository
 ) {
@@ -28,10 +28,10 @@ class Startup @Inject constructor(
             jpaRepository.save(DefaultOrderA)
             jpaRepository.save(DefaultOrderB)
         }
-        if (cassandraRepository.findAll().isEmpty()) {
-            cassandraRepository.save(DefaultOrderA)
-            cassandraRepository.save(DefaultOrderB)
-        }
+        // if (cassandraRepository.findAll().isEmpty()) {
+        //     cassandraRepository.save(DefaultOrderA)
+        //     cassandraRepository.save(DefaultOrderB)
+        // }
         if (mongoRepository.findAll().isEmpty()) {
             mongoRepository.save(DefaultOrderA)
             mongoRepository.save(DefaultOrderB)

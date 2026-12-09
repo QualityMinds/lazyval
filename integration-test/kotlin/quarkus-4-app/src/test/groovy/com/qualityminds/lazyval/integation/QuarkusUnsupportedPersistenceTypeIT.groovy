@@ -1,13 +1,11 @@
 package com.qualityminds.lazyval.integation
 
-import com.qualityminds.lazyval.integration.CassandraTestResource
 import com.qualityminds.lazyval.integration.client.ApiClient
 import com.qualityminds.lazyval.integration.client.ApiException
 import com.qualityminds.lazyval.integration.client.JSON
 import com.qualityminds.lazyval.integration.client.api.OrderApi
 import com.qualityminds.lazyval.integration.client.model.PersistenceType
 import com.qualityminds.lazyval.integration.client.model.Problem
-import io.quarkus.test.common.QuarkusTestResource
 import io.quarkus.test.common.http.TestHTTPResource
 import io.quarkus.test.junit.QuarkusTest
 import org.junit.jupiter.api.BeforeEach
@@ -22,7 +20,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows
  */
 @DisplayName("Kotlin - Quarkus 4 unsupported persistence type")
 @QuarkusTest
-@QuarkusTestResource(value = CassandraTestResource.class)
 class QuarkusUnsupportedPersistenceTypeIT {
 
     @TestHTTPResource

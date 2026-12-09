@@ -26,9 +26,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows
  * as converted them to
  */
 @DisplayName("Kotlin - Quarkus 4 Cassandra")
+@Disabled("cassandra-quarkus does not support Quarkus 4 yet: https://github.com/datastax/cassandra-quarkus/issues/288")
 @QuarkusTest
 @TestMethodOrder(MethodOrderer.OrderAnnotation)
-@QuarkusTestResource(value = CassandraTestResource.class)
+// restricted, so the container is not started for every other test while this one is disabled
+@QuarkusTestResource(value = CassandraTestResource.class, restrictToAnnotatedClass = true)
 class QuarkusCassandraIT {
 
     @TestHTTPResource
