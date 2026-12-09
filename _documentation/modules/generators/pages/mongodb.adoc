@@ -231,9 +231,9 @@ When the `quarkus-mongodb-client` extension is detected on the classpath (via
 `@ApplicationScoped` `CodecProvider` bean is generated. The Quarkus MongoDB extension auto-discovers
 `CodecProvider` beans and chains them into the default registry — no further wiring is needed.
 
-WARNING: when using quarkus-mongodb-panache there is currently an https://github.com/quarkusio/quarkus/issues/54526[issue]
-when using shorthand shorthand queries like `MongoOrder.list("isbn", isbn)` which currently bypasses the codec-registry.
-As a workaround use Filters from the MongoDB drivers `MongoOrder.list(Filters.eq("isbn", isbn))`
+WARNING: quarkus-mongodb-panache before Quarkus 3.37 has an https://github.com/quarkusio/quarkus/issues/54526[issue]
+with shorthand queries like `MongoOrder.list("isbn", isbn)`, which bypass the codec-registry.
+As a workaround use Filters from the MongoDB driver: `MongoOrder.list(Filters.eq("isbn", isbn))`.
 
 [tabs]
 ====

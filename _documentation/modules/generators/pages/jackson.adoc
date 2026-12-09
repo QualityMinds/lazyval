@@ -340,8 +340,8 @@ no Jackson 2 integration. There, the module is generated without a customizer.
 === Quarkus-Redis
 
 By default, Quarkus falls back to a JsonCodec for Redis when discovering custom types, meaning that JSON strings
-are serialized to byte[]. Since the LazyvalJacksonModule already registers SerDes for each domain-primitive, Quarkus-Redis
-works out of the box.
+are serialized to byte[]. Since the generated module (`LazyvalJackson2Module` on Quarkus 3, `LazyvalJacksonModule` on
+Quarkus 4) already registers SerDes for each domain-primitive, Quarkus-Redis works out of the box.
 
 NOTE: in case binary compatibility with external services is needed for Redis, just register a custom codec following
 the official Quarkus docs.

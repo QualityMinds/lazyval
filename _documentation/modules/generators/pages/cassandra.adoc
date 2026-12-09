@@ -152,6 +152,9 @@ When the https://github.com/datastax/cassandra-quarkus[Cassandra-Quarkus extensi
 the utility method `all` will be enhanced with `@CassandraCodecProvider` which is used by Cassandra-Quarkus to find
 the codecs during built-time and register them automatically.
 
+NOTE: Cassandra-Quarkus has no release for Quarkus 4 yet (https://github.com/datastax/cassandra-quarkus/issues/288),
+so this integration is currently only tested with Quarkus 3.
+
 [tabs]
 ====
 Java::
