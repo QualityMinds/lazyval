@@ -73,9 +73,6 @@ public class ScenarioFactory<T extends Scenario> {
      */
     public ScenarioFactory<T> withDependencies(Dependency... dependencies) {
         Objects.requireNonNull(dependencies);
-        if (dependencies.length == 0) {
-            throw new IllegalArgumentException("At least one dependency must be provided");
-        }
         this.dependencies = Lists.immutable.of(dependencies);
         return this;
     }
@@ -119,8 +116,6 @@ public class ScenarioFactory<T extends Scenario> {
      */
     public ScenarioFactory<T> withDisabledGenerators(String... disabledGenerators) {
         Objects.requireNonNull(disabledGenerators);
-        if(disabledGenerators.length == 0)
-            throw new IllegalArgumentException("disabledGenerators must not be empty");
         withOption("lazyval.generators.disable", String.join(",", disabledGenerators));
         return this;
     }
