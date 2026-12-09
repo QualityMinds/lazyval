@@ -12,7 +12,7 @@ import spock.lang.Specification
  * These tests intentionally fail on {@code main}; each feature documents one symptom of the finding.
  * Only {@code build().desc()} is inspected, no toolchain runs.
  */
-class ScenarioOptionsSpec extends Specification {
+class ScenarioFactorySpec extends Specification {
 
     private static final String BASE_PACKAGE = 'lazyval.generators.basePackage'
     private static final String DISABLE = 'lazyval.generators.disable'
@@ -77,6 +77,7 @@ class ScenarioOptionsSpec extends Specification {
                 .withDependencies(first)
                 .withDependencies(second)
                 .build().desc().dependencies() ==~ [second]
-
     }
+
+
 }
