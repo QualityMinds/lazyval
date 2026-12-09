@@ -54,8 +54,9 @@ public sealed interface Scenario {
 
         /**
          * Single-source convenience; the name is derived from the source filename.
+         * <p>
          * For multi-source scenarios, use {@link #of(String, String...)} with an explicit name.
-         *
+         * </p>
          * @param source classpath-relative path of the single source file to compile
          * @return scenario factory for further configuration
          */
@@ -64,7 +65,7 @@ public sealed interface Scenario {
         }
 
         /**
-         * Default case for a class with an bean-convention getter accessor.
+         * Default case for a class with a bean-convention getter accessor.
          * <pre>{@code
          * @LazyValue
          * public final class Isbn {
@@ -106,9 +107,11 @@ public sealed interface Scenario {
         }
         /**
          * Default record case wrapping a primitive int (which might need boxing in some generated code).
+         * <p>
          * The factory {@code of(int)} has a null-tolerant overload {@code of(Integer)} returning an
          * {@code Optional}: generated code that passes the payload boxed binds to that overload instead
          * of the {@code of(int)} Lazyval matched, and does not compile.
+         * </p>
          * <pre>{@code
          * @LazyValue
          * public record Quantity(int value) {
