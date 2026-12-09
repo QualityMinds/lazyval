@@ -7,7 +7,7 @@ import spock.lang.Specification
  * Pins the range of {@link ScenarioFactory#withJvmTarget(int)}: from Lazyval's baseline up to the JDK whose javac
  * runs the scenario. Needs no toolchain, since the descriptor checks it.
  */
-class JvmTargetSpec extends Specification {
+class ScenarioJvmTargetSpec extends Specification {
 
     private static final int BASELINE = Versions.LAZYVAL_JVM_TARGET
 
