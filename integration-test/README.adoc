@@ -16,7 +16,7 @@ a|
 
 |Cassandra & MongoDB codecs require custom registration in application
 
-|Quarkus
+|Quarkus 3
 a|
 * BeanValidation
 * Cassandra
@@ -26,7 +26,17 @@ a|
 * MongoDB
 |Jackson,Cassandra & MongoDB tested for Quarkus-specific registration. Redis is supported via Jackson-Serde.
 
-|Quarkus-JSONB
+|Quarkus 4
+a|
+* BeanValidation
+* Cassandra
+* Jackson 3 -> Redis
+* JPA
+* MapStruct
+* MongoDB
+|Same scenario as Quarkus 3. Quarkus 4 moved to Jackson 3, so the Jackson 3 generator is tested here.
+
+|Quarkus-JSONB (3 and 4)
 |JSON-B
 |Simplified scenario only to see if the Quarkus-JSONB integration works
 
@@ -54,7 +64,7 @@ consequently the only generated bean that takes an argument, so it is the only o
 resolution can fail.
 
 **Deliberately no coroutines.** The Kotlin variant implements the Java-generated `Mono`/`Flux`
-interface, as kotlin/jee and kotlin/quarkus-app already do with their Java generators. Coroutines
+interface, as kotlin/jee and kotlin/quarkus-3-app already do with their Java generators. Coroutines
 would only add Spring's own `suspend`/`Flow`-to-Reactor adapter to the path: `CoroutineCrudRepository`
 lives in spring-data-commons and is served by the same `SimpleR2dbcRepository`/`R2dbcConverter`, so
 the converter path — the part Lazyval generates — is identical either way.
