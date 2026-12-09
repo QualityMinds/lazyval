@@ -244,7 +244,8 @@ final class JacksonCodegen {
 
     TypeSpec generateModule(List<TypeSpec> serializers, List<TypeSpec> deserializers,
                             List<TypeName> elementTypes, Generator.Context context) {
-        boolean isQuarkus = context.isOnClasspath("io.quarkus.jackson.ObjectMapperCustomizer");
+        var quarkus = generatorConfig.quarkus();
+        boolean isQuarkus = context.isOnClasspath(quarkus.customizer().canonicalName());
 
         var moduleBuilder = TypeSpec.classBuilder(generatorConfig.lazyvalJacksonModuleName())
                 .addAnnotation(GeneratedStamp.forGenerator(generatorConfig.executingGenerator()))
@@ -255,9 +256,9 @@ final class JacksonCodegen {
 
         if (isQuarkus) {
             moduleBuilder
-                    .addSuperinterface(ClassName.get("io.quarkus.jackson", "ObjectMapperCustomizer"))
+                    .addSuperinterface(quarkus.customizer())
                     .addAnnotation(AnnotationSpec.builder(ClassName.get("jakarta.inject", "Singleton")).build())
-                    .addMethod(buildQuarkusCustomizer());
+                    .addMethod(buildQuarkusCustomizer(quarkus));
         }
 
         serializers.forEach(s -> moduleBuilder.addType(s.toBuilder().addModifiers(Modifier.STATIC).build()));
@@ -300,13 +301,13 @@ final class JacksonCodegen {
                 .build();
     }
 
-    private MethodSpec buildQuarkusCustomizer() {
+    private static MethodSpec buildQuarkusCustomizer(GeneratorConfig.QuarkusRegistration quarkus) {
         return MethodSpec.methodBuilder("customize")
                 .addAnnotation(OVERRIDE_ANNOTATION)
                 .addModifiers(Modifier.PUBLIC)
-                .addParameter(generatorConfig.objectMapper(), "objectMapper")
+                .addParameter(quarkus.customized(), quarkus.parameterName())
                 .returns(TypeName.VOID)
-                .addStatement("objectMapper.registerModule(this)")
+                .addStatement("$N.$N(this)", quarkus.parameterName(), quarkus.registerMethod())
                 .build();
     }
 }

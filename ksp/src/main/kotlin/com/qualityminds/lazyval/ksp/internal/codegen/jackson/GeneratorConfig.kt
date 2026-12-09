@@ -9,6 +9,9 @@ import kotlin.reflect.KClass
  *
  * [contextualViaInterface]: Jackson 2 calls `createContextual` only on a (de)serializer that implements
  * [contextualSerializer] or [contextualDeserializer]; Jackson 3 declares it on every one.
+ *
+ * [quarkus]: how the module registers with Quarkus' own mapper. Each Quarkus major integrates exactly one
+ * Jackson major, so the registration belongs to the Jackson version, see [QuarkusRegistration].
  */
 @Suppress("TooManyFunctions") // Centralizes Jackson 2/3 type projections; splitting would scatter version-difference data.
 internal enum class GeneratorConfig(
@@ -22,7 +25,7 @@ internal enum class GeneratorConfig(
     val serializerProviderClass: String,
     val deserializationContextClass: String,
     val setupContextOuterClass: String,
-    val objectMapperPackage: String,
+    val quarkus: QuarkusRegistration,
     val lazyvalJacksonModuleName: String,
     val valueSerializerClass: String,
     val valueDeserializerClass: String,
@@ -40,7 +43,12 @@ internal enum class GeneratorConfig(
         serializerProviderClass = "SerializerProvider",
         deserializationContextClass = "DeserializationContext",
         setupContextOuterClass = "Module",
-        objectMapperPackage = "com.fasterxml.jackson.databind",
+        quarkus = QuarkusRegistration(
+            customizer = ClassName("io.quarkus.jackson", "ObjectMapperCustomizer"),
+            customized = ClassName("com.fasterxml.jackson.databind", "ObjectMapper"),
+            parameterName = "objectMapper",
+            registerMethod = "registerModule"
+        ),
         lazyvalJacksonModuleName = "LazyvalJackson2Module",
         valueSerializerClass = "JsonSerializer",
         valueDeserializerClass = "JsonDeserializer",
@@ -58,7 +66,12 @@ internal enum class GeneratorConfig(
         serializerProviderClass = "SerializationContext",
         deserializationContextClass = "DeserializationContext",
         setupContextOuterClass = "JacksonModule",
-        objectMapperPackage = "tools.jackson.databind",
+        quarkus = QuarkusRegistration(
+            customizer = ClassName("io.quarkus.jackson", "JsonMapperBuilderCustomizer"),
+            customized = ClassName("tools.jackson.databind.json", "JsonMapper", "Builder"),
+            parameterName = "builder",
+            registerMethod = "addModule"
+        ),
         lazyvalJacksonModuleName = "LazyvalJacksonModule",
         valueSerializerClass = "ValueSerializer",
         valueDeserializerClass = "ValueDeserializer",
@@ -77,10 +90,28 @@ internal enum class GeneratorConfig(
     fun simpleSerializers(): ClassName = ClassName(modulePackage, "SimpleSerializers")
     fun simpleDeserializers(): ClassName = ClassName(modulePackage, "SimpleDeserializers")
     fun setupContext(): ClassName = ClassName(databindPackage, setupContextOuterClass, "SetupContext")
-    fun objectMapper(): ClassName = ClassName(objectMapperPackage, "ObjectMapper")
     fun valueSerializer(): ClassName = ClassName(databindPackage, valueSerializerClass)
     fun valueDeserializer(): ClassName = ClassName(databindPackage, valueDeserializerClass)
     fun beanProperty(): ClassName = ClassName(databindPackage, "BeanProperty")
     fun contextualSerializer(): ClassName = ClassName("$databindPackage.ser", "ContextualSerializer")
     fun contextualDeserializer(): ClassName = ClassName("$databindPackage.deser", "ContextualDeserializer")
 }
+
+/**
+ * The Quarkus customizer the module implements to register itself, and what it is handed.
+ * Quarkus 3 integrates Jackson 2 through `ObjectMapperCustomizer.customize(ObjectMapper)`; Quarkus 4 replaced
+ * it for Jackson 3 with `JsonMapperBuilderCustomizer.customize(JsonMapper.Builder)`. A Jackson version whose
+ * customizer is missing (Jackson 3 on Quarkus 3, Jackson 2 on Quarkus 4) has no Quarkus mapper to register
+ * with, so the module is generated without it.
+ *
+ * @property customizer the customizer interface, its presence on the classpath is the Quarkus detection
+ * @property customized the single parameter of `customize`
+ * @property parameterName the name of that parameter
+ * @property registerMethod the method on [customized] that takes the module
+ */
+internal data class QuarkusRegistration(
+    val customizer: ClassName,
+    val customized: ClassName,
+    val parameterName: String,
+    val registerMethod: String
+)

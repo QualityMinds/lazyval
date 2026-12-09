@@ -1,6 +1,7 @@
 package com.qualityminds.lazyval.processor.internal.codegen.jackson;
 
 import com.palantir.javapoet.ClassName;
+import com.palantir.javapoet.TypeName;
 import com.qualityminds.lazyval.processor.spi.Generator;
 
 /**
@@ -9,6 +10,9 @@ import com.qualityminds.lazyval.processor.spi.Generator;
  * <p>{@code contextualViaInterface}: Jackson 2 calls {@code createContextual} only on a (de)serializer
  * that implements {@link #contextualSerializer()} or {@link #contextualDeserializer()}, and that method
  * throws {@link #jsonMappingException()}.
+ *
+ * <p>{@code quarkus}: how the module registers with Quarkus' own mapper. Each Quarkus major integrates
+ * exactly one Jackson major, so the registration belongs to the Jackson version, see {@link QuarkusRegistration}.
  */
 record GeneratorConfig(
         String spiPackage,
@@ -22,7 +26,7 @@ record GeneratorConfig(
         String serializerProviderClass,
         String deserializationContextClass,
         String setupContextOuterClass,
-        String objectMapperPackage,
+        QuarkusRegistration quarkus,
         String lazyvalJacksonModuleName,
         String valueSerializerClass,
         String valueDeserializerClass,
@@ -42,7 +46,11 @@ record GeneratorConfig(
             "SerializerProvider",
             "DeserializationContext",
             "Module",
-            "com.fasterxml.jackson.databind",
+            new QuarkusRegistration(
+                    ClassName.get("io.quarkus.jackson", "ObjectMapperCustomizer"),
+                    ClassName.get("com.fasterxml.jackson.databind", "ObjectMapper"),
+                    "objectMapper",
+                    "registerModule"),
             "LazyvalJackson2Module",
             "JsonSerializer",
             "JsonDeserializer",
@@ -63,7 +71,11 @@ record GeneratorConfig(
             "SerializationContext",
             "DeserializationContext",
             "JacksonModule",
-            "tools.jackson.databind",
+            new QuarkusRegistration(
+                    ClassName.get("io.quarkus.jackson", "JsonMapperBuilderCustomizer"),
+                    ClassName.get("tools.jackson.databind.json", "JsonMapper", "Builder"),
+                    "builder",
+                    "addModule"),
             "LazyvalJacksonModule",
             "ValueSerializer",
             "ValueDeserializer",
@@ -116,10 +128,6 @@ record GeneratorConfig(
         return ClassName.get(databindPackage, setupContextOuterClass, "SetupContext");
     }
 
-    ClassName objectMapper() {
-        return ClassName.get(objectMapperPackage, "ObjectMapper");
-    }
-
     ClassName valueSerializer() {
         return ClassName.get(databindPackage, valueSerializerClass);
     }
@@ -151,5 +159,21 @@ record GeneratorConfig(
     /** Jackson 2 only: what its {@code createContextual} declares, a checked exception there. */
     ClassName jsonMappingException() {
         return ClassName.get(databindPackage, "JsonMappingException");
+    }
+
+    /**
+     * The Quarkus customizer the module implements to register itself, and what it is handed.
+     * Quarkus 3 integrates Jackson 2 through {@code ObjectMapperCustomizer#customize(ObjectMapper)};
+     * Quarkus 4 replaced it for Jackson 3 with {@code JsonMapperBuilderCustomizer#customize(JsonMapper.Builder)}.
+     * A Jackson version whose customizer is missing (Jackson 3 on Quarkus 3, Jackson 2 on Quarkus 4) has no
+     * Quarkus mapper to register with, so the module is generated without it.
+     *
+     * @param customizer     the customizer interface, its presence on the classpath is the Quarkus detection
+     * @param customized     the single parameter of {@code customize}
+     * @param parameterName  the name of that parameter
+     * @param registerMethod the method on {@code customized} that takes the module
+     */
+    record QuarkusRegistration(ClassName customizer, TypeName customized, String parameterName,
+                               String registerMethod) {
     }
 }
