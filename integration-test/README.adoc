@@ -73,25 +73,7 @@ The scenarios do the split so that multiple database technologies can be tested 
 === One endpoint per operation, backend chosen by path parameter
 
 `test-api.yaml` declares four operations (`getAllOrders`, `createOrder`, `getOrderById`, `findOrdersByIsbn`)
-and takes the store as the leading path segment: `/order/+{persistenceType}+/...`.Previously every backend
-had its own path, tag and operation-id, so each new persistence technology multiplied the spec and added
-another controller per scenario.Now one `OrderApi` interface is generated per scenario and one controller
-implements it, dispatching on the parameter.
-
-Two details are load-bearing:
-
-* The `PersistenceType` enum values are upper-case and pinned with `x-enum-varnames`. Spring resolves
-  path-parameter enums through `StringToEnumConverterFactory` and JAX-RS through `valueOf`; neither
-  consults the generated `fromValue` factory, so the constant name must equal the wire value. Without
-  `x-enum-varnames` the generator would sanitize `R2DBC` into the constant `R2_DBC` and every request
-  for it would be rejected.
-* Not every scenario implements every type — JDBC and R2DBC are Spring-only. Those answer
-  *501 Not Implemented* (RFC 9110 §15.6.2) with an RFC 9457 problem body, raised as
-  `UnsupportedPersistenceTypeException` and mapped per framework.
-
-A value outside the enum is rejected by the framework before the controller runs, and the status differs
-by stack: Spring answers *400* while JAX-RS answers *404* for an unconvertible `@PathParam`. The generated
-client only produces valid values, so this shows up only when calling the API by hand.
+and takes the store as the leading path segment: `/order/+{persistenceType}+/...`.
 
 === Uses domain-primitives in Openapi DTOs
 Furthermore, the scenarios go to the extreme where the DTOs also use the domain-primitives (but only for output DTOs)
@@ -127,9 +109,5 @@ isbn:
 1. Maps primitive + format to a type
 2. Defines the import to be used for that type
 
-NOTE: The Currency is intentionally not mapped and kept as String in the DTO layer because it would require additional
-SerDes which would be the applications responsibility (not a Lazyval type). It's only goal is to test custom converters
-for generators which do not allow multiple registrations.
-
-The generated client in `api-client` doest do this mapping and instead uses scalar values which makes sure that this
+The generated client in `api-client` doesn't do this mapping and instead uses scalar values which makes sure that this
 approach doesn't break consumers and also verifies the correct Jackson/JSONB serdes.
