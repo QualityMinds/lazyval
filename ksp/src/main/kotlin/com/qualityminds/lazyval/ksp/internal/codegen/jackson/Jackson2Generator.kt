@@ -31,8 +31,6 @@ class Jackson2Generator : Generator {
         validatedElements: NonEmptySet<ValidatedKspGeneratorElement>,
         context: Generator.Context
     ): Stream<GeneratorResult> {
-        val isQuarkus = context.isOnClasspath("io.quarkus.jackson.ObjectMapperCustomizer")
-
         val serializers = mutableListOf<TypeSpec>()
         val deserializers = mutableListOf<TypeSpec>()
         val elementTypes = mutableListOf<ClassName>()
@@ -42,7 +40,7 @@ class Jackson2Generator : Generator {
             elementTypes += element.element.toClassName()
         }
 
-        val typeSpec = codegen.generateModule(context, serializers, deserializers, elementTypes, isQuarkus)
+        val typeSpec = codegen.generateModule(context, serializers, deserializers, elementTypes)
 
         val jacksonModulePackage = context.generatorPackage(OPTION_GENERATED_PACKAGE, null)
 

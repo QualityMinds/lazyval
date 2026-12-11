@@ -242,9 +242,11 @@ internal class JacksonCodegen(private val generatorConfig: GeneratorConfig) {
         context: Generator.Context,
         serializers: List<TypeSpec>,
         deserializers: List<TypeSpec>,
-        elementTypes: List<ClassName>,
-        isQuarkus: Boolean
+        elementTypes: List<ClassName>
     ): TypeSpec {
+        val quarkus = generatorConfig.quarkus
+        val isQuarkus = context.isOnClasspath(quarkus.customizer.canonicalName)
+
         val companionBuilder = TypeSpec.companionObjectBuilder()
 
         for (serializer in serializers) {
@@ -279,9 +281,9 @@ internal class JacksonCodegen(private val generatorConfig: GeneratorConfig) {
 
         if (isQuarkus) {
             moduleBuilder
-                .addSuperinterface(ClassName("io.quarkus.jackson", "ObjectMapperCustomizer"))
+                .addSuperinterface(quarkus.customizer)
                 .addAnnotation(AnnotationSpec.builder(ClassName("jakarta.inject", "Singleton")).build())
-                .addFunction(buildQuarkusCustomizer())
+                .addFunction(buildQuarkusCustomizer(quarkus))
         }
 
         serializers.forEach { moduleBuilder.addType(it.toBuilder().addModifiers(KModifier.PRIVATE).build()) }
@@ -317,10 +319,10 @@ internal class JacksonCodegen(private val generatorConfig: GeneratorConfig) {
             .build()
     }
 
-    private fun buildQuarkusCustomizer(): FunSpec =
+    private fun buildQuarkusCustomizer(quarkus: QuarkusRegistration): FunSpec =
         FunSpec.builder("customize")
             .addModifiers(KModifier.OVERRIDE)
-            .addParameter("objectMapper", generatorConfig.objectMapper())
-            .addStatement("objectMapper.registerModule(this)")
+            .addParameter(quarkus.parameterName, quarkus.customized)
+            .addStatement("%N.%N(this)", quarkus.parameterName, quarkus.registerMethod)
             .build()
 }

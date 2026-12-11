@@ -22,6 +22,10 @@ class ApJacksonIT extends Specification {
     public static final Dependency dependencyJackson_2_Databind = new Dependency("com.fasterxml.jackson.core", "jackson-databind", "2.21.2")
     public static final Dependency dependencyJackson_3_Core = new Dependency("tools.jackson.core", "jackson-core", "3.1.0")
     public static final Dependency dependencyJackson_3_Databind = new Dependency("tools.jackson.core", "jackson-databind", "3.1.0")
+    public static final Dependency dependencyQuarkus_3_Jackson = new Dependency("io.quarkus", "quarkus-jackson", "3.40.1")
+    public static final Dependency dependencyQuarkus_4_Jackson = new Dependency("io.quarkus", "quarkus-jackson", "4.0.1")
+    // the registered module is a @Singleton bean
+    public static final Dependency dependencyJakartaInject = new Dependency("jakarta.inject", "jakarta.inject-api", "2.0.1")
 
     private static final String GENERATED_FILE_NAME_2 = "LazyvalJackson2Module.java"
     private static final String GENERATED_FILE_NAME_3 = "LazyvalJacksonModule.java"
@@ -154,5 +158,41 @@ class ApJacksonIT extends Specification {
 
         result == new Testresult.Java.Success(javaSource("test/$GENERATED_FILE_NAME_2"), javaSource("test/$GENERATED_FILE_NAME_3"),
                 SERVICES_JACKSON_2, SERVICES_JACKSON_3).withWarnings(expectedWarning)
+    }
+
+    void "Jackson 2.x on Quarkus 3 with combined Scenarios"(){
+        given: 'a compiler run with all sources and Quarkus 3, which integrates Jackson 2'
+        def scenario = Scenario.Java.combined().withDependencies(
+                dependencyJackson_2_Databind, dependencyJackson_2_Core, dependencyQuarkus_3_Jackson, dependencyJakartaInject)
+
+        and: 'a defined approval for source and service-loader: the module registers itself as ObjectMapperCustomizer'
+        List<Approval.ForJava> approvals = [
+                Approval.JavaSource.at("test/LazyvalJackson2Module.java", "approvals/jackson/quarkus-3/LazyvalJackson2Module.java"),
+                Approval.ServiceLoader.of(GENERATED_SERVICELOADER_JACKSON_2, "test.LazyvalJackson2Module")
+        ]
+
+        when:
+        def result = testkitJava.run(projectDir, scenario, approvals)
+
+        then:
+        result == Testresult.Java.Approved.of(approvals)
+    }
+
+    void "Jackson 3.x on Quarkus 4 with combined Scenarios"(){
+        given: 'a compiler run with all sources and Quarkus 4, which integrates Jackson 3'
+        def scenario = Scenario.Java.combined().withDependencies(
+                dependencyJackson_3_Databind, dependencyJackson_3_Core, dependencyQuarkus_4_Jackson, dependencyJakartaInject)
+
+        and: 'a defined approval for source and service-loader: the module registers itself as JsonMapperBuilderCustomizer'
+        List<Approval.ForJava> approvals = [
+                Approval.JavaSource.at("test/LazyvalJacksonModule.java", "approvals/jackson/quarkus-4/LazyvalJacksonModule.java"),
+                Approval.ServiceLoader.of(GENERATED_SERVICELOADER_JACKSON_3, "test.LazyvalJacksonModule")
+        ]
+
+        when:
+        def result = testkitJava.run(projectDir, scenario, approvals)
+
+        then:
+        result == Testresult.Java.Approved.of(approvals)
     }
 }

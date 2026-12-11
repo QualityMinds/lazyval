@@ -48,8 +48,12 @@ Jakarta JSON-B instead of (or in addition to) Jackson, see xref:jsonb.adoc[JSON-
 ^|YES (V3)
 
 |`io.quarkus.jackson.ObjectMapperCustomizer`
-|`io.quarkus:quarkus-jackson`
-|
+|`io.quarkus:quarkus-jackson` (Quarkus 3)
+|(V2)
+
+|`io.quarkus.jackson.JsonMapperBuilderCustomizer`
+|`io.quarkus:quarkus-jackson` (Quarkus 4)
+|(V3)
 |===
 
 == Config Options
@@ -293,13 +297,16 @@ folder. This way other frameworks like RestAssured will also pick it up.
 
 === Quarkus
 
-In case Quarkus is detected, the module will be registed as `ObjectMapperCustomizer` and `@Singleton` bean.
+In case Quarkus is detected, the module registers itself with Quarkus' mapper as a `@Singleton` customizer bean.
+Each Quarkus major integrates one Jackson major, so the customizer depends on both.
 See https://quarkus.io/guides/rest-json#json[Quarkus docs] for details.
 
+Quarkus 3 (Jackson 2):: the `LazyvalJackson2Module` implements `ObjectMapperCustomizer`.
++
 [source,java]
 ----
 @Singleton
-public class LazyvalJacksonModule extends SimpleModule implements ObjectMapperCustomizer {
+public class LazyvalJackson2Module extends SimpleModule implements ObjectMapperCustomizer {
 
   @Override
   public void customize(ObjectMapper objectMapper) {
@@ -310,11 +317,31 @@ public class LazyvalJacksonModule extends SimpleModule implements ObjectMapperCu
 }
 ----
 
+Quarkus 4 (Jackson 3):: the `LazyvalJacksonModule` implements `JsonMapperBuilderCustomizer`, which replaced
+`ObjectMapperCustomizer` in Quarkus 4.
++
+[source,java]
+----
+@Singleton
+public class LazyvalJacksonModule extends SimpleModule implements JsonMapperBuilderCustomizer {
+
+  @Override
+  public void customize(JsonMapper.Builder builder) {
+    builder.addModule(this);
+  }
+
+  // ...
+}
+----
+
+The other pairings have no Quarkus mapper to register with: Quarkus 3 has no Jackson 3 integration, and Quarkus 4
+no Jackson 2 integration. There, the module is generated without a customizer.
+
 === Quarkus-Redis
 
 By default, Quarkus falls back to a JsonCodec for Redis when discovering custom types, meaning that JSON strings
-are serialized to byte[]. Since the LazyvalJacksonModule already registers SerDes for each domain-primitive, Quarkus-Redis
-works out of the box.
+are serialized to byte[]. Since the generated module (`LazyvalJackson2Module` on Quarkus 3, `LazyvalJacksonModule` on
+Quarkus 4) already registers SerDes for each domain-primitive, Quarkus-Redis works out of the box.
 
 NOTE: in case binary compatibility with external services is needed for Redis, just register a custom codec following
 the official Quarkus docs.

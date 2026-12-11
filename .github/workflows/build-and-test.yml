@@ -69,13 +69,17 @@ jobs:
       matrix:
         module:
           - java/jee
-          - java/quarkus-app
-          - java/quarkus-jsonb-app
+          - java/quarkus-3-app
+          - java/quarkus-4-app
+          - java/quarkus-3-jsonb-app
+          - java/quarkus-4-jsonb-app
           - java/spring-app
           - java/spring-app-r2dbc
           - kotlin/jee
-          - kotlin/quarkus-app
-          - kotlin/quarkus-jsonb-app
+          - kotlin/quarkus-3-app
+          - kotlin/quarkus-4-app
+          - kotlin/quarkus-3-jsonb-app
+          - kotlin/quarkus-4-jsonb-app
           - kotlin/spring-app
           - kotlin/spring-app-r2dbc
     steps:
