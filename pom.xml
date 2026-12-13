@@ -82,11 +82,12 @@
         <!-- integration testing -->
         <version.it.quarkus>3.40.1.2</version.it.quarkus>
         <version.it.spring-boot>4.2.1</version.it.spring-boot>
+        <version.it.spring-modulith>2.2.0</version.it.spring-modulith>
         <version.it.testcontainers>2.0.5</version.it.testcontainers>
         <version.it.testcontainers-redis>3.0.0</version.it.testcontainers-redis>
         <version.it.mapstruct>1.6.3</version.it.mapstruct>
         <version.it.cassandra.quarkus>1.5.0</version.it.cassandra.quarkus>
-        <version.it.cassandra>4.19.2</version.it.cassandra>
+        <version.it.cassandra>4.19.4</version.it.cassandra>
         <version.it.jakarta-ee>11.0.0</version.it.jakarta-ee>
         <version.it.h2>2.4.240</version.it.h2>
         <version.it.r2dbc-postgresql>1.0.7.RELEASE</version.it.r2dbc-postgresql>

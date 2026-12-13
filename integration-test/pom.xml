@@ -32,6 +32,7 @@
         <module>java/quarkus-jsonb-app</module>
         <module>java/spring-app</module>
         <module>java/spring-app-r2dbc</module>
+        <module>java/spring-modulith</module>
         <module>kotlin/shared</module>
         <module>kotlin/spring-app</module>
         <module>kotlin/spring-app-r2dbc</module>
@@ -39,5 +40,6 @@
         <module>kotlin/mapstruct-standalone</module>
         <module>kotlin/quarkus-app</module>
         <module>kotlin/quarkus-jsonb-app</module>
+        <module>kotlin/spring-modulith</module>
     </modules>
 </project>

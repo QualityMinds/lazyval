@@ -495,7 +495,7 @@ Maven (KSP)::
 ----
 ====
 
-Swap `mongo` for `cassandra`, `jdbc` or `r2dbc` to register against a different
+Swap `mongo` for `cassandra`, `persistence` or `r2dbc` to register against a different
 store; the option is per store and the shape is otherwise identical.
 
 === Worked example: `java.sql.Date → OrderDate` for JDBC
