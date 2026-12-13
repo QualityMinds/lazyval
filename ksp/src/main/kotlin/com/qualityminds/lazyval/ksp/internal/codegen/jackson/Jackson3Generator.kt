@@ -15,6 +15,7 @@ class Jackson3Generator : Generator {
 
     companion object {
         private const val OPTION_GENERATED_PACKAGE = "lazyval.jackson.package"
+        private const val OPTION_REGISTER = "lazyval.jackson.register"
         private val VERSION = GeneratorConfig.JACKSON_3
     }
 
@@ -26,13 +27,13 @@ class Jackson3Generator : Generator {
 
     override fun supportedOptions(): Set<String> = setOf(OPTION_GENERATED_PACKAGE)
 
+    override fun registrationOption(): String = OPTION_REGISTER
+
     @Suppress("DuplicatedCode")
     override fun generate(
         validatedElements: NonEmptySet<ValidatedKspGeneratorElement>,
         context: Generator.Context
     ): Stream<GeneratorResult> {
-        val isQuarkus = context.isOnClasspath("io.quarkus.jackson.ObjectMapperCustomizer")
-
         val serializers = mutableListOf<TypeSpec>()
         val deserializers = mutableListOf<TypeSpec>()
         val elementTypes = mutableListOf<ClassName>()
@@ -42,7 +43,7 @@ class Jackson3Generator : Generator {
             elementTypes += element.element.toClassName()
         }
 
-        val typeSpec = codegen.generateModule(context, serializers, deserializers, elementTypes, isQuarkus)
+        val typeSpec = codegen.generateModule(context, serializers, deserializers, elementTypes)
 
         val jacksonModulePackage = context.generatorPackage(OPTION_GENERATED_PACKAGE, null)
 
@@ -52,12 +53,16 @@ class Jackson3Generator : Generator {
 
         val fileMetadata = GeneratorResult.Metadata(fileSpec.packageName, fileSpec.name)
 
-        return Stream.of(
-            GeneratorResult.ServiceLoader(
+        val results = mutableListOf<GeneratorResult>(GeneratorResult.Kotlin(fileMetadata, fileSpec.toString()))
+        if (context.isRegistrationEnabled()) {
+            results += GeneratorResult.ServiceLoader(
                 GeneratorResult.Metadata(VERSION.spiPackage, VERSION.spiClass),
                 fileMetadata
-            ),
-            GeneratorResult.Kotlin(fileMetadata, fileSpec.toString())
-        )
+            )
+            codegen.generateQuarkusCustomizer(ClassName(jacksonModulePackage, typeSpec.name!!), context)
+                ?.let { FileSpec.builder(jacksonModulePackage, it.name!!).addType(it).build() }
+                ?.let { results += GeneratorResult.Kotlin(GeneratorResult.Metadata(it.packageName, it.name), it.toString()) }
+        }
+        return results.stream()
     }
 }

@@ -4,7 +4,6 @@ import com.datastax.oss.driver.api.core.type.codec.MappingCodec
 import com.datastax.oss.driver.api.core.type.codec.TypeCodec
 import com.datastax.oss.driver.api.core.type.codec.TypeCodecs
 import com.datastax.oss.driver.api.core.type.reflect.GenericType
-import com.datastax.oss.quarkus.runtime.api.config.CassandraCodecProvider
 import jakarta.`annotation`.Generated
 import java.time.LocalDate
 import kotlin.Array
@@ -36,7 +35,6 @@ public object LazyvalCassandraCodecs {
    * by one instance of each user-supplied codec
    */
   @JvmStatic
-  @CassandraCodecProvider
   public fun all(): Array<TypeCodec<*>> = arrayOf(
       IdsProductIdCodec(),
       IsbnCodec(),

@@ -15,7 +15,8 @@ import static com.qualityminds.lazyval.processor.internal.codegen.JavaPoetExprs.
  * <p>
  * Redis stores bytes only, so besides the repository converters it gets a public API of its own: a
  * {@code RedisSerializer} per domain-primitive for templates and cache values, and a cache-key
- * converter. The serializers define the bytes; everything else delegates to them.
+ * converter. The serializers define the bytes; everything else delegates to them. All of it lives in
+ * {@code LazyvalSpringDataConverters}; only the simple-types post-processor belongs to the registration.
  */
 final class RedisCodegen {
 
@@ -56,9 +57,9 @@ final class RedisCodegen {
      * {@code REDIS_PAYLOAD} and the method initializing it: a conversion service holding only Spring
      * Data Redis' default store converters, which turn the payload into bytes and back.
      */
-    static void addRedisPayloadConversions(TypeSpec.Builder configBuilder) {
-        configBuilder.addField(REDIS_PAYLOAD);
-        configBuilder.addMethod(MethodSpec.methodBuilder(REDIS_PAYLOAD_METHOD)
+    static void addRedisPayloadConversions(TypeSpec.Builder convertersBuilder) {
+        convertersBuilder.addField(REDIS_PAYLOAD);
+        convertersBuilder.addMethod(MethodSpec.methodBuilder(REDIS_PAYLOAD_METHOD)
                 .addModifiers(Modifier.PRIVATE, Modifier.STATIC)
                 .returns(CONVERSION_SERVICE)
                 .addStatement("$T cs = new $T()", GENERIC_CONVERSION_SERVICE, GENERIC_CONVERSION_SERVICE)

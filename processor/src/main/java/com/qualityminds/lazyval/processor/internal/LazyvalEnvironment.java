@@ -21,13 +21,16 @@ class LazyvalEnvironment {
     static final String DISABLED_GENERATORS = "lazyval.generators.disable";
     static final String SUPERSEDE_ENABLED = "lazyval.generators.supersede";
     static final String BASE_PACKAGE = "lazyval.generators.basePackage";
+    static final String REGISTER = "lazyval.generators.register";
     private final ProcessingEnvironment processingEnvironment;
+    private final RegistrationSettings registration;
 
     private static final String NO_GENERATION_WARNING = "None of the required classes are available on the classpath! Lazyval will not generate any sources.";
 
     LazyvalEnvironment(ProcessingEnvironment processingEnvironment) {
         Objects.requireNonNull(processingEnvironment);
         this.processingEnvironment = processingEnvironment;
+        this.registration = new RegistrationSettings(processingEnvironment.getOptions(), this::error);
     }
 
     Types typeUtils() {
@@ -65,7 +68,8 @@ class LazyvalEnvironment {
         processingEnvironment.getMessager().printMessage(Diagnostic.Kind.ERROR, "Lazyval: " + message, element);
     }
 
-    Generator.Context createContext(ValidatedGeneratorElement fallback){
+    Generator.Context createContext(Generator generator, ValidatedGeneratorElement fallback){
+        boolean registrationEnabled = registration.isEnabled(generator);
         return new Generator.Context() {
 
             @Override
@@ -107,6 +111,11 @@ class LazyvalEnvironment {
                     return fallbackPackage;
                 });
 
+            }
+
+            @Override
+            public boolean isRegistrationEnabled() {
+                return registrationEnabled;
             }
 
             @Override

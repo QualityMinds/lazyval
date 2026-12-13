@@ -14,8 +14,8 @@ import java.util.List;
  * Everything that differs between stores lives here, so adding one is a single constant rather than
  * edits scattered across classpath detection, option handling, and code emission.
  * <p>
- * <b>Declaration order is emission order</b> — the bean methods appear in the generated configuration
- * in the order below. Reordering churns the generated sources of every consumer, so don't.
+ * <b>Declaration order is emission order</b> — the converter methods and the bean methods appear in the
+ * generated sources in the order below. Reordering churns the generated sources of every consumer, so don't.
  */
 enum SpringDataStore {
 
@@ -24,6 +24,7 @@ enum SpringDataStore {
             ClassName.get("org.springframework.data.cassandra.core.convert", "CassandraCustomConversions"),
             "lazyval.springdata.cassandra.converters",
             "Cassandra",
+            "forCassandra",
             "cassandraCustomConversions",
             ConverterKind.PAYLOAD,
             Construction.plain()),
@@ -33,6 +34,7 @@ enum SpringDataStore {
             ClassName.get("org.springframework.data.mongodb.core.convert", "MongoCustomConversions"),
             "lazyval.springdata.mongo.converters",
             "MongoDB",
+            "forMongo",
             "mongoCustomConversions",
             ConverterKind.PAYLOAD,
             Construction.plain()),
@@ -42,6 +44,7 @@ enum SpringDataStore {
             ClassName.get("org.springframework.data.redis.core.convert", "RedisCustomConversions"),
             "lazyval.springdata.redis.converters",
             "Redis",
+            "forRedis",
             "redisCustomConversions",
             // Redis stores bytes only, so the converters cannot stop at the payload type
             ConverterKind.BINARY,
@@ -52,6 +55,7 @@ enum SpringDataStore {
             ClassName.get("org.springframework.data.jdbc.core.convert", "JdbcCustomConversions"),
             "lazyval.springdata.jdbc.converters",
             "JDBC",
+            "forJdbc",
             "jdbcCustomConversions",
             ConverterKind.PAYLOAD,
             // Spring Boot publishes a JdbcDialect bean, so it can simply be injected
@@ -65,6 +69,7 @@ enum SpringDataStore {
             ClassName.get("org.springframework.data.r2dbc.convert", "R2dbcCustomConversions"),
             "lazyval.springdata.r2dbc.converters",
             "R2DBC",
+            "forR2dbc",
             "r2dbcCustomConversions",
             ConverterKind.PAYLOAD,
             // Spring Boot publishes no R2dbcDialect bean — DataR2dbcAutoConfiguration resolves it in
@@ -81,16 +86,19 @@ enum SpringDataStore {
     private final ClassName conversionsType;
     private final String optionKey;
     private final String label;
+    private final String convertersMethod;
     private final String beanName;
     private final ConverterKind converterKind;
     private final Construction construction;
 
     SpringDataStore(String conversionsFqn, ClassName conversionsType, String optionKey,
-                    String label, String beanName, ConverterKind converterKind, Construction construction) {
+                    String label, String convertersMethod, String beanName, ConverterKind converterKind,
+                    Construction construction) {
         this.conversionsFqn = conversionsFqn;
         this.conversionsType = conversionsType;
         this.optionKey = optionKey;
         this.label = label;
+        this.convertersMethod = convertersMethod;
         this.beanName = beanName;
         this.converterKind = converterKind;
         this.construction = construction;
@@ -114,6 +122,11 @@ enum SpringDataStore {
     /** How the store is named in warnings addressed to the user. */
     String label() {
         return label;
+    }
+
+    /** Name of the {@code LazyvalSpringDataConverters} method returning the store's converters. */
+    String convertersMethod() {
+        return convertersMethod;
     }
 
     /** Name of the generated bean method. */
@@ -162,8 +175,11 @@ enum SpringDataStore {
         /** Parameters the generated bean method must declare. */
         List<ParameterSpec> parameters();
 
-        /** Adds the {@code return} statement building the {@code CustomConversions} from converters. */
-        void addReturnStatement(MethodSpec.Builder builder, ClassName conversionsType);
+        /** Adds the {@code return} statement building the {@code CustomConversions} from the given converters. */
+        void addReturnStatement(MethodSpec.Builder builder, ClassName conversionsType, CodeBlock converters);
+
+        /** How users build the {@code CustomConversions} from the converters themselves, for Javadoc. */
+        String example(String conversionsSimpleName, String convertersCall);
 
         static Construction plain() {
             return new Plain();
@@ -182,8 +198,13 @@ enum SpringDataStore {
             }
 
             @Override
-            public void addReturnStatement(MethodSpec.Builder builder, ClassName conversionsType) {
-                builder.addStatement("return new $T(converters)", conversionsType);
+            public void addReturnStatement(MethodSpec.Builder builder, ClassName conversionsType, CodeBlock converters) {
+                builder.addStatement("return new $T($L)", conversionsType, converters);
+            }
+
+            @Override
+            public String example(String conversionsSimpleName, String convertersCall) {
+                return "new " + conversionsSimpleName + "(" + convertersCall + ")";
             }
         }
 
@@ -201,8 +222,13 @@ enum SpringDataStore {
             }
 
             @Override
-            public void addReturnStatement(MethodSpec.Builder builder, ClassName conversionsType) {
-                builder.addStatement("return $T.of($L, converters)", conversionsType, dialectExpression);
+            public void addReturnStatement(MethodSpec.Builder builder, ClassName conversionsType, CodeBlock converters) {
+                builder.addStatement("return $T.of($L, $L)", conversionsType, dialectExpression, converters);
+            }
+
+            @Override
+            public String example(String conversionsSimpleName, String convertersCall) {
+                return conversionsSimpleName + ".of(dialect, " + convertersCall + ")";
             }
         }
     }

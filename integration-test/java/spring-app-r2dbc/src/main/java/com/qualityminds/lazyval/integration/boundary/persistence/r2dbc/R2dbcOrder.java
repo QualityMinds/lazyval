@@ -16,8 +16,8 @@ import java.util.UUID;
 
 /**
  * The value-typed properties (Isbn, Quantity, EMail, OrderDate, CouponCode) are written and read
- * through the converters that lazyval generates into {@code LazyvalSpringDataConfiguration}, so the
- * columns are plain scalars — see {@code schema.sql}. Column names come from Spring Data's default
+ * through the converters that lazyval generates into {@code LazyvalSpringDataConverters} and registers in
+ * {@code LazyvalSpringDataConfiguration}, so the columns are plain scalars — see {@code schema.sql}. Column names come from Spring Data's default
  * naming strategy: {@code orderDate} maps to {@code order_date}.
  * <p>
  * {@link Persistable} is implemented because the domain assigns its own UUIDs. Spring Data

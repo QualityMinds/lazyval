@@ -12,7 +12,8 @@ import spock.lang.Title
 
 import java.nio.file.Path
 
-import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+import static com.qualityminds.lazyval.testkit.GeneratedFile.javaSource
+import static com.qualityminds.lazyval.testkit.GeneratedFile.serviceLoader
 
 @Title("Generator Integration - BeanValidation")
 class ApBeanValidationIT extends Specification {
@@ -47,6 +48,30 @@ class ApBeanValidationIT extends Specification {
 
         then:
         result == Testresult.Java.Approved.of(approvals)
+    }
+
+    void "BeanValidation skips auto-registration with #option=false"() {
+        given:
+        def scenario = Scenario.Java.combined()
+                .withDependencies(dependencyBeanValidation)
+                .withOption(option, "false")
+
+        and: 'the extractors, the same as with registration, but no ServiceLoader file'
+        List<Approval.ForJava> approvals = [
+                Approval.JavaSource.at("test/domain/IsbnValueExtractor.java", "approvals/beanvalidation/IsbnValueExtractor.java"),
+                Approval.JavaSource.at("test/domain/IdsProductIdValueExtractor.java", "approvals/beanvalidation/IdsProductIdValueExtractor.java"),
+                Approval.JavaSource.at("test/domain/QuantityValueExtractor.java", "approvals/beanvalidation/QuantityValueExtractor.java"),
+                Approval.JavaSource.at("test/domain/OrderDateValueExtractor.java", "approvals/beanvalidation/OrderDateValueExtractor.java")
+        ]
+
+        when:
+        def result = testkitJava.run(projectDir, scenario, approvals)
+
+        then:
+        result == Testresult.Java.Approved.of(approvals)
+
+        where:
+        option << ["lazyval.generators.register", "lazyval.beanvalidation.register"]
     }
 
     void "Package override by generator works as expected"() {

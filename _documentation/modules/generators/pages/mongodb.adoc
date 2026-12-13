@@ -41,9 +41,10 @@ Overrides default value based on `lazyval.generators.basePackage`.
 |Comma-separated list of fully qualified `Codec` class names appended to the generated provider.
 Only needed when the defaults don't fit — see <<custom-codecs>>.
 
-|_lazyval.mongodb.quarkus.register_
-|Controls whether the Quarkus codec registrar is generated when Quarkus is detected.
-Defaults to `true`. Set to `false` to disable automatic registration.
+|_lazyval.mongodb.register_
+|Set to `false` to register the codecs by hand: the Quarkus `LazyvalMongoCodecRegistrar` is not generated, see
+<<manual-registration>>. Overrides `lazyval.generators.register`. Defaults to `true`. +
+Replaces `lazyval.mongodb.quarkus.register`, which is reported as an error.
 
 |===
 
@@ -192,7 +193,11 @@ correctly. The encode-side null guard on these codecs exists only because the pa
 is `Wrapper?`; it is not a deviation from the convention above.
 ====
 
+[#manual-registration]
 == Manual Registration
+
+Outside Quarkus, `LazyvalMongoCodecs` is always registered by hand. On Quarkus, set `lazyval.mongodb.register=false`
+(or `lazyval.generators.register=false`) to leave out the `LazyvalMongoCodecRegistrar` and do the same there.
 
 To manually register the codecs with a `MongoClient`:
 
@@ -272,7 +277,7 @@ public class LazyvalMongoCodecRegistrar : CodecProvider {
 ----
 ====
 
-This can be disabled by setting `lazyval.mongodb.quarkus.register=false`.
+This can be disabled by setting `lazyval.mongodb.register=false`, see <<manual-registration>>.
 
 [[custom-codecs]]
 [appendix]

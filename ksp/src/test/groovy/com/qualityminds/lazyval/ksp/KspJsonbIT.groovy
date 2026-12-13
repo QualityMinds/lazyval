@@ -12,7 +12,7 @@ import spock.lang.Title
 
 import java.nio.file.Path
 
-import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+import static com.qualityminds.lazyval.testkit.GeneratedFile.kotlinSource
 
 @Title("KSP Generator Integration - JSON-B")
 class KspJsonbIT extends Specification {
@@ -25,6 +25,7 @@ class KspJsonbIT extends Specification {
 
     private static final String GENERATED_FILE_NAME = "LazyvalJsonbAdapters.kt"
     private static final String GENERATED_RESOLVER_FILE_NAME = "LazyvalJsonbContextResolver.kt"
+    private static final String GENERATED_CUSTOMIZER_FILE_NAME = "LazyvalJsonbConfigCustomizer.kt"
 
     @TempDir()
     Path projectDir
@@ -99,21 +100,25 @@ class KspJsonbIT extends Specification {
         testkitKotlin.generatedKotlinSourcePath(projectDir, "test/$GENERATED_RESOLVER_FILE_NAME").toFile().exists()
     }
 
-    void "JSON-B ContextResolver is not generated when register is false"(){
-        given:
-        def scenario = Scenario.Kotlin.quantity()
-                .withDependencies(dependencyJsonbApi, dependencyJaxRsApi)
-        and: 'registration is disabled'
-        scenario.withOption("lazyval.jsonb.register", "false")
+    void "JSON-B with JAX-RS skips auto-registration with #option=false"(){
+        given: 'JAX-RS on the classpath, so there is a ContextResolver to leave out'
+        def scenario = Scenario.Kotlin.combined()
+                .withDependencies(dependencyJsonbApi, dependencyJaxRsApi, dependencyJakartaAnnotations)
+                .withOption(option, "false")
+
+        and: 'only the adapters, the same as with registration'
+        List<Approval.ForKotlin> approvals = [
+                Approval.KotlinSource.at("test/$GENERATED_FILE_NAME", "approvals/jsonb/$GENERATED_FILE_NAME")
+        ]
 
         when:
-        def result = testkitKotlin.run(projectDir, scenario)
+        def result = testkitKotlin.run(projectDir, scenario, approvals)
 
-        then: 'only adapters file is generated'
-        result == new Testresult.Kotlin.Success(kotlinSource("test/$GENERATED_FILE_NAME"))
+        then:
+        result == Testresult.Kotlin.Approved.of(approvals)
 
-        and: 'ContextResolver file is not generated'
-        !testkitKotlin.generatedKotlinSourcePath(projectDir, "test/$GENERATED_RESOLVER_FILE_NAME").toFile().exists()
+        where:
+        option << ["lazyval.generators.register", "lazyval.jsonb.register"]
     }
 
     void "JSON-B emits a Singleton JsonbConfigCustomizer when Quarkus is on the classpath"(){
@@ -124,8 +129,8 @@ class KspJsonbIT extends Specification {
         when:
         def result = testkitKotlin.run(projectDir, scenario)
 
-        then: 'only the adapters file is generated — the LazyvalJsonbAdapters itself becomes the customizer'
-        result == new Testresult.Kotlin.Success(kotlinSource("test/$GENERATED_FILE_NAME"))
+        then: 'the adapters and a separate customizer applying them are generated'
+        result == new Testresult.Kotlin.Success(kotlinSource("test/$GENERATED_FILE_NAME"), kotlinSource("test/$GENERATED_CUSTOMIZER_FILE_NAME"))
 
         and: 'no ContextResolver is emitted (avoids registering the same adapters twice in Quarkus REST)'
         !testkitKotlin.generatedKotlinSourcePath(projectDir, "test/$GENERATED_RESOLVER_FILE_NAME").toFile().exists()
@@ -140,8 +145,8 @@ class KspJsonbIT extends Specification {
         when:
         def result = testkitKotlin.run(projectDir, scenario)
 
-        then: 'Quarkus wins: only adapters file is generated, no resolver'
-        result == new Testresult.Kotlin.Success(kotlinSource("test/$GENERATED_FILE_NAME"))
+        then: 'Quarkus wins: the adapters and the customizer are generated, no resolver'
+        result == new Testresult.Kotlin.Success(kotlinSource("test/$GENERATED_FILE_NAME"), kotlinSource("test/$GENERATED_CUSTOMIZER_FILE_NAME"))
 
         and: 'ContextResolver file is not generated'
         !testkitKotlin.generatedKotlinSourcePath(projectDir, "test/$GENERATED_RESOLVER_FILE_NAME").toFile().exists()

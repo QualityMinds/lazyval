@@ -118,7 +118,7 @@ connection (`ByteArrayCodec`), with each field encoded by its codec's `encodeVal
 
 A domain-primitive is stored as its wrapped value in UTF-8 text, written the way Spring Data Redis' store converters
 write it — so data can be shared with an application reading it through the
-xref:spring-data.adoc[Spring Data] generator's `RedisSerializers`. Being plain text, it stays readable in
+xref:spring-data.adoc[Spring Data] generator's `RedisSerializers` (in `LazyvalSpringDataConverters`). Being plain text, it stays readable in
 `redis-cli`, and numeric payloads remain usable for `INCRBY` and friends.
 
 |===

@@ -12,7 +12,7 @@ import spock.lang.Title
 
 import java.nio.file.Path
 
-import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+import static com.qualityminds.lazyval.testkit.GeneratedFile.javaSource
 
 @Title("Generator Integration - Cassandra Codec")
 class ApCassandraCodecIT extends Specification {
@@ -50,10 +50,12 @@ class ApCassandraCodecIT extends Specification {
                         dependencyQuarkusNetty,
                         dependencyNetty)
 
-        and: 'approval for the generated codecs class'
+        and: 'approvals for the generated codecs class and the provider registering it with Quarkus'
         List<Approval.ForJava> approvals = [
                 Approval.JavaSource.at("test/boundary/persistence/cassandra/$GENERATED_FILE_NAME",
-                        "approvals/cassandracodec/$GENERATED_FILE_NAME")
+                        "approvals/cassandracodec/$GENERATED_FILE_NAME"),
+                Approval.JavaSource.at("test/boundary/persistence/cassandra/LazyvalCassandraCodecProvider.java",
+                        "approvals/cassandracodec/LazyvalCassandraCodecProvider.java")
         ]
 
         when:
@@ -103,6 +105,37 @@ class ApCassandraCodecIT extends Specification {
         result == new Testresult.Java.Success(javaSource("test/boundary/persistence/cassandra/$GENERATED_FILE_NAME"))
     }
 
+    void "Cassandra on Quarkus skips auto-registration with #option=false"() {
+        given: 'the Cassandra Quarkus extension on the classpath, so there is a codec provider to leave out'
+        def scenario = Scenario.Java.combined()
+                .withDependencies(
+                        dependencyDriverCore,
+                        dependencyCassandraQuarkusExtension,
+                        dependencyCdi,
+                        dependencyInject,
+                        dependencyJakartaAnnotation,
+                        dependencyQuarkus,
+                        dependencyQuarkusArc,
+                        dependencyQuarkusNetty,
+                        dependencyNetty)
+                .withOption(option, "false")
+
+        and: 'only the codecs, the same as with registration'
+        List<Approval.ForJava> approvals = [
+                Approval.JavaSource.at("test/boundary/persistence/cassandra/$GENERATED_FILE_NAME",
+                        "approvals/cassandracodec/$GENERATED_FILE_NAME")
+        ]
+
+        when:
+        def result = testkitJava.run(projectDir, scenario, approvals)
+
+        then:
+        result == Testresult.Java.Approved.of(approvals)
+
+        where:
+        option << ["lazyval.generators.register", "lazyval.cassandra.register"]
+    }
+
     void "Cassandra-Quarkus auto-registration fails because version to low"() {
         given:
         def scenario = Scenario.Java.orderDate()
@@ -124,6 +157,28 @@ class ApCassandraCodecIT extends Specification {
 
         then:
         result == new Testresult.Java.Failure("Lazyval: [cassandra] Your version of the Cassandra-Quarkus extension does not support codec-registration. Please use at least 1.5.0.")
+    }
+
+    void "an old Cassandra-Quarkus extension is no error when registration is disabled"() {
+        given: 'the old version without @CassandraCodecProvider, but nothing to register'
+        def scenario = Scenario.Java.orderDate()
+                .withDependencies(
+                        dependencyDriverCore,
+                        new Dependency("com.datastax.oss.quarkus", "cassandra-quarkus-client", "1.4.1"),
+                        dependencyCdi,
+                        dependencyInject,
+                        dependencyJakartaAnnotation,
+                        dependencyQuarkus,
+                        dependencyQuarkusArc,
+                        dependencyQuarkusNetty,
+                        dependencyNetty)
+                .withOption("lazyval.cassandra.register", "false")
+
+        when:
+        def result = testkitJava.run(projectDir, scenario)
+
+        then: 'the codecs are generated for registering them by hand'
+        result == new Testresult.Java.Success(javaSource("test/boundary/persistence/cassandra/$GENERATED_FILE_NAME"))
     }
 
     void "single valid user codec is appended to all()"() {

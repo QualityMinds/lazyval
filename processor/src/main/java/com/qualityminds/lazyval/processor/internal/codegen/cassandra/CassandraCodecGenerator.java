@@ -32,6 +32,12 @@ public class CassandraCodecGenerator implements Generator {
 
     private static final String OPTION_GENERATED_PACKAGE = "lazyval.cassandra.package";
     private static final String OPTION_USER_CODECS = "lazyval.cassandra.codecs";
+    private static final String OPTION_REGISTER = "lazyval.cassandra.register";
+
+    private static final String CODECS_CLASS_NAME = "LazyvalCassandraCodecs";
+    private static final String CODEC_PROVIDER_CLASS_NAME = "LazyvalCassandraCodecProvider";
+    private static final String QUARKUS_CQL_SESSION_FQN = "com.datastax.oss.quarkus.runtime.api.session.QuarkusCqlSession";
+    private static final String QUARKUS_CASSANDRA_CODEC_PROVIDER_FQN = "com.datastax.oss.quarkus.runtime.api.config.CassandraCodecProvider";
 
     private static final String TYPE_CODEC_FQN = "com.datastax.oss.driver.api.core.type.codec.TypeCodec";
 
@@ -101,6 +107,11 @@ public class CassandraCodecGenerator implements Generator {
     }
 
     @Override
+    public Optional<String> registrationOption() {
+        return Optional.of(OPTION_REGISTER);
+    }
+
+    @Override
     public Stream<GeneratorResult> generate(NonEmptySet<ValidatedGeneratorElement> elements, Context context) {
         final String codecPackage = context.generatorPackage(OPTION_GENERATED_PACKAGE, "boundary.persistence.cassandra");
 
@@ -117,13 +128,17 @@ public class CassandraCodecGenerator implements Generator {
         }
 
         if (!codecSpecs.isEmpty()) {
-            TypeSpec utilitySpec = buildCodecsUtility(context, orderedElements, codecSpecs, userCodecFqns);
+            TypeSpec utilitySpec = buildCodecsUtility(orderedElements, codecSpecs, userCodecFqns);
             JavaFile utilityFile = JavaFile.builder(codecPackage, utilitySpec)
                     .skipJavaLangImports(true)
                     .build();
             results.add(new GeneratorResult.Java(
                     new GeneratorResult.Metadata(utilityFile.packageName(), utilityFile.typeSpec().name()),
                     utilityFile.toString()));
+
+            if (context.isRegistrationEnabled() && context.isOnClasspath(QUARKUS_CQL_SESSION_FQN)) {
+                quarkusRegistration(context, codecPackage).ifPresent(results::add);
+            }
         }
 
         return results.stream();
@@ -217,7 +232,7 @@ public class CassandraCodecGenerator implements Generator {
                 .build();
     }
 
-    private TypeSpec buildCodecsUtility(Context context, List<ValidatedGeneratorElement> elements,
+    private static TypeSpec buildCodecsUtility(List<ValidatedGeneratorElement> elements,
                                                List<TypeSpec> codecSpecs,
                                                List<String> userCodecFqns) {
         List<String> codecClassNames = codecSpecs.stream().map(TypeSpec::name).toList();
@@ -262,17 +277,7 @@ public class CassandraCodecGenerator implements Generator {
         arrayInit.append("}");
         allMethod.addStatement(arrayInit.toString(), TYPE_CODEC);
 
-        boolean isQuarkus = context.isOnClasspath("com.datastax.oss.quarkus.runtime.api.session.QuarkusCqlSession");
-
-        if(isQuarkus){
-            if(context.isOnClasspath("com.datastax.oss.quarkus.runtime.api.config.CassandraCodecProvider")) {
-                allMethod.addAnnotation(QUARKUS_CASSANDRA_CODEC_PROVIDER);
-            }else {
-                context.logError(this, "Your version of the Cassandra-Quarkus extension does not support codec-registration. Please use at least 1.5.0.");
-            }
-        }
-
-        var builder = TypeSpec.classBuilder("LazyvalCassandraCodecs")
+        var builder = TypeSpec.classBuilder(CODECS_CLASS_NAME)
                 .addAnnotation(GeneratedStamp.forGenerator(CassandraCodecGenerator.class))
                 .addModifiers(Modifier.PUBLIC, Modifier.FINAL)
                 .addMethod(MethodSpec.constructorBuilder()
@@ -287,6 +292,45 @@ public class CassandraCodecGenerator implements Generator {
         codecSpecs.forEach(spec -> builder.addType(spec.toBuilder().addModifiers(Modifier.STATIC).build()));
 
         return builder.build();
+    }
+
+    /**
+     * The registration with the Cassandra-Quarkus extension: a class handing {@code LazyvalCassandraCodecs.all()}
+     * to the extension, which finds {@code @CassandraCodecProvider} methods at build time. A class of its own rather
+     * than an annotation on {@code all()}, so that {@code LazyvalCassandraCodecs} is the same whether or not
+     * registration is enabled.
+     * <p>
+     * Extensions before 1.5.0 lack {@code @CassandraCodecProvider}, so there is nothing to register with.
+     */
+    private Optional<GeneratorResult> quarkusRegistration(Context context, String codecPackage) {
+        if (!context.isOnClasspath(QUARKUS_CASSANDRA_CODEC_PROVIDER_FQN)) {
+            context.logError(this, "Your version of the Cassandra-Quarkus extension does not support codec-registration. Please use at least 1.5.0.");
+            return Optional.empty();
+        }
+
+        ClassName codecsClass = ClassName.get(codecPackage, CODECS_CLASS_NAME);
+        MethodSpec codecs = MethodSpec.methodBuilder("codecs")
+                .addAnnotation(QUARKUS_CASSANDRA_CODEC_PROVIDER)
+                .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
+                .returns(ArrayTypeName.of(ParameterizedTypeName.get(TYPE_CODEC, WildcardTypeName.subtypeOf(Object.class))))
+                .addStatement("return $T.all()", codecsClass)
+                .build();
+
+        TypeSpec provider = TypeSpec.classBuilder(CODEC_PROVIDER_CLASS_NAME)
+                .addJavadoc("Hands {@link $T#all()} to the Cassandra-Quarkus extension, which registers the codecs with its session.\n", codecsClass)
+                .addAnnotation(GeneratedStamp.forGenerator(CassandraCodecGenerator.class))
+                .addModifiers(Modifier.PUBLIC, Modifier.FINAL)
+                .addMethod(MethodSpec.constructorBuilder()
+                        .addModifiers(Modifier.PRIVATE)
+                        .build())
+                .addMethod(codecs)
+                .build();
+        JavaFile providerFile = JavaFile.builder(codecPackage, provider)
+                .skipJavaLangImports(true)
+                .build();
+        return Optional.of(new GeneratorResult.Java(
+                new GeneratorResult.Metadata(providerFile.packageName(), providerFile.typeSpec().name()),
+                providerFile.toString()));
     }
 
     private static CodeBlock buildOverrideDetectionBlock(List<ValidatedGeneratorElement> elements,

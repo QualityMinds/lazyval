@@ -66,7 +66,9 @@ public class LazyvalProcessor extends AbstractProcessor {
     }
 
     private boolean classpathWarningAlreadyIssued = false;
+    @SuppressWarnings("NotNullFieldNotInitialized") // init is the only way to use by AbstractProcessor
     private LazyvalEnvironment lazyvalEnvironment;
+    @SuppressWarnings("NotNullFieldNotInitialized") // init is the only way to use by AbstractProcessor
     private LazyvalElementValidator elementValidator;
 
     @Override
@@ -84,12 +86,15 @@ public class LazyvalProcessor extends AbstractProcessor {
     @Override
     public Set<String> getSupportedOptions() {
         var combinedOptions = allProviderGenerators.stream()
-                .flatMap(generator -> generator.supportedOptions().stream())
+                .flatMap(generator -> Stream.concat(
+                        generator.supportedOptions().stream(),
+                        RegistrationSettings.registrationOption(generator).stream()))
                 .collect(Collectors.toCollection(HashSet::new));
         combinedOptions.addAll(Set.of(
                 LazyvalEnvironment.DISABLED_GENERATORS,
                 LazyvalEnvironment.SUPERSEDE_ENABLED,
-                LazyvalEnvironment.BASE_PACKAGE
+                LazyvalEnvironment.BASE_PACKAGE,
+                LazyvalEnvironment.REGISTER
         ));
         return combinedOptions;
     }
@@ -193,15 +198,37 @@ public class LazyvalProcessor extends AbstractProcessor {
     }
 
     private Stream<InternalResult> callGenerator(Generator generator, List<ValidatedGeneratorElement> validatedElements, List<Element> orignatingElements) {
+        var context = lazyvalEnvironment.createContext(generator, validatedElements.iterator().next());
         //noinspection ConstantValue
-        return generator.generate(
+        List<GeneratorResult> outputs = generator.generate(
                 // NonEmptySet uses a LinkedHashSet internally, so the sorted order established in
                 // process() is preserved when generators iterate the set.
-                NonEmptySet.ofAll(validatedElements),
-                        lazyvalEnvironment.createContext(validatedElements.iterator().next()))
+                NonEmptySet.ofAll(validatedElements), context)
                 // remove potential null, since external generators might not use JSpecify annotations/tooling
                 .filter(Objects::nonNull)
-                .map(output -> mapToInternalOutput(output, orignatingElements));
+                .toList();
+        if (!context.isRegistrationEnabled()) {
+            warnAboutServiceLoaderEntries(generator, outputs);
+        }
+        return outputs.stream().map(output -> mapToInternalOutput(output, orignatingElements));
+    }
+
+    /**
+     * With registration disabled, a generator must not create {@code META-INF/services} entries. A third-party
+     * generator might still do so; its entries are reported, but written nonetheless, since each generator decides
+     * on its output.
+     */
+    private void warnAboutServiceLoaderEntries(Generator generator, List<GeneratorResult> outputs) {
+        String entries = outputs.stream()
+                .filter(output -> output instanceof GeneratorResult.ServiceLoader)
+                .map(output -> (GeneratorResult.ServiceLoader) output)
+                .map(entry -> "'%s' in 'META-INF/services/%s'".formatted(
+                        entry.providerType().qualifiedName(), entry.spiType().qualifiedName()))
+                .collect(Collectors.joining(", "));
+        if (!entries.isEmpty()) {
+            lazyvalEnvironment.warn("[%s] Registration is disabled, but the generator still registers %s."
+                    .formatted(generator.generatorId(), entries));
+        }
     }
 
     private static InternalResult mapToInternalOutput(GeneratorResult output, List<Element> orignatingElements) {

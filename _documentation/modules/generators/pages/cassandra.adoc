@@ -37,6 +37,10 @@ Overrides default value based on `lazyval.generators.basePackage`.
 |Comma-separated list of fully qualified `TypeCodec` class names appended to the generated codec set.
 Only needed when the defaults don't fit — see <<custom-codecs>>.
 
+|_lazyval.cassandra.register_
+|Set to `false` to register the codecs by hand on Quarkus too: the `LazyvalCassandraCodecProvider` is not generated,
+see <<manual-registration>>. Overrides `lazyval.generators.register`. Defaults to `true`.
+
 |===
 
 == Generated Files
@@ -149,8 +153,9 @@ Domain-primitives wrapping types not listed above will be skipped by this genera
 === Quarkus
 
 When the https://github.com/datastax/cassandra-quarkus[Cassandra-Quarkus extension] is detected on the classpath,
-the utility method `all` will be enhanced with `@CassandraCodecProvider` which is used by Cassandra-Quarkus to find
-the codecs during built-time and register them automatically.
+an additional `LazyvalCassandraCodecProvider` is generated. Its `@CassandraCodecProvider` method hands
+`LazyvalCassandraCodecs.all()` to Cassandra-Quarkus, which finds it during build-time and registers the codecs
+automatically. `LazyvalCassandraCodecs` itself is the same as without Quarkus.
 
 [tabs]
 ====
@@ -158,13 +163,14 @@ Java::
 +
 [source,java]
 ----
-@CassandraCodecProvider
-public static TypeCodec<?>[] all() {
-return new TypeCodec[] {
-        new OrderDateCodec(),
-        new QuantityCodec(),
-        new IsbnCodec()
-    };
+public final class LazyvalCassandraCodecProvider {
+  private LazyvalCassandraCodecProvider() {
+  }
+
+  @CassandraCodecProvider
+  public static TypeCodec<?>[] codecs() {
+    return LazyvalCassandraCodecs.all();
+  }
 }
 ----
 
@@ -172,17 +178,25 @@ Kotlin::
 +
 [source,kotlin]
 ----
-@JvmStatic
-@CassandraCodecProvider
-public fun all(): Array<TypeCodec<*>> = arrayOf(
-  OrderDateCodec(),
-  QuantityCodec(),
-  IsbnCodec()
-)
+public object LazyvalCassandraCodecProvider {
+  @JvmStatic
+  @CassandraCodecProvider
+  public fun codecs(): Array<TypeCodec<*>> = LazyvalCassandraCodecs.all()
+}
 ----
 ====
 
 No manual registration is needed — the codecs are available as soon as the Cassandra session is injected.
+Cassandra-Quarkus 1.5.0 or later is required; an older version is reported as an error unless registration is
+disabled.
+
+[#manual-registration]
+=== Manual Registration
+
+Outside Quarkus, register the codecs with the session yourself, as shown in <<Generated Files>>. On Quarkus, set
+`lazyval.cassandra.register=false` (or `lazyval.generators.register=false`) to leave out the
+`LazyvalCassandraCodecProvider` and register `LazyvalCassandraCodecs.all()` with your own `@CassandraCodecProvider`
+method or session customization. The codecs stay nested in `LazyvalCassandraCodecs`, so `all()` is the entry point.
 
 [[custom-codecs]]
 [appendix]

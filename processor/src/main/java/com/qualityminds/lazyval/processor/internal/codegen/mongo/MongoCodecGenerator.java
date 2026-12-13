@@ -50,14 +50,17 @@ import static com.qualityminds.lazyval.processor.internal.codegen.JavaPoetExprs.
  * When the {@code quarkus-mongodb-client} extension is detected on the classpath, a
  * {@code LazyvalMongoCodecRegistrar} {@code @ApplicationScoped} {@code CodecProvider} bean
  * is also generated. Quarkus auto-discovers {@code CodecProvider} CDI beans and chains them
- * into the default Mongo registry — no further wiring is needed.
+ * into the default Mongo registry — no further wiring is needed. The registrar is left out
+ * when registration is disabled ({@code lazyval.mongodb.register}).
  */
 // must only be public for ServiceLoader, but it is not part of the API
 public class MongoCodecGenerator implements Generator {
 
     private static final String OPTION_GENERATED_PACKAGE = "lazyval.mongodb.package";
     private static final String OPTION_USER_CODECS = "lazyval.mongodb.codecs";
-    private static final String OPTION_QUARKUS_REGISTER = "lazyval.mongodb.quarkus.register";
+    private static final String OPTION_REGISTER = "lazyval.mongodb.register";
+    /** Replaced by {@link #OPTION_REGISTER}; still recognized, so that setting it is reported instead of ignored. */
+    private static final String OPTION_REPLACED_QUARKUS_REGISTER = "lazyval.mongodb.quarkus.register";
 
     private static final String CODEC_FQN = "org.bson.codecs.Codec";
     private static final String MONGO_CLIENT_SETTINGS_FQN = "com.mongodb.MongoClientSettings";
@@ -98,12 +101,20 @@ public class MongoCodecGenerator implements Generator {
 
     @Override
     public Set<String> supportedOptions() {
-        return Set.of(OPTION_GENERATED_PACKAGE, OPTION_USER_CODECS, OPTION_QUARKUS_REGISTER);
+        return Set.of(OPTION_GENERATED_PACKAGE, OPTION_USER_CODECS, OPTION_REPLACED_QUARKUS_REGISTER);
+    }
+
+    @Override
+    public Optional<String> registrationOption() {
+        return Optional.of(OPTION_REGISTER);
     }
 
     @Override
     public Stream<GeneratorResult> generate(NonEmptySet<ValidatedGeneratorElement> elements, Context context) {
         final String codecPackage = context.generatorPackage(OPTION_GENERATED_PACKAGE, "boundary.persistence.mongodb");
+
+        context.getSetting(OPTION_REPLACED_QUARKUS_REGISTER).ifPresent(ignored -> context.logError(this,
+                "Option '%s' was replaced by '%s'.".formatted(OPTION_REPLACED_QUARKUS_REGISTER, OPTION_REGISTER)));
 
         List<String> userCodecFqns = validateUserCodecs(context, codecPackage);
 
@@ -125,12 +136,7 @@ public class MongoCodecGenerator implements Generator {
                 new GeneratorResult.Metadata(utilityFile.packageName(), utilityFile.typeSpec().name()),
                 utilityFile.toString()));
 
-        boolean isQuarkus = context.isOnClasspath(QUARKUS_MONGO_MARKER);
-        boolean quarkusRegister = context.getSetting(OPTION_QUARKUS_REGISTER)
-                .map(v -> !"false".equalsIgnoreCase(v))
-                .orElse(true);
-
-        if (isQuarkus && quarkusRegister) {
+        if (context.isRegistrationEnabled() && context.isOnClasspath(QUARKUS_MONGO_MARKER)) {
             TypeSpec registrarSpec = buildQuarkusRegistrar(codecPackage);
             JavaFile registrarFile = JavaFile.builder(codecPackage, registrarSpec)
                     .skipJavaLangImports(true)

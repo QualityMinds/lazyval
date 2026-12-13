@@ -31,6 +31,7 @@ class JpaGenerator : Generator {
 
     companion object {
         private const val OPTION_GENERATED_PACKAGE = "lazyval.jpa.package"
+        private const val OPTION_REGISTER = "lazyval.jpa.register"
     }
 
     override fun generatorId(): String = StockGeneratorIds.JPA
@@ -40,6 +41,8 @@ class JpaGenerator : Generator {
     override fun supportedOptions(): Set<String> {
         return setOf(OPTION_GENERATED_PACKAGE)
     }
+
+    override fun registrationOption(): String = OPTION_REGISTER
 
     override fun generate(
         validatedElements: NonEmptySet<ValidatedKspGeneratorElement>,
@@ -73,8 +76,10 @@ class JpaGenerator : Generator {
         return TypeSpec.classBuilder(converterClassName)
             .addGeneratedAnnotation(JpaGenerator::class, context)
             .addAnnotation(
+                // auto-applied to every attribute of the type: the registration, with registration enabled;
+                // otherwise applied where an attribute names it in @Convert(converter = ...)
                 AnnotationSpec.builder(ClassName("jakarta.persistence", "Converter"))
-                    .addMember("autoApply = true")
+                    .apply { if (context.isRegistrationEnabled()) addMember("autoApply = true") }
                     .build()
             )
             .addSuperinterface(

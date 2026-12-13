@@ -33,10 +33,11 @@ The methods behave exactly like their Java counterparts:
 `requiredClasspath()`:: FQCNs required on the consumer's compile classpath. Empty set = always active.
 `supportedOptions()`:: Option keys the generator reads. Every key must contain `lazyval.`.
 `supersedes()`:: Ids of other generators this one renders redundant. See xref:spi:index.adoc#superseding-other-generators[Superseding other generators]. Defaults to an empty set.
+`registrationOption()`:: The option that switches your generator's registration on or off, e.g. `lazyval.<id>.register`. Overrides the global `lazyval.generators.register` and needs no entry in `supportedOptions()`. Defaults to `null`: the generator then only follows the global option. See <<registration>>.
 `generate(validatedElements, context)`:: Invoked with the set of validated `@LazyValue` elements. Return a `Stream<GeneratorResult>` — file writing is handled by Lazyval.
 
 NOTE: If you ship both a Java (APT) and a Kotlin (KSP) generator, keep `generatorId()`, `requiredClasspath()`, `supportedOptions()`,
-and `supersedes()` identical on both sides so consumers configure them the same way.
+`supersedes()` and `registrationOption()` identical on both sides so consumers configure them the same way.
 
 == The Context
 
@@ -49,6 +50,8 @@ include::spi:example$Generator.kt[tag=context]
 ----
 
 `ctx.inspectClass(fqcn)` and `ctx.isOnClasspath(fqcn)` let you probe the consumer's classpath for optional integrations (e.g. detecting Quarkus, Spring, Cassandra drivers) without hard-linking to them.
+
+`ctx.isRegistrationEnabled()` tells whether registration is enabled for your generator, see <<registration>>.
 
 == Emitting output
 
@@ -63,6 +66,31 @@ IMPORTANT: The Kotlin SPI distinguishes results for Java or Kotlin sources. Pick
 `GeneratorResult.Kotlin(metadata, contents)`:: A Kotlin source file (`.kt`) — KSP‑only.
 `GeneratorResult.Java(metadata, contents)`:: A Java source file (`.java`) — useful when integrating with libraries that only look at compiled JVM types.
 `GeneratorResult.ServiceLoader(spiType, providerType)`:: A `META-INF/services/<spiType>` entry containing `providerType`. Contributions from multiple generators to the same SPI file are merged automatically.
+
+[#registration]
+=== Registration
+
+Users can disable registration, globally with `lazyval.generators.register=false` or for your generator with its
+`registrationOption()`. When `ctx.isRegistrationEnabled()` is `false`, leave out everything that registers your output
+with a framework:
+
+* ServiceLoader entries,
+* files that only register, such as a Spring `@Configuration` or a Quarkus customizer,
+* registration within a file you generate either way, like JPA's `autoApply`.
+
+Keep the files users register by hand the same in both modes, so put registration into files of its own:
+
+[source,kotlin]
+----
+val results = mutableListOf<GeneratorResult>(GeneratorResult.Kotlin(module, moduleSource))
+if (context.isRegistrationEnabled()) {
+    results += GeneratorResult.ServiceLoader(spiType, module)
+}
+return results.stream()
+----
+
+Lazyval warns if a generator still emits ServiceLoader entries while its registration is disabled, but writes them
+nonetheless.
 
 [#payload]
 == Reading and rebuilding the payload
