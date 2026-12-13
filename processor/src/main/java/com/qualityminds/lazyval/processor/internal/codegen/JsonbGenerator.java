@@ -10,6 +10,7 @@ import com.qualityminds.lazyval.processor.spi.ValidatedGeneratorElement;
 import javax.lang.model.element.Modifier;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -45,7 +46,12 @@ public class JsonbGenerator implements Generator {
 
     @Override
     public Set<String> supportedOptions() {
-        return Set.of(OPTION_GENERATED_PACKAGE, OPTION_REGISTER);
+        return Set.of(OPTION_GENERATED_PACKAGE);
+    }
+
+    @Override
+    public Optional<String> registrationOption() {
+        return Optional.of(OPTION_REGISTER);
     }
 
     @Override
@@ -53,8 +59,7 @@ public class JsonbGenerator implements Generator {
         List<TypeSpec> adapters = new ArrayList<>(elements.size());
         elements.forEach(element -> adapters.add(generateAdapter(element)));
 
-        boolean isQuarkus = context.isOnClasspath(QUARKUS_CUSTOMIZER_FQCN);
-        var typeSpec = generateProvider(adapters, isQuarkus);
+        var typeSpec = generateProvider(adapters);
 
         final String packageName = context.generatorPackage(OPTION_GENERATED_PACKAGE, null);
 
@@ -66,16 +71,22 @@ public class JsonbGenerator implements Generator {
         var results = Stream.<GeneratorResult>builder();
         results.add(new GeneratorResult.Java(fileMetadata, javaFile.toString()));
 
-        // On Quarkus the JsonbConfigCustomizer above is the idiomatic registration path;
-        // a JAX-RS ContextResolver would double-register the same adapters via REST-easy.
-        boolean register = context.getSetting(OPTION_REGISTER).map(Boolean::parseBoolean).orElse(true);
-        if (register && !isQuarkus && context.isOnClasspath(CONTEXT_RESOLVER_FQCN)) {
-            var resolverSpec = generateContextResolver(fileMetadata);
-            var resolverFile = JavaFile.builder(packageName, resolverSpec)
-                    .skipJavaLangImports(true)
-                    .build();
-            var resolverMetadata = new Metadata(resolverFile.packageName(), resolverFile.typeSpec().name());
-            results.add(new GeneratorResult.Java(resolverMetadata, resolverFile.toString()));
+        if (context.isRegistrationEnabled()) {
+            // On Quarkus the JsonbConfigCustomizer is the idiomatic registration path;
+            // a JAX-RS ContextResolver would double-register the same adapters via REST-easy.
+            TypeSpec registrationSpec = null;
+            if (context.isOnClasspath(QUARKUS_CUSTOMIZER_FQCN)) {
+                registrationSpec = generateQuarkusCustomizer(fileMetadata);
+            } else if (context.isOnClasspath(CONTEXT_RESOLVER_FQCN)) {
+                registrationSpec = generateContextResolver(fileMetadata);
+            }
+            if (registrationSpec != null) {
+                var registrationFile = JavaFile.builder(packageName, registrationSpec)
+                        .skipJavaLangImports(true)
+                        .build();
+                var registrationMetadata = new Metadata(registrationFile.packageName(), registrationFile.typeSpec().name());
+                results.add(new GeneratorResult.Java(registrationMetadata, registrationFile.toString()));
+            }
         }
 
         return results.build();
@@ -148,7 +159,7 @@ public class JsonbGenerator implements Generator {
                 .build();
     }
 
-    private static TypeSpec generateProvider(List<TypeSpec> adapters, boolean isQuarkus) {
+    private static TypeSpec generateProvider(List<TypeSpec> adapters) {
         var configType = ClassName.get(JSONB_CONFIG_PACKAGE, "JsonbConfig");
         var adapterArrayType = ArrayTypeName.of(ClassName.get(JSONB_ADAPTER_PACKAGE, "JsonbAdapter"));
 
@@ -178,25 +189,35 @@ public class JsonbGenerator implements Generator {
                 .addMethod(adaptersMethod.build())
                 .addMethod(configMethod);
 
-        if (isQuarkus) {
-            providerBuilder
-                    .addAnnotation(AnnotationSpec.builder(ClassName.get("jakarta.inject", "Singleton")).build())
-                    .addSuperinterface(ClassName.get(QUARKUS_CUSTOMIZER_PACKAGE, "JsonbConfigCustomizer"))
-                    .addMethod(buildQuarkusCustomizer(configType));
-        }
-
         adapters.forEach(a -> providerBuilder.addType(a.toBuilder().addModifiers(Modifier.STATIC).build()));
 
         return providerBuilder.build();
     }
 
-    private static MethodSpec buildQuarkusCustomizer(ClassName configType) {
-        return MethodSpec.methodBuilder("customize")
+    /**
+     * The CDI bean applying the adapters to the {@code JsonbConfig} of Quarkus. A class of its own rather than
+     * {@code LazyvalJsonbAdapters} itself, so that the adapters class is the same whether or not registration is
+     * enabled.
+     */
+    private static TypeSpec generateQuarkusCustomizer(Metadata adaptersMetadata) {
+        var configType = ClassName.get(JSONB_CONFIG_PACKAGE, "JsonbConfig");
+        var adaptersType = ClassName.get(adaptersMetadata.packageName(), adaptersMetadata.className());
+
+        var customizeMethod = MethodSpec.methodBuilder("customize")
                 .addAnnotation(OVERRIDE_ANNOTATION)
                 .addModifiers(Modifier.PUBLIC)
                 .returns(TypeName.VOID)
                 .addParameter(configType, "jsonbConfig")
-                .addStatement("jsonbConfig.withAdapters(adapters())")
+                .addStatement("jsonbConfig.withAdapters($T.adapters())", adaptersType)
+                .build();
+
+        return TypeSpec.classBuilder("LazyvalJsonbConfigCustomizer")
+                .addJavadoc("Applies {@link $T#adapters()} to the {@code JsonbConfig} of Quarkus.\n", adaptersType)
+                .addModifiers(Modifier.PUBLIC)
+                .addAnnotation(GeneratedStamp.forGenerator(JsonbGenerator.class))
+                .addAnnotation(AnnotationSpec.builder(ClassName.get("jakarta.inject", "Singleton")).build())
+                .addSuperinterface(ClassName.get(QUARKUS_CUSTOMIZER_PACKAGE, "JsonbConfigCustomizer"))
+                .addMethod(customizeMethod)
                 .build();
     }
 }

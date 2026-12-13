@@ -35,7 +35,9 @@ class JsonbGenerator : Generator {
 
     override fun requiredClasspath(): Set<String> = setOf("jakarta.json.bind.adapter.JsonbAdapter")
 
-    override fun supportedOptions(): Set<String> = setOf(OPTION_GENERATED_PACKAGE, OPTION_REGISTER)
+    override fun supportedOptions(): Set<String> = setOf(OPTION_GENERATED_PACKAGE)
+
+    override fun registrationOption(): String = OPTION_REGISTER
 
     private data class NamedAdapter(val name: String, val typeSpec: TypeSpec)
 
@@ -44,8 +46,7 @@ class JsonbGenerator : Generator {
         context: Generator.Context
     ): Stream<GeneratorResult> {
         val adapters = validatedElements.map { generateAdapter(context, it) }
-        val isQuarkus = context.isOnClasspath(QUARKUS_CUSTOMIZER_FQCN)
-        val providerSpec = generateProvider(adapters, isQuarkus)
+        val providerSpec = generateProvider(adapters)
 
         val packageName = context.generatorPackage(OPTION_GENERATED_PACKAGE, null)
 
@@ -57,16 +58,21 @@ class JsonbGenerator : Generator {
         val results = Stream.builder<GeneratorResult>()
         results.add(GeneratorResult.Kotlin(fileMetadata, fileSpec.toString()))
 
-        // On Quarkus the JsonbConfigCustomizer above is the idiomatic registration path;
-        // a JAX-RS ContextResolver would double-register the same adapters via REST-easy.
-        val register = context.getSetting(OPTION_REGISTER)?.toBoolean() ?: true
-        if (register && !isQuarkus && context.isOnClasspath(CONTEXT_RESOLVER_FQCN)) {
-            val resolverSpec = generateContextResolver(context, fileMetadata)
-            val resolverFile = FileSpec.builder(packageName, resolverSpec.name!!)
-                .addType(resolverSpec)
-                .build()
-            val resolverMetadata = GeneratorResult.Metadata(resolverFile.packageName, resolverFile.name)
-            results.add(GeneratorResult.Kotlin(resolverMetadata, resolverFile.toString()))
+        if (context.isRegistrationEnabled()) {
+            // On Quarkus the JsonbConfigCustomizer is the idiomatic registration path;
+            // a JAX-RS ContextResolver would double-register the same adapters via REST-easy.
+            val registrationSpec = when {
+                context.isOnClasspath(QUARKUS_CUSTOMIZER_FQCN) -> generateQuarkusCustomizer(context, fileMetadata)
+                context.isOnClasspath(CONTEXT_RESOLVER_FQCN) -> generateContextResolver(context, fileMetadata)
+                else -> null
+            }
+            if (registrationSpec != null) {
+                val registrationFile = FileSpec.builder(packageName, registrationSpec.name!!)
+                    .addType(registrationSpec)
+                    .build()
+                val registrationMetadata = GeneratorResult.Metadata(registrationFile.packageName, registrationFile.name)
+                results.add(GeneratorResult.Kotlin(registrationMetadata, registrationFile.toString()))
+            }
         }
 
         return results.build()
@@ -132,7 +138,7 @@ class JsonbGenerator : Generator {
             .build()
     }
 
-    private fun generateProvider(adapters: List<NamedAdapter>, isQuarkus: Boolean): TypeSpec {
+    private fun generateProvider(adapters: List<NamedAdapter>): TypeSpec {
         val adapterArrayType = ARRAY.parameterizedBy(JSONB_ADAPTER.parameterizedBy(STAR, STAR))
 
         val adaptersBody = CodeBlock.builder()
@@ -167,13 +173,6 @@ class JsonbGenerator : Generator {
         val providerBuilder = TypeSpec.classBuilder("LazyvalJsonbAdapters")
             .addType(companionBuilder)
 
-        if (isQuarkus) {
-            providerBuilder
-                .addAnnotation(SINGLETON_ANNOTATION)
-                .addSuperinterface(QUARKUS_CUSTOMIZER)
-                .addFunction(buildQuarkusCustomizer())
-        }
-
         adapters.forEach { a ->
             providerBuilder.addType(a.typeSpec)
         }
@@ -181,10 +180,26 @@ class JsonbGenerator : Generator {
         return providerBuilder.build()
     }
 
-    private fun buildQuarkusCustomizer(): FunSpec =
-        FunSpec.builder("customize")
+    /**
+     * The CDI bean applying the adapters to the `JsonbConfig` of Quarkus. A class of its own rather than
+     * `LazyvalJsonbAdapters` itself, so that the adapters class is the same whether or not registration is
+     * enabled.
+     */
+    private fun generateQuarkusCustomizer(context: Generator.Context, adaptersMetadata: GeneratorResult.Metadata): TypeSpec {
+        val adaptersType = ClassName(adaptersMetadata.packageName, adaptersMetadata.className)
+
+        val customizeFun = FunSpec.builder("customize")
             .addModifiers(KModifier.OVERRIDE)
             .addParameter("jsonbConfig", JSONB_CONFIG)
-            .addStatement("jsonbConfig.withAdapters(*adapters())")
+            .addStatement("jsonbConfig.withAdapters(*%T.adapters())", adaptersType)
             .build()
+
+        return TypeSpec.classBuilder("LazyvalJsonbConfigCustomizer")
+            .addKdoc("Applies [%T.adapters] to the `JsonbConfig` of Quarkus.\n", adaptersType)
+            .addGeneratedAnnotation(JsonbGenerator::class, context)
+            .addAnnotation(SINGLETON_ANNOTATION)
+            .addSuperinterface(QUARKUS_CUSTOMIZER)
+            .addFunction(customizeFun)
+            .build()
+    }
 }

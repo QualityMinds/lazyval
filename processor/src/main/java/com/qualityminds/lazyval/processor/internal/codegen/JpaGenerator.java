@@ -9,6 +9,7 @@ import com.qualityminds.lazyval.processor.spi.ValidatedGeneratorElement;
 
 import javax.lang.model.element.Modifier;
 import javax.lang.model.type.TypeMirror;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import static com.qualityminds.lazyval.processor.internal.codegen.JavaPoetExprs.code;
@@ -28,10 +29,15 @@ import static com.qualityminds.lazyval.processor.internal.codegen.JavaPoetExprs.
 public class JpaGenerator implements Generator {
 
     private static final String OPTION_GENERATED_PACKAGE = "lazyval.jpa.package";
+    private static final String OPTION_REGISTER = "lazyval.jpa.register";
 
-    private static final AnnotationSpec CONVERTER_ANNOTATION = AnnotationSpec.builder(ClassName.get("jakarta.persistence", "Converter"))
+    private static final ClassName CONVERTER = ClassName.get("jakarta.persistence", "Converter");
+    /** Applied to every attribute of the type: the registration, with registration enabled. */
+    private static final AnnotationSpec AUTO_APPLIED_CONVERTER_ANNOTATION = AnnotationSpec.builder(CONVERTER)
             .addMember("autoApply", "$L", "true")
             .build();
+    /** Applied where an attribute names it in {@code @Convert(converter = ...)}, with registration disabled. */
+    private static final AnnotationSpec CONVERTER_ANNOTATION = AnnotationSpec.builder(CONVERTER).build();
 
     @Override
     public String generatorId() {
@@ -49,12 +55,21 @@ public class JpaGenerator implements Generator {
     }
 
     @Override
+    public Optional<String> registrationOption() {
+        return Optional.of(OPTION_REGISTER);
+    }
+
+    @Override
     public Stream<GeneratorResult> generate(NonEmptySet<ValidatedGeneratorElement> elements, Context context){
         // end::docu[]
 
         final String jpaConverterPackage = context.generatorPackage(OPTION_GENERATED_PACKAGE, "boundary.persistence.jpa");
 
-        return elements.stream().map(JpaGenerator::buildAttributeConverter)
+        AnnotationSpec converterAnnotation = context.isRegistrationEnabled()
+                ? AUTO_APPLIED_CONVERTER_ANNOTATION
+                : CONVERTER_ANNOTATION;
+
+        return elements.stream().map(element -> buildAttributeConverter(element, converterAnnotation))
                 .map(attributeConverterSpec -> JavaFile.builder(jpaConverterPackage, attributeConverterSpec)
                         .skipJavaLangImports(true)
                         .build())
@@ -63,14 +78,14 @@ public class JpaGenerator implements Generator {
                         javaFile.toString()));
     }
 
-    private static TypeSpec buildAttributeConverter(ValidatedGeneratorElement validElement) {
+    private static TypeSpec buildAttributeConverter(ValidatedGeneratorElement validElement, AnnotationSpec converterAnnotation) {
         TypeMirror type = validElement.element().asType();
         // box() returns a reference type unchanged, so no primitive branch is needed here.
         TypeName payloadTypeName = TypeName.get(validElement.payloadType()).box();
 
         return TypeSpec.classBuilder(validElement.name().flatName() + "AttributeConverter")
                 .addAnnotation(GeneratedStamp.forGenerator(JpaGenerator.class))
-                .addAnnotation(CONVERTER_ANNOTATION)
+                .addAnnotation(converterAnnotation)
                 .addSuperinterface(ParameterizedTypeName.get(
                         ClassName.get("jakarta.persistence", "AttributeConverter"),
                         TypeName.get(type),

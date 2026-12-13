@@ -37,8 +37,9 @@ instead of (or in addition to) JSON-B, see xref:jackson.adoc[Jackson].
 is generated to. Overrides default value based on `lazyval.generators.basePackage`.
 
 |_lazyval.jsonb.register_
-|Controls whether the JAX-RS `LazyvalJsonbContextResolver` is generated when `jakarta.ws.rs.ext.ContextResolver` is
-detected on the classpath. Defaults to `true`. Set to `false` to disable automatic registration.
+|Set to `false` to register the adapters by hand: neither the JAX-RS `LazyvalJsonbContextResolver` nor the Quarkus
+`LazyvalJsonbConfigCustomizer` is generated, see <<manual-registration>>. Overrides `lazyval.generators.register`.
+Defaults to `true`.
 
 |===
 
@@ -185,14 +186,15 @@ public class LazyvalJsonbContextResolver : ContextResolver<Jsonb> {
 JAX-RS implementations discover `@Provider` classes automatically, so no additional registration is required.
 
 To opt out — for example because a custom `ContextResolver` is already in place — set
-`lazyval.jsonb.register=false`.
+`lazyval.jsonb.register=false`, see <<manual-registration>>.
 
 === Quarkus
 
 When `io.quarkus.jsonb.JsonbConfigCustomizer` is detected on the classpath (typically via the
-`quarkus-rest-jsonb` extension), `LazyvalJsonbAdapters` is generated as a `@Singleton` CDI bean
-that implements `JsonbConfigCustomizer` directly. Quarkus discovers the bean automatically and
-applies the adapters to the shared `Jsonb` instance — no manual wiring is required.
+`quarkus-rest-jsonb` extension), a `@Singleton` CDI bean `LazyvalJsonbConfigCustomizer` is generated
+that implements `JsonbConfigCustomizer`. Quarkus discovers the bean automatically and applies the
+adapters to the shared `Jsonb` instance — no manual wiring is required. `LazyvalJsonbAdapters` itself
+is the same as without Quarkus.
 
 In this mode the JAX-RS `LazyvalJsonbContextResolver` is _not_ generated: Quarkus' REST layer
 already routes through the customized `JsonbConfig`, and a parallel `ContextResolver` would
@@ -201,20 +203,30 @@ register the same adapters twice.
 [source,java]
 ----
 @Singleton
-public class LazyvalJsonbAdapters implements JsonbConfigCustomizer {
-
-  public static JsonbAdapter[] adapters() { /* ... */ }
-
-  public static JsonbConfig config() { /* ... */ }
+public class LazyvalJsonbConfigCustomizer implements JsonbConfigCustomizer {
 
   @Override
   public void customize(JsonbConfig jsonbConfig) {
-    jsonbConfig.withAdapters(adapters());
+    jsonbConfig.withAdapters(LazyvalJsonbAdapters.adapters());
   }
-
-  // ... one inner adapter per domain-primitive
 }
 ----
 
 See https://quarkus.io/guides/rest-json[Quarkus docs — REST JSON] for details on
 `JsonbConfigCustomizer`.
+
+[#manual-registration]
+== Manual Registration
+
+With `lazyval.jsonb.register=false` (or `lazyval.generators.register=false`), only `LazyvalJsonbAdapters` is generated.
+Hand its adapters to the `Jsonb` instances that need them:
+
+[source,java]
+----
+Jsonb jsonb = JsonbBuilder.create(new JsonbConfig().withAdapters(LazyvalJsonbAdapters.adapters()));
+
+// or, with no further configuration
+Jsonb jsonb = JsonbBuilder.create(LazyvalJsonbAdapters.config());
+----
+
+The adapters themselves stay nested in `LazyvalJsonbAdapters`; `adapters()` and `config()` are the entry points.

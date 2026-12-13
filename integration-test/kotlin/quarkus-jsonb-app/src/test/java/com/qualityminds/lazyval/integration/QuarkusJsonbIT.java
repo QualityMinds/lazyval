@@ -79,8 +79,8 @@ class QuarkusJsonbIT {
         assertEquals("978-3-16-148410-0", order.getIsbn().getValue());
         // the payload is the value class Amount, whose getter is mangled - compare the whole value instead
         assertEquals(Quantity.of(2), order.getQuantity());
-        assertEquals("customer@example.com", order.getEmail().getValue());
-        assertEquals("SUMMER25", order.getCouponCode().getValue());
+        assertEquals(new EMail("customer@example.com"), order.getEmail());
+        assertEquals(CouponCode.ofNullable("SUMMER25"), order.getCouponCode());
         assertEquals("EUR", order.getCurrency());
         assertEquals(LocalDate.of(2026, 1, 1), order.getOrderDate().getValue());
     }

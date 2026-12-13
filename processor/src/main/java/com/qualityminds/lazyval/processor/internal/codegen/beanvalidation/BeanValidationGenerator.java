@@ -10,7 +10,9 @@ import com.qualityminds.lazyval.processor.spi.ValidatedGeneratorElement;
 
 import javax.lang.model.element.Modifier;
 import javax.lang.model.type.TypeMirror;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import static com.qualityminds.lazyval.processor.internal.codegen.JavaPoetExprs.code;
@@ -31,9 +33,12 @@ import static com.qualityminds.lazyval.processor.internal.codegen.JavaPoetExprs.
 public class BeanValidationGenerator implements Generator {
 
     private static final String OPTION_GENERATED_PACKAGE = "lazyval.beanvalidation.package";
+    private static final String OPTION_REGISTER = "lazyval.beanvalidation.register";
 
     private static final ClassName VALUE_EXTRACTOR =
             ClassName.get("jakarta.validation.valueextraction", "ValueExtractor");
+    private static final GeneratorResult.Metadata VALUE_EXTRACTOR_SPI =
+            new GeneratorResult.Metadata(VALUE_EXTRACTOR.packageName(), VALUE_EXTRACTOR.simpleName());
     private static final ClassName EXTRACTED_VALUE =
             ClassName.get("jakarta.validation.valueextraction", "ExtractedValue");
     private static final ClassName VALUE_RECEIVER =
@@ -58,15 +63,32 @@ public class BeanValidationGenerator implements Generator {
         return Set.of(OPTION_GENERATED_PACKAGE);
     }
 
+    /**
+     * Registration is the {@code META-INF/services} entry per extractor. The extractors stay public either way:
+     * users who register them by hand name each class, in a services file of their own or in
+     * {@code Configuration#addValueExtractor}.
+     */
+    @Override
+    public Optional<String> registrationOption() {
+        return Optional.of(OPTION_REGISTER);
+    }
+
     @Override
     public Stream<GeneratorResult> generate(NonEmptySet<ValidatedGeneratorElement> elements, Context context) {
         final String packageName = context.generatorPackage(OPTION_GENERATED_PACKAGE, "domain");
-        return elements.stream().flatMap(element -> buildValueExtractor(element, packageName));
+        List<GeneratorResult> results = new ArrayList<>();
+        for (ValidatedGeneratorElement element : elements) {
+            var extractor = new GeneratorResult.Metadata(packageName, element.name().flatName() + "ValueExtractor");
+            results.add(buildValueExtractor(element, extractor));
+            if (context.isRegistrationEnabled()) {
+                results.add(new GeneratorResult.ServiceLoader(VALUE_EXTRACTOR_SPI, extractor));
+            }
+        }
+        return results.stream();
     }
 
-    private Stream<GeneratorResult> buildValueExtractor(ValidatedGeneratorElement element, String packageName) {
+    private GeneratorResult buildValueExtractor(ValidatedGeneratorElement element, GeneratorResult.Metadata extractor) {
         TypeMirror lazyvalTypeMirror = element.element().asType();
-        String className = element.name().flatName() + "ValueExtractor";
 
         // The class literal in @ExtractedValue must be a reference type, which is what box() gives us
         // for a primitive payload and leaves alone for any other.
@@ -93,7 +115,7 @@ public class BeanValidationGenerator implements Generator {
                 .addStatement("receiver.value(null, $L)", code(element.java().read("originalValue")))
                 .build();
 
-        TypeSpec extractor = TypeSpec.classBuilder(className)
+        TypeSpec extractorSpec = TypeSpec.classBuilder(extractor.className())
                 .addAnnotation(GeneratedStamp.forGenerator(BeanValidationGenerator.class))
                 .addAnnotation(UNWRAP_ANNOTATION)
                 .addModifiers(Modifier.PUBLIC)
@@ -101,20 +123,9 @@ public class BeanValidationGenerator implements Generator {
                 .addMethod(extractValues)
                 .build();
 
-        JavaFile javaFile = JavaFile.builder(packageName, extractor)
+        JavaFile javaFile = JavaFile.builder(extractor.packageName(), extractorSpec)
                 .skipJavaLangImports(true)
                 .build();
-        return toResultStream(javaFile, packageName, className);
-    }
-
-
-    static Stream<GeneratorResult> toResultStream(JavaFile javaFile, String packageName, String className) {
-        var metadata = new GeneratorResult.Metadata(packageName, className);
-        var javaResult = new GeneratorResult.Java(metadata, javaFile.toString());
-        var serviceLoaderResult = new GeneratorResult.ServiceLoader(
-                new GeneratorResult.Metadata("jakarta.validation.valueextraction", "ValueExtractor"),
-                metadata
-        );
-        return Stream.of(javaResult, serviceLoaderResult);
+        return new GeneratorResult.Java(extractor, javaFile.toString());
     }
 }

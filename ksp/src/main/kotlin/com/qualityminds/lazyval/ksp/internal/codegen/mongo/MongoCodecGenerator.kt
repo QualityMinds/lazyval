@@ -52,7 +52,8 @@ import java.util.stream.Stream
  * When the `quarkus-mongodb-client` extension is detected on the classpath, a
  * `LazyvalMongoCodecRegistrar` `@ApplicationScoped` `CodecProvider` bean is also generated.
  * Quarkus auto-discovers `CodecProvider` CDI beans and chains them into the default Mongo
- * registry — no further wiring is needed.
+ * registry — no further wiring is needed. The registrar is left out when registration is
+ * disabled (`lazyval.mongodb.register`).
  */
 @Suppress("LongMethod", "TooManyFunctions") // TODO refactor
 class MongoCodecGenerator : Generator {
@@ -60,7 +61,9 @@ class MongoCodecGenerator : Generator {
     companion object {
         private const val OPTION_GENERATED_PACKAGE = "lazyval.mongodb.package"
         private const val OPTION_USER_CODECS = "lazyval.mongodb.codecs"
-        private const val OPTION_QUARKUS_REGISTER = "lazyval.mongodb.quarkus.register"
+        private const val OPTION_REGISTER = "lazyval.mongodb.register"
+        /** Replaced by [OPTION_REGISTER]; still recognized, so that setting it is reported instead of ignored. */
+        private const val OPTION_REPLACED_QUARKUS_REGISTER = "lazyval.mongodb.quarkus.register"
 
         private const val CODEC_FQN = "org.bson.codecs.Codec"
         private const val MONGO_CLIENT_SETTINGS_FQN = "com.mongodb.MongoClientSettings"
@@ -87,13 +90,19 @@ class MongoCodecGenerator : Generator {
     override fun requiredClasspath(): Set<String> = setOf(CODEC_FQN)
 
     override fun supportedOptions(): Set<String> =
-        setOf(OPTION_GENERATED_PACKAGE, OPTION_USER_CODECS, OPTION_QUARKUS_REGISTER)
+        setOf(OPTION_GENERATED_PACKAGE, OPTION_USER_CODECS, OPTION_REPLACED_QUARKUS_REGISTER)
+
+    override fun registrationOption(): String = OPTION_REGISTER
 
     override fun generate(
         validatedElements: NonEmptySet<ValidatedKspGeneratorElement>,
         context: Generator.Context
     ): Stream<GeneratorResult> {
         val codecPackage = context.generatorPackage(OPTION_GENERATED_PACKAGE, "boundary.persistence.mongodb")
+
+        if (context.getSetting(OPTION_REPLACED_QUARKUS_REGISTER) != null) {
+            context.logError(this, "Option '$OPTION_REPLACED_QUARKUS_REGISTER' was replaced by '$OPTION_REGISTER'.")
+        }
 
         val userCodecFqns = validateUserCodecs(context, codecPackage)
 
@@ -115,12 +124,7 @@ class MongoCodecGenerator : Generator {
             utilityFile.toString()
         )
 
-        val isQuarkus = context.isOnClasspath(QUARKUS_MONGO_MARKER)
-        val quarkusRegister = context.getSetting(OPTION_QUARKUS_REGISTER)
-            ?.let { !"false".equals(it, ignoreCase = true) }
-            ?: true
-
-        if (isQuarkus && quarkusRegister) {
+        if (context.isRegistrationEnabled() && context.isOnClasspath(QUARKUS_MONGO_MARKER)) {
             val registrarSpec = buildQuarkusRegistrar(context, codecPackage)
             val registrarFile = FileSpec.builder(codecPackage, registrarSpec.name!!)
                 .addType(registrarSpec)

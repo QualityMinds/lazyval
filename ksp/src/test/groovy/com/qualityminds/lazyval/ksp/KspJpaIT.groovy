@@ -9,7 +9,7 @@ import spock.lang.*
 
 import java.nio.file.Path
 
-import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+import static com.qualityminds.lazyval.testkit.GeneratedFile.kotlinSource
 
 @Title("KSP Generator Integration - JPA")
 class KspJpaIT extends Specification {
@@ -41,6 +41,28 @@ class KspJpaIT extends Specification {
 
         then:
         result == Testresult.Kotlin.Approved.of(approvals)
+    }
+
+    void "JPA skips auto-registration with #option=false"() {
+        given:
+        def scenario = Scenario.Kotlin.quantity()
+                .withDependencies(dependencyJakartaPersistence, dependencyJakartaAnnotations)
+                .withOption(option, "false")
+
+        and: 'the converter without autoApply, so it only applies where an attribute names it'
+        List<Approval.ForKotlin> approvals = [
+                Approval.KotlinSource.at("test/boundary/persistence/jpa/QuantityAttributeConverter.kt",
+                        "approvals/jpa/QuantityAttributeConverterWithoutAutoApply.kt")
+        ]
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario, approvals)
+
+        then:
+        result == Testresult.Kotlin.Approved.of(approvals)
+
+        where:
+        option << ["lazyval.generators.register", "lazyval.jpa.register"]
     }
 
     void "Package override by Generator works as expected"() {

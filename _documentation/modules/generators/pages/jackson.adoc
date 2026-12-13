@@ -61,6 +61,10 @@ Jakarta JSON-B instead of (or in addition to) Jackson, see xref:jsonb.adoc[JSON-
 |Specifies the package where the `LazyvalJacksonModule` interface is generated to.
 Overrides default value based on `lazyval.generators.basePackage`.
 
+|_lazyval.jackson.register_
+|Set to `false` to register the module by hand, see <<manual-registration>>. Overrides
+`lazyval.generators.register`. Defaults to `true`.
+
 |===
 
 == Generated Files
@@ -293,20 +297,20 @@ folder. This way other frameworks like RestAssured will also pick it up.
 
 === Quarkus
 
-In case Quarkus is detected, the module will be registed as `ObjectMapperCustomizer` and `@Singleton` bean.
+In case Quarkus is detected, a `@Singleton` `ObjectMapperCustomizer` bean registers the module with the
+`ObjectMapper` of Quarkus. It is a class of its own, named after the module, so the module itself is the same with
+and without Quarkus.
 See https://quarkus.io/guides/rest-json#json[Quarkus docs] for details.
 
 [source,java]
 ----
 @Singleton
-public class LazyvalJacksonModule extends SimpleModule implements ObjectMapperCustomizer {
+public class LazyvalJackson2ModuleCustomizer implements ObjectMapperCustomizer {
 
   @Override
   public void customize(ObjectMapper objectMapper) {
-    objectMapper.registerModule(this);
+    objectMapper.registerModule(new LazyvalJackson2Module());
   }
-
-  // ...
 }
 ----
 
@@ -322,3 +326,20 @@ the official Quarkus docs.
 === Spring
 
 Spring will load the Module via the ServiceLoader file.
+
+[#manual-registration]
+== Manual Registration
+
+With `lazyval.jackson.register=false` (or `lazyval.generators.register=false`), neither the ServiceLoader file nor the
+Quarkus customizer is generated. The module is the same as before, so register it with the mappers that need it:
+
+[source,java]
+----
+// Jackson 3
+JsonMapper mapper = JsonMapper.builder().addModule(new LazyvalJacksonModule()).build();
+
+// Jackson 2
+ObjectMapper mapper = new ObjectMapper().registerModule(new LazyvalJackson2Module());
+----
+
+The serializers and deserializers stay nested in the module, so the module is the only class to reference.

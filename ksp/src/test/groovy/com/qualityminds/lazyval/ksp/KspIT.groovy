@@ -108,6 +108,53 @@ class KspIT extends Specification {
         testkitKotlin.run(projectDir, scenario) == Testresult.Kotlin.NothingGenerated.noActiveGenerator()
     }
 
+    void "a generator's register option overrides lazyval.generators.register"() {
+        given: 'registration disabled for all generators, but enabled for Bean Validation'
+        def scenario = Scenario.Kotlin.quantity()
+                .withDependencies(KspBeanValidationIT.dependencyBeanValidation)
+                .withOption("lazyval.generators.register", "false")
+                .withOption("lazyval.beanvalidation.register", "true")
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario)
+
+        then: 'the extractor is registered'
+        result == new Testresult.Kotlin.Success(kotlinSource("test/domain/QuantityValueExtractor.kt"),
+                javaSource("test/domain/QuantityValueExtractorBase.java"),
+                serviceLoader("jakarta.validation.valueextraction.ValueExtractor"))
+    }
+
+    void "#option=#value is reported as an error, once"() {
+        given: 'two generators that both resolve the global option'
+        def scenario = Scenario.Kotlin.quantity()
+                .withDependencies(dependencyJakartaPersistence, KspBeanValidationIT.dependencyBeanValidation)
+                .withOption(option, value)
+
+        expect:
+        testkitKotlin.run(projectDir, scenario) ==
+                new Testresult.Kotlin.Failure("Lazyval: Option '$option' must be 'true' or 'false', but is '$value'.")
+
+        where:
+        option                        | value
+        "lazyval.generators.register" | "yes"
+        "lazyval.jpa.register"        | "off"
+    }
+
+    void "a generator registering in META-INF/services despite lazyval.generators.register=false is warned about"() {
+        given: 'a third-party generator that ignores the option, see RegistrationIgnoringProbeGenerator'
+        def scenario = Scenario.Kotlin.of("registration-ignoring generator",
+                "scenarios/kotlin/Quantity.kt", "scenarios/edge/RegistrationIgnoringProbe.kt")
+                .withOption("lazyval.generators.register", "false")
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario)
+
+        then: 'the entry is written nonetheless, since the generator decides on its output'
+        result == new Testresult.Kotlin.Success(kotlinSource("probe/ProbeRunnable.kt"), serviceLoader("java.lang.Runnable"))
+                .withWarnings("Lazyval: [registration-ignoring-probe] Registration is disabled, " +
+                        "but the generator still registers 'probe.ProbeRunnable' in 'META-INF/services/java.lang.Runnable'.")
+    }
+
     @Unroll("#scenario.name() fails with '#error'")
     void "Failing Requirement"() {
         given:

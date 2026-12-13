@@ -10,8 +10,8 @@ import com.squareup.kotlinpoet.ParameterSpec
  * Everything that differs between stores lives here, so adding one is a single constant rather than
  * edits scattered across classpath detection, option handling and code emission.
  *
- * **Declaration order is emission order** — the bean methods appear in the generated configuration in
- * the order below. Reordering churns the generated sources of every consumer, so don't.
+ * **Declaration order is emission order** — the converter functions and the bean methods appear in the
+ * generated sources in the order below. Reordering churns the generated sources of every consumer, so don't.
  */
 internal enum class SpringDataStore(
     /** probed on the compile classpath to decide whether this store is in play */
@@ -22,6 +22,8 @@ internal enum class SpringDataStore(
     val optionKey: String,
     /** how the store is named in warnings addressed to the user */
     val label: String,
+    /** name of the `LazyvalSpringDataConverters` function returning the store's converters */
+    val convertersMethod: String,
     /** name of the generated bean method */
     val beanName: String,
     /** how the `CustomConversions` instance is built — see [Construction] */
@@ -35,6 +37,7 @@ internal enum class SpringDataStore(
         conversionsType = ClassName("org.springframework.data.cassandra.core.convert", "CassandraCustomConversions"),
         optionKey = "lazyval.springdata.cassandra.converters",
         label = "Cassandra",
+        convertersMethod = "forCassandra",
         beanName = "cassandraCustomConversions",
         construction = Construction.Plain,
     ),
@@ -44,6 +47,7 @@ internal enum class SpringDataStore(
         conversionsType = ClassName("org.springframework.data.mongodb.core.convert", "MongoCustomConversions"),
         optionKey = "lazyval.springdata.mongo.converters",
         label = "MongoDB",
+        convertersMethod = "forMongo",
         beanName = "mongoCustomConversions",
         construction = Construction.Plain,
     ),
@@ -53,6 +57,7 @@ internal enum class SpringDataStore(
         conversionsType = ClassName("org.springframework.data.redis.core.convert", "RedisCustomConversions"),
         optionKey = "lazyval.springdata.redis.converters",
         label = "Redis",
+        convertersMethod = "forRedis",
         beanName = "redisCustomConversions",
         construction = Construction.Plain,
         // Redis stores bytes only, so the converters cannot stop at the payload type
@@ -64,6 +69,7 @@ internal enum class SpringDataStore(
         conversionsType = ClassName("org.springframework.data.jdbc.core.convert", "JdbcCustomConversions"),
         optionKey = "lazyval.springdata.jdbc.converters",
         label = "JDBC",
+        convertersMethod = "forJdbc",
         beanName = "jdbcCustomConversions",
         // Spring Boot publishes a JdbcDialect bean, so it can simply be injected
         construction = Construction.ViaDialect(
@@ -78,6 +84,7 @@ internal enum class SpringDataStore(
         conversionsType = ClassName("org.springframework.data.r2dbc.convert", "R2dbcCustomConversions"),
         optionKey = "lazyval.springdata.r2dbc.converters",
         label = "R2DBC",
+        convertersMethod = "forR2dbc",
         beanName = "r2dbcCustomConversions",
         // Spring Boot publishes no R2dbcDialect bean — DataR2dbcAutoConfiguration resolves it in its
         // own constructor and keeps it private — so it is resolved from the ConnectionFactory bean.
@@ -118,16 +125,22 @@ internal enum class SpringDataStore(
         /** Parameters the generated bean method must declare. */
         fun parameters(): List<ParameterSpec>
 
-        /** Appends the `return` statement building the `CustomConversions` from `converters`. */
-        fun addReturnStatement(builder: FunSpec.Builder, conversionsType: ClassName)
+        /** Appends the `return` statement building the `CustomConversions` from the given [converters]. */
+        fun addReturnStatement(builder: FunSpec.Builder, conversionsType: ClassName, converters: com.squareup.kotlinpoet.CodeBlock)
+
+        /** How users build the `CustomConversions` from the converters themselves, for KDoc. */
+        fun example(conversionsSimpleName: String, convertersCall: String): String
 
         /** Cassandra and MongoDB: a plain collection constructor. */
         data object Plain : Construction {
             override fun parameters(): List<ParameterSpec> = emptyList()
 
-            override fun addReturnStatement(builder: FunSpec.Builder, conversionsType: ClassName) {
-                builder.addStatement("return %T(converters)", conversionsType)
+            override fun addReturnStatement(builder: FunSpec.Builder, conversionsType: ClassName, converters: com.squareup.kotlinpoet.CodeBlock) {
+                builder.addStatement("return %T(%L)", conversionsType, converters)
             }
+
+            override fun example(conversionsSimpleName: String, convertersCall: String): String =
+                "$conversionsSimpleName($convertersCall)"
         }
 
         /**
@@ -144,9 +157,12 @@ internal enum class SpringDataStore(
             override fun parameters(): List<ParameterSpec> =
                 listOf(ParameterSpec.builder(parameterName, parameterType).build())
 
-            override fun addReturnStatement(builder: FunSpec.Builder, conversionsType: ClassName) {
-                builder.addStatement("return %T.of(%L, converters)", conversionsType, dialectExpression)
+            override fun addReturnStatement(builder: FunSpec.Builder, conversionsType: ClassName, converters: com.squareup.kotlinpoet.CodeBlock) {
+                builder.addStatement("return %T.of(%L, %L)", conversionsType, dialectExpression, converters)
             }
+
+            override fun example(conversionsSimpleName: String, convertersCall: String): String =
+                "$conversionsSimpleName.of(dialect, $convertersCall)"
         }
     }
 }

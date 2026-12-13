@@ -41,6 +41,8 @@ import com.squareup.kotlinpoet.ksp.toTypeName
  * domain-primitive can be `null`: for a nullable factory, or for input the payload's deserializer
  * reads as `null`.
  */
+private val QUARKUS_OBJECT_MAPPER_CUSTOMIZER = ClassName("io.quarkus.jackson", "ObjectMapperCustomizer")
+
 internal class JacksonCodegen(private val generatorConfig: GeneratorConfig) {
 
     fun generateSerializer(element: ValidatedKspGeneratorElement): TypeSpec {
@@ -242,8 +244,7 @@ internal class JacksonCodegen(private val generatorConfig: GeneratorConfig) {
         context: Generator.Context,
         serializers: List<TypeSpec>,
         deserializers: List<TypeSpec>,
-        elementTypes: List<ClassName>,
-        isQuarkus: Boolean
+        elementTypes: List<ClassName>
     ): TypeSpec {
         val companionBuilder = TypeSpec.companionObjectBuilder()
 
@@ -276,13 +277,6 @@ internal class JacksonCodegen(private val generatorConfig: GeneratorConfig) {
             .addGeneratedAnnotation(generatorConfig.executingGenerator, context)
             .addType(companionBuilder.build())
             .addFunction(buildSetupModule(serializers, deserializers, elementTypes))
-
-        if (isQuarkus) {
-            moduleBuilder
-                .addSuperinterface(ClassName("io.quarkus.jackson", "ObjectMapperCustomizer"))
-                .addAnnotation(AnnotationSpec.builder(ClassName("jakarta.inject", "Singleton")).build())
-                .addFunction(buildQuarkusCustomizer())
-        }
 
         serializers.forEach { moduleBuilder.addType(it.toBuilder().addModifiers(KModifier.PRIVATE).build()) }
         deserializers.forEach { moduleBuilder.addType(it.toBuilder().addModifiers(KModifier.PRIVATE).build()) }
@@ -317,10 +311,28 @@ internal class JacksonCodegen(private val generatorConfig: GeneratorConfig) {
             .build()
     }
 
-    private fun buildQuarkusCustomizer(): FunSpec =
+    /**
+     * The CDI bean registering the module with Quarkus' own mapper, if Quarkus' Jackson integration is on the
+     * classpath. A class of its own rather than the module itself, so that the module is the same whether or not
+     * registration is enabled.
+     */
+    fun generateQuarkusCustomizer(module: ClassName, context: Generator.Context): TypeSpec? {
+        if (!context.isOnClasspath(QUARKUS_OBJECT_MAPPER_CUSTOMIZER.canonicalName)) {
+            return null
+        }
+        return TypeSpec.classBuilder(module.simpleName + "Customizer")
+            .addKdoc("Registers [%T] with the `ObjectMapper` of Quarkus.\n", module)
+            .addGeneratedAnnotation(generatorConfig.executingGenerator, context)
+            .addAnnotation(AnnotationSpec.builder(ClassName("jakarta.inject", "Singleton")).build())
+            .addSuperinterface(QUARKUS_OBJECT_MAPPER_CUSTOMIZER)
+            .addFunction(buildQuarkusCustomizer(module))
+            .build()
+    }
+
+    private fun buildQuarkusCustomizer(module: ClassName): FunSpec =
         FunSpec.builder("customize")
             .addModifiers(KModifier.OVERRIDE)
             .addParameter("objectMapper", generatorConfig.objectMapper())
-            .addStatement("objectMapper.registerModule(this)")
+            .addStatement("objectMapper.registerModule(%T())", module)
             .build()
 }

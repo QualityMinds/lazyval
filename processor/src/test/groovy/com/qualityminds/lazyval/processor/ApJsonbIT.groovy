@@ -12,7 +12,7 @@ import spock.lang.Title
 
 import java.nio.file.Path
 
-import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+import static com.qualityminds.lazyval.testkit.GeneratedFile.javaSource
 
 @Title("Generator Integration - JSON-B")
 class ApJsonbIT extends Specification {
@@ -24,6 +24,7 @@ class ApJsonbIT extends Specification {
 
     private static final String GENERATED_FILE_NAME = "LazyvalJsonbAdapters.java"
     private static final String GENERATED_RESOLVER_FILE_NAME = "LazyvalJsonbContextResolver.java"
+    private static final String GENERATED_CUSTOMIZER_FILE_NAME = "LazyvalJsonbConfigCustomizer.java"
 
     @TempDir()
     Path projectDir
@@ -108,21 +109,25 @@ class ApJsonbIT extends Specification {
         testkitJava.generatedSourcePath(projectDir, "test/$GENERATED_RESOLVER_FILE_NAME").toFile().exists()
     }
 
-    void "JSON-B ContextResolver is not generated when register is false"(){
-        given:
-        def scenario = Scenario.Java.quantity()
+    void "JSON-B with JAX-RS skips auto-registration with #option=false"(){
+        given: 'JAX-RS on the classpath, so there is a ContextResolver to leave out'
+        def scenario = Scenario.Java.combined()
                 .withDependencies(dependencyJsonbApi, dependencyJaxRsApi)
-        and: 'registration is disabled'
-        scenario.withOption("lazyval.jsonb.register", "false")
+                .withOption(option, "false")
+
+        and: 'only the adapters, the same as with registration'
+        List<Approval.ForJava> approvals = [
+                Approval.JavaSource.at("test/$GENERATED_FILE_NAME", "approvals/jsonb/$GENERATED_FILE_NAME")
+        ]
 
         when:
-        def result = testkitJava.run(projectDir, scenario)
+        def result = testkitJava.run(projectDir, scenario, approvals)
 
-        then: 'only adapters file is generated'
-        result == new Testresult.Java.Success(javaSource("test/$GENERATED_FILE_NAME"))
+        then:
+        result == Testresult.Java.Approved.of(approvals)
 
-        and: 'ContextResolver file is not generated'
-        !testkitJava.generatedSourcePath(projectDir, "test/$GENERATED_RESOLVER_FILE_NAME").toFile().exists()
+        where:
+        option << ["lazyval.generators.register", "lazyval.jsonb.register"]
     }
 
     void "JSON-B emits a Singleton JsonbConfigCustomizer when Quarkus is on the classpath"(){
@@ -133,8 +138,8 @@ class ApJsonbIT extends Specification {
         when:
         def result = testkitJava.run(projectDir, scenario)
 
-        then: 'only the adapters file is generated — the LazyvalJsonbAdapters itself becomes the customizer'
-        result == new Testresult.Java.Success(javaSource("test/$GENERATED_FILE_NAME"))
+        then: 'the adapters and a separate customizer applying them are generated'
+        result == new Testresult.Java.Success(javaSource("test/$GENERATED_FILE_NAME"), javaSource("test/$GENERATED_CUSTOMIZER_FILE_NAME"))
 
         and: 'no ContextResolver is emitted (avoids registering the same adapters twice in Quarkus REST)'
         !testkitJava.generatedSourcePath(projectDir, "test/$GENERATED_RESOLVER_FILE_NAME").toFile().exists()
@@ -149,8 +154,8 @@ class ApJsonbIT extends Specification {
         when:
         def result = testkitJava.run(projectDir, scenario)
 
-        then: 'Quarkus wins: only adapters file is generated, no resolver'
-        result == new Testresult.Java.Success(javaSource("test/$GENERATED_FILE_NAME"))
+        then: 'Quarkus wins: the adapters and the customizer are generated, no resolver'
+        result == new Testresult.Java.Success(javaSource("test/$GENERATED_FILE_NAME"), javaSource("test/$GENERATED_CUSTOMIZER_FILE_NAME"))
 
         and: 'ContextResolver file is not generated'
         !testkitJava.generatedSourcePath(projectDir, "test/$GENERATED_RESOLVER_FILE_NAME").toFile().exists()

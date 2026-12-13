@@ -13,7 +13,8 @@ import spock.lang.Title
 
 import java.nio.file.Path
 
-import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+import static com.qualityminds.lazyval.testkit.GeneratedFile.javaSource
+import static com.qualityminds.lazyval.testkit.GeneratedFile.serviceLoader
 
 @Title("Generator Integration - Jackson")
 class ApJacksonIT extends Specification {
@@ -22,6 +23,7 @@ class ApJacksonIT extends Specification {
     public static final Dependency dependencyJackson_2_Databind = new Dependency("com.fasterxml.jackson.core", "jackson-databind", "2.21.2")
     public static final Dependency dependencyJackson_3_Core = new Dependency("tools.jackson.core", "jackson-core", "3.1.0")
     public static final Dependency dependencyJackson_3_Databind = new Dependency("tools.jackson.core", "jackson-databind", "3.1.0")
+    public static final Dependency dependencyQuarkusJackson = new Dependency("io.quarkus", "quarkus-jackson", "3.34.5")
 
     private static final String GENERATED_FILE_NAME_2 = "LazyvalJackson2Module.java"
     private static final String GENERATED_FILE_NAME_3 = "LazyvalJacksonModule.java"
@@ -71,6 +73,46 @@ class ApJacksonIT extends Specification {
         testkitJava.generatedSourcePath(projectDir, "test/custom/$GENERATED_FILE_NAME_2").toFile().exists()
     }
 
+    void "Jackson 2.x on Quarkus is registered by a separate customizer"(){
+        given: 'Quarkus\' Jackson integration on the classpath'
+        def scenario = Scenario.Java.combined().withDependencies(dependencyJackson_2_Databind, dependencyJackson_2_Core,
+                dependencyQuarkusJackson, ApJsonbIT.dependencyJakartaInject)
+
+        and: 'the module is the same as without Quarkus; a CDI bean of its own registers it'
+        List<Approval.ForJava> approvals = [
+                Approval.JavaSource.at("test/LazyvalJackson2Module.java", "approvals/jackson/LazyvalJackson2Module.java"),
+                Approval.JavaSource.at("test/LazyvalJackson2ModuleCustomizer.java", "approvals/jackson/LazyvalJackson2ModuleCustomizer.java"),
+                Approval.ServiceLoader.of(GENERATED_SERVICELOADER_JACKSON_2, "test.LazyvalJackson2Module")
+        ]
+
+        when:
+        def result = testkitJava.run(projectDir, scenario, approvals)
+
+        then:
+        result == Testresult.Java.Approved.of(approvals)
+    }
+
+    void "Jackson 2.x on Quarkus skips auto-registration with #option=false"(){
+        given: 'Quarkus\' Jackson integration on the classpath, so there is a customizer to leave out besides the ServiceLoader entry'
+        def scenario = Scenario.Java.combined().withDependencies(dependencyJackson_2_Databind, dependencyJackson_2_Core,
+                dependencyQuarkusJackson, ApJsonbIT.dependencyJakartaInject)
+                .withOption(option, "false")
+
+        and: 'only the module, the same as with registration'
+        List<Approval.ForJava> approvals = [
+                Approval.JavaSource.at("test/LazyvalJackson2Module.java", "approvals/jackson/LazyvalJackson2Module.java")
+        ]
+
+        when:
+        def result = testkitJava.run(projectDir, scenario, approvals)
+
+        then:
+        result == Testresult.Java.Approved.of(approvals)
+
+        where:
+        option << ["lazyval.generators.register", "lazyval.jackson.register"]
+    }
+
     void "Jackson 3.x with combined Scenarios"(){
         given:
         def scenario = Scenario.Java.combined().withDependencies(dependencyJackson_3_Databind, dependencyJackson_3_Core)
@@ -86,6 +128,26 @@ class ApJacksonIT extends Specification {
 
         then:
         result == Testresult.Java.Approved.of(approvals)
+    }
+
+    void "Jackson 3.x skips auto-registration with #option=false"(){
+        given:
+        def scenario = Scenario.Java.combined().withDependencies(dependencyJackson_3_Databind, dependencyJackson_3_Core)
+                .withOption(option, "false")
+
+        and: 'only the module, the same as with registration, but no ServiceLoader file'
+        List<Approval.ForJava> approvals = [
+                Approval.JavaSource.at("test/LazyvalJacksonModule.java", "approvals/jackson/LazyvalJacksonModule.java")
+        ]
+
+        when:
+        def result = testkitJava.run(projectDir, scenario, approvals)
+
+        then:
+        result == Testresult.Java.Approved.of(approvals)
+
+        where:
+        option << ["lazyval.generators.register", "lazyval.jackson.register"]
     }
 
     void "Jackson 3.x package override by generator works as expected"(){

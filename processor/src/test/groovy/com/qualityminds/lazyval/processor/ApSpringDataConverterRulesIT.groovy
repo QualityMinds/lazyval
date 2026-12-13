@@ -25,7 +25,12 @@ import static com.qualityminds.lazyval.testkit.GeneratedFile.*
 class ApSpringDataConverterRulesIT extends Specification {
 
     private static final String GENERATED_FILE = "LazyvalSpringDataConfiguration.java"
+    private static final String CONVERTERS_FILE = "LazyvalSpringDataConverters.java"
     private static final String GENERATED_AT_DEFAULT = "test/boundary/persistence/$GENERATED_FILE"
+    /** the user converters join the generated ones, in the converters file */
+    private static final String CONVERTERS_AT_DEFAULT = "test/boundary/persistence/$CONVERTERS_FILE"
+    private static final Testresult.Java.Success BOTH_AT_DEFAULT = new Testresult.Java.Success(
+            javaSource(GENERATED_AT_DEFAULT), javaSource(CONVERTERS_AT_DEFAULT))
 
     @TempDir
     Path projectDir
@@ -45,11 +50,11 @@ class ApSpringDataConverterRulesIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(javaSource(GENERATED_AT_DEFAULT))
+        result == BOTH_AT_DEFAULT
 
         and: 'the converter and the marker comment naming its option are both present'
-        generatedAtDefaultLocation().contains("new ${fqn('ValidConverter')}()")
-        generatedAtDefaultLocation().contains("// user-supplied via $store.optionKey:")
+        convertersAtDefaultLocation().contains("new ${fqn('ValidConverter')}()")
+        convertersAtDefaultLocation().contains("// user-supplied via $store.optionKey:")
 
         where:
         store << ALL
@@ -65,11 +70,11 @@ class ApSpringDataConverterRulesIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(javaSource(GENERATED_AT_DEFAULT))
+        result == BOTH_AT_DEFAULT
 
         and:
-        generatedAtDefaultLocation().contains("new ${fqn('ValidConverter')}()")
-        generatedAtDefaultLocation().contains("new ${fqn('AnotherValidConverter')}()")
+        convertersAtDefaultLocation().contains("new ${fqn('ValidConverter')}()")
+        convertersAtDefaultLocation().contains("new ${fqn('AnotherValidConverter')}()")
 
         where:
         store << ALL
@@ -77,7 +82,7 @@ class ApSpringDataConverterRulesIT extends Specification {
 
     @Unroll("a package-private converter in the generated package is accepted for #store")
     void "supports package-private converter"() {
-        given: 'the configuration is generated into the converter package itself'
+        given: 'the converters are generated into the converter package itself'
         def scenario = scenarioFor(store, "package-private", "NonPublicConverter")
         scenario.withOption("lazyval.springdata.package", "scenarios.converters")
         scenario.withOption(store.optionKey, fqn("NonPublicConverter"))
@@ -86,10 +91,11 @@ class ApSpringDataConverterRulesIT extends Specification {
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(javaSource("scenarios/converters/$GENERATED_FILE"))
+        result == new Testresult.Java.Success(
+                javaSource("scenarios/converters/$GENERATED_FILE"), javaSource("scenarios/converters/$CONVERTERS_FILE"))
 
         and:
-        testkitJava.generatedSourcePath(projectDir, "scenarios/converters/$GENERATED_FILE").toFile().text
+        testkitJava.generatedSourcePath(projectDir, "scenarios/converters/$CONVERTERS_FILE").toFile().text
                 .contains("new ${fqn('NonPublicConverter')}()")
 
         where:
@@ -207,6 +213,7 @@ class ApSpringDataConverterRulesIT extends Specification {
         result instanceof Testresult.Java.SuccessWithWarnings
         def success = result as Testresult.Java.SuccessWithWarnings
         success.generatedFiles().contains(javaSource(GENERATED_AT_DEFAULT))
+        success.generatedFiles().contains(javaSource(CONVERTERS_AT_DEFAULT))
 
         and: 'the warning names the option and the store it was meant for'
         success.warnings().any {
@@ -236,6 +243,10 @@ class ApSpringDataConverterRulesIT extends Specification {
 
     private String generatedAtDefaultLocation() {
         testkitJava.generatedSourcePath(projectDir, GENERATED_AT_DEFAULT).toFile().text
+    }
+
+    private String convertersAtDefaultLocation() {
+        testkitJava.generatedSourcePath(projectDir, CONVERTERS_AT_DEFAULT).toFile().text
     }
 
     /** Asserts the build fails and that one error mentions every given fragment. */

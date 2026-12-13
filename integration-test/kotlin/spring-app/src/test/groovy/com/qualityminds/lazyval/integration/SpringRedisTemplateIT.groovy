@@ -1,7 +1,7 @@
 package com.qualityminds.lazyval.integration
 
 import com.qualityminds.lazyval.integration.application.Startup
-import com.qualityminds.lazyval.integration.boundary.persistence.LazyvalSpringDataConfiguration.RedisSerializers
+import com.qualityminds.lazyval.integration.boundary.persistence.LazyvalSpringDataConverters.RedisSerializers
 import com.qualityminds.lazyval.integration.shared.Isbn
 import com.qualityminds.lazyval.integration.shared.Quantity
 import org.springframework.beans.factory.annotation.Autowired

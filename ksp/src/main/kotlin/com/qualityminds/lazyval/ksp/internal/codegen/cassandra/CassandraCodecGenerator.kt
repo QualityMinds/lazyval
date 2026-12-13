@@ -42,6 +42,8 @@ class CassandraCodecGenerator : Generator {
 
     override fun supportedOptions(): Set<String> = setOf(OPTION_GENERATED_PACKAGE, OPTION_USER_CODECS)
 
+    override fun registrationOption(): String = OPTION_REGISTER
+
     override fun generate(
         validatedElements: NonEmptySet<ValidatedKspGeneratorElement>,
         context: Generator.Context
@@ -69,9 +71,49 @@ class CassandraCodecGenerator : Generator {
                 GeneratorResult.Metadata(fileSpec.packageName, fileSpec.name),
                 fileSpec.toString()
             )
+
+            if (context.isRegistrationEnabled() && context.isOnClasspath(QUARKUS_CQL_SESSION_FQN)) {
+                quarkusRegistration(context, codecPackage)?.let { results += it }
+            }
         }
 
         return results.stream()
+    }
+
+    /**
+     * The registration with the Cassandra-Quarkus extension: an object handing `LazyvalCassandraCodecs.all()`
+     * to the extension, which finds `@CassandraCodecProvider` methods at build time. An object of its own rather
+     * than an annotation on `all()`, so that `LazyvalCassandraCodecs` is the same whether or not registration is
+     * enabled.
+     *
+     * Extensions before 1.5.0 lack `@CassandraCodecProvider`, so there is nothing to register with.
+     */
+    private fun quarkusRegistration(context: Generator.Context, codecPackage: String): GeneratorResult? {
+        if (!context.isOnClasspath(QUARKUS_CASSANDRA_CODEC_PROVIDER_FQN)) {
+            context.logError(this, "Your version of the Cassandra-Quarkus extension does not support codec-registration. Please use at least 1.5.0.")
+            return null
+        }
+
+        val codecsClass = ClassName(codecPackage, CODECS_CLASS_NAME)
+        val codecsFun = FunSpec.builder("codecs")
+            .addAnnotation(JvmStatic::class)
+            .addAnnotation(QUARKUS_CASSANDRA_CODEC_PROVIDER)
+            .returns(ARRAY.parameterizedBy(TYPE_CODEC.parameterizedBy(STAR)))
+            .addStatement("return %T.all()", codecsClass)
+            .build()
+
+        val provider = TypeSpec.objectBuilder(CODEC_PROVIDER_CLASS_NAME)
+            .addKdoc("Hands [%T.all] to the Cassandra-Quarkus extension, which registers the codecs with its session.\n", codecsClass)
+            .addGeneratedAnnotation(CassandraCodecGenerator::class, context)
+            .addFunction(codecsFun)
+            .build()
+        val providerFile = FileSpec.builder(codecPackage, CODEC_PROVIDER_CLASS_NAME)
+            .addType(provider)
+            .build()
+        return GeneratorResult.Kotlin(
+            GeneratorResult.Metadata(providerFile.packageName, providerFile.name),
+            providerFile.toString()
+        )
     }
 
     private fun validateUserCodecs(context: Generator.Context, codecPackage: String): List<String> {
@@ -178,19 +220,9 @@ class CassandraCodecGenerator : Generator {
             .addStatement(
                 "return arrayOf(\n%L\n)",
                 codecEntries.joinToString(",\n")
-            ).apply {
-                val isQuarkus = context.isOnClasspath("com.datastax.oss.quarkus.runtime.api.session.QuarkusCqlSession")
+            ).build()
 
-                if(isQuarkus){
-                    if(context.isOnClasspath("com.datastax.oss.quarkus.runtime.api.config.CassandraCodecProvider")) {
-                        this.addAnnotation(QUARKUS_CASSANDRA_CODEC_PROVIDER)
-                    }else {
-                        context.logError(this@CassandraCodecGenerator, "Your version of the Cassandra-Quarkus extension does not support codec-registration. Please use at least 1.5.0.")
-                    }
-                }
-            }.build()
-
-        val builder = TypeSpec.objectBuilder("LazyvalCassandraCodecs")
+        val builder = TypeSpec.objectBuilder(CODECS_CLASS_NAME)
             .addGeneratedAnnotation(CassandraCodecGenerator::class, context)
             .addFunction(allFun)
 
@@ -237,6 +269,12 @@ class CassandraCodecGenerator : Generator {
     companion object {
         private const val OPTION_GENERATED_PACKAGE = "lazyval.cassandra.package"
         private const val OPTION_USER_CODECS = "lazyval.cassandra.codecs"
+        private const val OPTION_REGISTER = "lazyval.cassandra.register"
+
+        private const val CODECS_CLASS_NAME = "LazyvalCassandraCodecs"
+        private const val CODEC_PROVIDER_CLASS_NAME = "LazyvalCassandraCodecProvider"
+        private const val QUARKUS_CQL_SESSION_FQN = "com.datastax.oss.quarkus.runtime.api.session.QuarkusCqlSession"
+        private const val QUARKUS_CASSANDRA_CODEC_PROVIDER_FQN = "com.datastax.oss.quarkus.runtime.api.config.CassandraCodecProvider"
 
         private const val TYPE_CODEC_FQN = "com.datastax.oss.driver.api.core.type.codec.TypeCodec"
 

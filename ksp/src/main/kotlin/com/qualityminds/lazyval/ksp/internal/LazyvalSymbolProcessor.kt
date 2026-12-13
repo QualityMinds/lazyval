@@ -11,10 +11,10 @@ import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFile
 import com.qualityminds.lazyval.LazyValue
 import com.qualityminds.lazyval.collections.NonEmptySet
+import com.qualityminds.lazyval.ksp.internal.codegen.JavaAccessShimCodegen
 import com.qualityminds.lazyval.ksp.spi.Generator
 import com.qualityminds.lazyval.ksp.spi.GeneratorResult
 import com.qualityminds.lazyval.ksp.spi.StockGeneratorIds
-import com.qualityminds.lazyval.ksp.internal.codegen.JavaAccessShimCodegen
 import com.qualityminds.lazyval.ksp.spi.ValidatedElement
 import java.io.IOException
 import java.util.*
@@ -115,9 +115,14 @@ class LazyvalSymbolProcessor(
             val shims = javaAccessShims(validatedElements)
             val generated = getActiveGenerators()
                 .flatMap { generator ->
-                    val context = lazyvalEnvironment.createContext(validatedElements.first().element)
-                    generator
+                    val context = lazyvalEnvironment.createContext(generator, validatedElements.first().element)
+                    val outputs = generator
                         .generate(NonEmptySet.ofAll(validatedElements.map { it.element }.toSet()), context)
+                        .toList()
+                    if (!context.isRegistrationEnabled()) {
+                        warnAboutServiceLoaderEntries(generator, outputs)
+                    }
+                    outputs.stream()
                         .map{
                             InternalResult.from(it, validatedElements.mapNotNull { ve ->
                                 when(ve){
@@ -132,6 +137,7 @@ class LazyvalSymbolProcessor(
 
                 results.forEach { result ->
                     when (result) {
+                        null -> { /* do nothing (could happen when Generator is written in Java instead of Kotlin */ }
                         is InternalResult.Kotlin -> writeKotlinFile(result)
                         is InternalResult.Java -> writeJavaFile(result)
                         is InternalResult.ServiceLoader -> { /* handled below */ }
@@ -142,6 +148,19 @@ class LazyvalSymbolProcessor(
         }
         hasProcessed = true
         return emptyList()
+    }
+
+    /**
+     * With registration disabled, a generator must not create `META-INF/services` entries. A third-party generator
+     * might still do so; its entries are reported, but written nonetheless, since each generator decides on its
+     * output.
+     */
+    private fun warnAboutServiceLoaderEntries(generator: Generator, outputs: List<GeneratorResult>) {
+        val entries = outputs.filterIsInstance<GeneratorResult.ServiceLoader>()
+            .joinToString(", ") { "'${it.providerType.qualifiedName}' in 'META-INF/services/${it.spiType.qualifiedName}'" }
+        if (entries.isNotEmpty()) {
+            lazyvalEnvironment.warn("[${generator.generatorId()}] Registration is disabled, but the generator still registers $entries.")
+        }
     }
 
     /**
@@ -313,8 +332,9 @@ class LazyvalSymbolProcessor(
         val supportedOptions = setOf(
             LazyvalKspEnvironment.DISABLED_GENERATORS,
             LazyvalKspEnvironment.SUPERSEDE_ENABLED,
-            LazyvalKspEnvironment.BASE_PACKAGE
-        ) + allProviderGenerators.flatMap { it.supportedOptions() }.toSet()
+            LazyvalKspEnvironment.BASE_PACKAGE,
+            LazyvalKspEnvironment.REGISTER
+        ) + allProviderGenerators.flatMap { it.supportedOptions() + listOfNotNull(it.registrationOption()) }.toSet()
 
         environment.options
             .filter { it.key.contains("lazyval.") }

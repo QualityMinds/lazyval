@@ -38,8 +38,56 @@ Quarkus support for Redis is covered by xref:jackson.adoc[Jackson].
 For Spring Data MongoDB projects, prefer xref:spring-data.adoc[Spring Data] instead.
 
 |xref:spring-data.adoc[Spring Data]
-|A `@Configuration` class that registers store-specific `CustomConversions` for Cassandra, JDBC, MongoDB, Redis, and
-R2DBC.
+|Converters per store in `LazyvalSpringDataConverters`, and a `@Configuration` class that registers them as
+store-specific `CustomConversions` for Cassandra, JDBC, MongoDB, Redis, and R2DBC.
 
 |===
+
+[#registration]
+== Registration
+
+By default, every generator registers its output with the target framework, so no wiring is needed. Where that does
+not fit, e.g. because the application builds its own `ObjectMapper`, `CustomConversions` or `Jsonb`, registration can
+be disabled: for all generators with `lazyval.generators.register=false`, or for one with its own option, which
+overrides the global one in both directions. Both accept `true` and `false` only.
+
+With registration disabled, a generator still emits everything needed to register its output by hand. The generated
+codecs, serializers, adapters and converters stay private; each generator offers an entry point instead, which is the
+same with and without registration.
+
+[cols="2,3,4"]
+|===
+|Option |Left out when disabled |Register by hand with
+
+|`lazyval.beanvalidation.register`
+|`META-INF/services` entries
+|the public `<Name>ValueExtractor` classes, see xref:beanvalidation.adoc#manual-registration[Bean Validation]
+
+|`lazyval.cassandra.register`
+|`LazyvalCassandraCodecProvider` (Quarkus)
+|`LazyvalCassandraCodecs.all()`, see xref:cassandra.adoc#manual-registration[Cassandra]
+
+|`lazyval.jackson.register`
+|`META-INF/services` entry, `<Module>Customizer` (Quarkus)
+|`LazyvalJacksonModule` / `LazyvalJackson2Module`, see xref:jackson.adoc#manual-registration[Jackson]
+
+|`lazyval.jpa.register`
+|`autoApply = true`
+|`@Convert(converter = <Name>AttributeConverter.class)`, see xref:jpa.adoc#manual-registration[JPA]
+
+|`lazyval.jsonb.register`
+|`LazyvalJsonbContextResolver` (JAX-RS), `LazyvalJsonbConfigCustomizer` (Quarkus)
+|`LazyvalJsonbAdapters.adapters()` / `config()`, see xref:jsonb.adoc#manual-registration[JSON-B]
+
+|`lazyval.mongodb.register`
+|`LazyvalMongoCodecRegistrar` (Quarkus)
+|`LazyvalMongoCodecs`, see xref:mongodb.adoc#manual-registration[MongoDB]
+
+|`lazyval.springdata.register`
+|`LazyvalSpringDataConfiguration`
+|`LazyvalSpringDataConverters.forMongo()` etc., see xref:spring-data.adoc#manual-registration[Spring Data]
+
+|===
+
+The MapStruct and Redis (Lettuce) generators register nothing on their own, so they have no such option.
 

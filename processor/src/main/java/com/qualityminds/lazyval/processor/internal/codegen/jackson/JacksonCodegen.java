@@ -33,6 +33,7 @@ final class JacksonCodegen {
 
     private static final AnnotationSpec OVERRIDE_ANNOTATION = AnnotationSpec.builder(
             ClassName.get("java.lang", "Override")).build();
+    private static final ClassName QUARKUS_OBJECT_MAPPER_CUSTOMIZER = ClassName.get("io.quarkus.jackson", "ObjectMapperCustomizer");
 
     private final GeneratorConfig generatorConfig;
 
@@ -243,9 +244,7 @@ final class JacksonCodegen {
     }
 
     TypeSpec generateModule(List<TypeSpec> serializers, List<TypeSpec> deserializers,
-                            List<TypeName> elementTypes, Generator.Context context) {
-        boolean isQuarkus = context.isOnClasspath("io.quarkus.jackson.ObjectMapperCustomizer");
-
+                            List<TypeName> elementTypes) {
         var moduleBuilder = TypeSpec.classBuilder(generatorConfig.lazyvalJacksonModuleName())
                 .addAnnotation(GeneratedStamp.forGenerator(generatorConfig.executingGenerator()))
                 .addModifiers(Modifier.PUBLIC)
@@ -253,17 +252,29 @@ final class JacksonCodegen {
                 .addMethod(buildModuleConstructor())
                 .addMethod(buildSetupModule(serializers, deserializers, elementTypes));
 
-        if (isQuarkus) {
-            moduleBuilder
-                    .addSuperinterface(ClassName.get("io.quarkus.jackson", "ObjectMapperCustomizer"))
-                    .addAnnotation(AnnotationSpec.builder(ClassName.get("jakarta.inject", "Singleton")).build())
-                    .addMethod(buildQuarkusCustomizer());
-        }
-
         serializers.forEach(s -> moduleBuilder.addType(s.toBuilder().addModifiers(Modifier.STATIC).build()));
         deserializers.forEach(d -> moduleBuilder.addType(d.toBuilder().addModifiers(Modifier.STATIC).build()));
 
         return moduleBuilder.build();
+    }
+
+    /**
+     * The CDI bean registering the module with Quarkus' own mapper, if Quarkus' Jackson integration is on the
+     * classpath. A class of its own rather than the module itself, so that the module is the same whether or not
+     * registration is enabled.
+     */
+    Optional<TypeSpec> generateQuarkusCustomizer(ClassName module, Generator.Context context) {
+        if (!context.isOnClasspath(QUARKUS_OBJECT_MAPPER_CUSTOMIZER.canonicalName())) {
+            return Optional.empty();
+        }
+        return Optional.of(TypeSpec.classBuilder(module.simpleName() + "Customizer")
+                .addJavadoc("Registers {@link $T} with the {@code ObjectMapper} of Quarkus.\n", module)
+                .addAnnotation(GeneratedStamp.forGenerator(generatorConfig.executingGenerator()))
+                .addAnnotation(AnnotationSpec.builder(ClassName.get("jakarta.inject", "Singleton")).build())
+                .addModifiers(Modifier.PUBLIC)
+                .addSuperinterface(QUARKUS_OBJECT_MAPPER_CUSTOMIZER)
+                .addMethod(buildQuarkusCustomizer(module))
+                .build());
     }
 
     private MethodSpec buildModuleConstructor() {
@@ -300,13 +311,13 @@ final class JacksonCodegen {
                 .build();
     }
 
-    private MethodSpec buildQuarkusCustomizer() {
+    private MethodSpec buildQuarkusCustomizer(ClassName module) {
         return MethodSpec.methodBuilder("customize")
                 .addAnnotation(OVERRIDE_ANNOTATION)
                 .addModifiers(Modifier.PUBLIC)
                 .addParameter(generatorConfig.objectMapper(), "objectMapper")
                 .returns(TypeName.VOID)
-                .addStatement("objectMapper.registerModule(this)")
+                .addStatement("objectMapper.registerModule(new $T())", module)
                 .build();
     }
 }

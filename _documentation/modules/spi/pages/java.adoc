@@ -35,6 +35,7 @@ Each method contributes to a specific stage:
 `requiredClasspath()`:: FQCNs your generator needs on the *consumer's* compile classpath. Return an empty set if there are no gating dependencies.
 `supportedOptions()`:: Option keys you read at generation time. All keys must contain `lazyval.` so they route through Lazyval's option handling.
 `supersedes()`:: Ids of other generators this one renders redundant. See xref:spi:index.adoc#superseding-other-generators[Superseding other generators]. Defaults to an empty set.
+`registrationOption()`:: The option that switches your generator's registration on or off, e.g. `lazyval.<id>.register`. It overrides the global `lazyval.generators.register` and is supported without listing it in `supportedOptions()`. Like every `-A` key, it must be a dot-separated sequence of Java identifiers, so a hyphenated id cannot be used as-is. Defaults to empty: the generator then only follows the global option. See <<registration>>.
 `generate(elements, ctx)`:: Invoked once per processing round with the set of validated `@LazyValue` elements. Return a stream of `GeneratorResult` — never write files directly.
 
 == The Context
@@ -49,6 +50,8 @@ include::spi:example$Generator.java[tag=context]
 
 Prefer `ctx.generatorPackage(...)` over hand-rolled package resolution — it applies the same override → basePackage → fallback chain the built-in generators use.
 
+`ctx.isRegistrationEnabled()` tells whether registration is enabled for your generator, see <<registration>>.
+
 == Emitting output
 
 Return one `GeneratorResult` per file (or service entry). Do not call `Filer` yourself — Lazyval handles originating-element tracking for incremental compilation.
@@ -61,6 +64,32 @@ include::spi:example$GeneratorResult.java[tag=result]
 
 `GeneratorResult.Java(metadata, contents)`:: A Java source file, written under the package in `metadata`.
 `GeneratorResult.ServiceLoader(spiType, providerType)`:: A `META-INF/services/<spiType>` entry containing `providerType`. Multiple generators contributing to the same SPI file are merged automatically.
+
+[#registration]
+=== Registration
+
+Users can disable registration, globally with `lazyval.generators.register=false` or for your generator with its
+`registrationOption()`. When `ctx.isRegistrationEnabled()` is `false`, leave out everything that registers your output
+with a framework:
+
+* ServiceLoader entries,
+* files that only register, such as a Spring `@Configuration` or a Quarkus customizer,
+* registration within a file you generate either way, like JPA's `autoApply`.
+
+Keep the files users register by hand the same in both modes, so put registration into files of its own:
+
+[source,java]
+----
+var results = Stream.<GeneratorResult>builder()
+        .add(new GeneratorResult.Java(module, moduleSource));
+if (ctx.isRegistrationEnabled()) {
+    results.add(new GeneratorResult.ServiceLoader(spiType, module));
+}
+return results.build();
+----
+
+Lazyval warns if a generator still emits ServiceLoader entries while its registration is disabled, but writes them
+nonetheless.
 
 [#naming]
 == Naming things
