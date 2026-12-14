@@ -74,6 +74,7 @@ class JpaGenerator : Generator {
         val convertToEntityAttribute = buildConvertToEntityAttribute(lazyvalTypeName, payloadTypeName, validatedElement)
 
         return TypeSpec.classBuilder(converterClassName)
+            .visibleAs(validatedElement)
             .addGeneratedAnnotation(JpaGenerator::class, context)
             .addAnnotation(
                 // auto-applied to every attribute of the type: the registration, with registration enabled;
