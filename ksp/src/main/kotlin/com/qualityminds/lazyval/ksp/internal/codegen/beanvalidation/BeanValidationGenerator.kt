@@ -4,6 +4,7 @@ import com.palantir.javapoet.JavaFile
 import com.qualityminds.lazyval.collections.NonEmptySet
 import com.qualityminds.lazyval.ksp.internal.codegen.GeneratedStamp.addGeneratedAnnotation
 import com.qualityminds.lazyval.ksp.internal.codegen.toJavaPoet
+import com.qualityminds.lazyval.ksp.internal.codegen.visibleAs
 import com.qualityminds.lazyval.ksp.spi.Generator
 import com.qualityminds.lazyval.ksp.spi.GeneratorResult
 import com.qualityminds.lazyval.ksp.spi.StockGeneratorIds
@@ -180,7 +181,9 @@ class BeanValidationGenerator : Generator {
             .addStatement("receiver.value(null, %L)", element.kotlin.read("originalValue"))
             .build()
 
+        // the Java base class stays public: Java sees an internal type as public
         val typeSpec = TypeSpec.classBuilder(implClassName)
+            .visibleAs(element)
             .addGeneratedAnnotation(BeanValidationGenerator::class, context)
             .addAnnotation(UNWRAP_ANNOTATION)
             .superclass(baseClassTypeName)

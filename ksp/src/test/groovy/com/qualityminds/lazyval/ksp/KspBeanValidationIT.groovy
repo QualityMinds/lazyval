@@ -107,4 +107,26 @@ class KspBeanValidationIT extends Specification {
         testkitKotlin.generatedJavaSourcePath(projectDir, "test/custom/IsbnValueExtractorBase.java").toFile().exists()
         testkitKotlin.generatedKotlinSourcePath(projectDir, "test/custom/IsbnValueExtractor.kt").toFile().exists()
     }
+
+    void "an internal domain-primitive gets an internal extractor"() {
+        given: 'an internal domain-primitive, which a public extractor could not expose'
+        def scenario = Scenario.Kotlin.ofSingle("scenarios/edge/InternalDomainPrimitive.kt")
+                .withDependencies(dependencyBeanValidation)
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario)
+
+        then:
+        result == new Testresult.Kotlin.Success(javaSource("test/domain/InternalDomainPrimitiveValueExtractorBase.java"),
+                kotlinSource("test/domain/InternalDomainPrimitiveValueExtractor.kt"),
+                serviceLoader("jakarta.validation.valueextraction.ValueExtractor"))
+
+        and: 'the Kotlin extractor is internal, while its Java base class stays public'
+        def generated = testkitKotlin.generatedKotlinSourcePath(projectDir,
+                "test/domain/InternalDomainPrimitiveValueExtractor.kt").toFile().text
+        generated.contains("internal class InternalDomainPrimitiveValueExtractor :")
+        def base = testkitKotlin.generatedJavaSourcePath(projectDir,
+                "test/domain/InternalDomainPrimitiveValueExtractorBase.java").toFile().text
+        base.contains("public abstract class InternalDomainPrimitiveValueExtractorBase")
+    }
 }

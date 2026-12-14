@@ -1,8 +1,5 @@
 package com.qualityminds.lazyval.ksp.internal.codegen
 
-import com.google.devtools.ksp.getVisibility
-import com.google.devtools.ksp.symbol.KSDeclaration
-import com.google.devtools.ksp.symbol.Visibility
 import com.qualityminds.lazyval.ksp.spi.Generator
 import com.qualityminds.lazyval.ksp.spi.ValidatedKspGeneratorElement
 import com.squareup.kotlinpoet.*
@@ -13,7 +10,7 @@ import com.squareup.kotlinpoet.*
 // hashCode(), so only the members of different types can clash; uniqueMemberNames reports that.
 // Most of these members hand out a shared instance held in a private property, named in upper snake case:
 // ISBN_CODEC, of a private nested class named after the flat name: IsbnCodec.
-// An accessor is internal for an internal domain-primitive, as a public one can't expose its type.
+// An accessor is internal for an internal domain-primitive, as a public one can't expose its type: see visibleAs.
 
 private val WORD_BOUNDARY = Regex("(?<=[a-z0-9])(?=[A-Z])")
 
@@ -62,16 +59,6 @@ internal fun memberName(element: ValidatedKspGeneratorElement, role: String): St
  */
 internal fun memberClassName(element: ValidatedKspGeneratorElement, role: String): String =
     element.name.flatName() + role
-
-/**
- * Makes an accessor `internal` when the domain-primitive, or a class enclosing it, is: a public function can't
- * expose an internal type.
- */
-internal fun FunSpec.Builder.visibleAs(element: ValidatedKspGeneratorElement): FunSpec.Builder = apply {
-    val internal = generateSequence<KSDeclaration>(element.element) { it.parentDeclaration }
-        .any { it.getVisibility() == Visibility.INTERNAL }
-    if (internal) addModifiers(KModifier.INTERNAL)
-}
 
 /**
  * Reports every name the members of two or more types would share, for members with a shared instance of a nested

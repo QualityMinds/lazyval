@@ -114,4 +114,22 @@ class KspJpaIT extends Specification {
         "getter"               | "scenarios/jpa/JpaTransientGetter.kt"              | "JpaTransientGetterAttributeConverter.kt"
         "constructor property" | "scenarios/jpa/JpaTransientConstructorProperty.kt" | "JpaTransientConstructorPropertyAttributeConverter.kt"
     }
+
+    void "an internal domain-primitive gets an internal converter"() {
+        given: 'an internal domain-primitive, which a public converter could not expose'
+        def scenario = Scenario.Kotlin.ofSingle("scenarios/edge/InternalDomainPrimitive.kt")
+                .withDependencies(dependencyJakartaPersistence)
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario)
+
+        then:
+        result == new Testresult.Kotlin.Success(
+                kotlinSource("test/boundary/persistence/jpa/InternalDomainPrimitiveAttributeConverter.kt"))
+
+        and:
+        def generated = testkitKotlin.generatedKotlinSourcePath(projectDir,
+                "test/boundary/persistence/jpa/InternalDomainPrimitiveAttributeConverter.kt").toFile().text
+        generated.contains("internal class InternalDomainPrimitiveAttributeConverter :")
+    }
 }
