@@ -6,8 +6,8 @@ import com.qualityminds.lazyval.ksp.spi.Generator
  * Resolves whether a generator registers its output: its own [Generator.registrationOption] if set, else the
  * global [LazyvalKspEnvironment.REGISTER], else `true`.
  *
- * An option set to anything but `true` or `false` is reported as an error and counts as not set. Each such
- * option is reported once, not once per generator resolving it.
+ * An option set to anything but `true` or `false`, or given without a value, is reported as an error and counts
+ * as not set. Each such option is reported once, not once per generator resolving it.
  */
 internal class RegistrationSettings(
     private val options: Map<String, String>,
@@ -23,13 +23,18 @@ internal class RegistrationSettings(
     }
 
     private fun booleanOption(key: String): Boolean? {
-        val raw = options[key] ?: return null
+        if (key !in options) return null
+        // a build tool may pass an option without a value as null, despite the map's type
+        val raw: String? = options[key]
         return when {
-            raw.trim().equals("true", ignoreCase = true) -> true
-            raw.trim().equals("false", ignoreCase = true) -> false
+            raw?.trim().equals("true", ignoreCase = true) -> true
+            raw?.trim().equals("false", ignoreCase = true) -> false
             else -> {
                 if (reportedInvalidOptions.add(key)) {
-                    reportError("Option '$key' must be 'true' or 'false', but is '$raw'.")
+                    reportError(
+                        if (raw.isNullOrBlank()) "Option '$key' must be 'true' or 'false', but has no value."
+                        else "Option '$key' must be 'true' or 'false', but is '$raw'."
+                    )
                 }
                 null
             }
