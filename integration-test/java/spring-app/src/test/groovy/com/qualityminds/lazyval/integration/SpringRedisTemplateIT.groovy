@@ -27,7 +27,7 @@ class SpringRedisTemplateIT extends AbstractIT {
 
     def "a domain-primitive round-trips as its plain payload"() {
         given:
-        def template = templateFor(RedisSerializers.ISBN)
+        def template = templateFor(RedisSerializers.isbnSerializer())
         def isbn = Isbn.parse('978-3-16-148410-0')
 
         when:
@@ -42,7 +42,7 @@ class SpringRedisTemplateIT extends AbstractIT {
 
     def "a numeric payload stays usable for Redis' own commands"() {
         given:
-        def template = templateFor(RedisSerializers.QUANTITY)
+        def template = templateFor(RedisSerializers.quantitySerializer())
         template.opsForValue().set('template:quantity', new Quantity(2))
 
         when: 'Redis increments the stored value natively'
@@ -54,7 +54,7 @@ class SpringRedisTemplateIT extends AbstractIT {
 
     def "domain-primitives work in Redis data structures"() {
         given:
-        def template = templateFor(RedisSerializers.ISBN)
+        def template = templateFor(RedisSerializers.isbnSerializer())
         def a = Isbn.parse('978-3-16-148410-0')
         def b = Isbn.parse('3-86680-192-0')
 
@@ -69,7 +69,7 @@ class SpringRedisTemplateIT extends AbstractIT {
 
     def "the template reads what the repository wrote"() {
         given: 'the hash Startup saved through the Redis repository'
-        def template = templateFor(RedisSerializers.ISBN)
+        def template = templateFor(RedisSerializers.isbnSerializer())
         def order = Startup.DefaultOrderB
 
         expect: 'serializers and repository converters share the same bytes'

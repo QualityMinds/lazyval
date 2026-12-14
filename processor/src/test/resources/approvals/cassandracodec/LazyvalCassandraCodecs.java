@@ -12,8 +12,20 @@ import scenarios.java.Quantity;
 import javax.annotation.processing.Generated;
 import java.time.LocalDate;
 
+/**
+ * DataStax {@link TypeCodec}s for the domain-primitives: all of them via {@link #all()}, or the one
+ * of a single domain-primitive, e.g. {@code idsProductIdCodec()}.
+ */
 @Generated("com.qualityminds.lazyval.processor.internal.codegen.cassandra.CassandraCodecGenerator")
 public final class LazyvalCassandraCodecs {
+  private static final TypeCodec<Ids.ProductId> IDS_PRODUCT_ID_CODEC = new IdsProductIdCodec();
+
+  private static final TypeCodec<Isbn> ISBN_CODEC = new IsbnCodec();
+
+  private static final TypeCodec<OrderDate> ORDER_DATE_CODEC = new OrderDateCodec();
+
+  private static final TypeCodec<Quantity> QUANTITY_CODEC = new QuantityCodec();
+
   private LazyvalCassandraCodecs() {
   }
 
@@ -36,14 +48,30 @@ public final class LazyvalCassandraCodecs {
    */
   public static TypeCodec<?>[] all() {
     return new TypeCodec[] {
-            new IdsProductIdCodec(),
-            new IsbnCodec(),
-            new OrderDateCodec(),
-            new QuantityCodec()
+            idsProductIdCodec(),
+            isbnCodec(),
+            orderDateCodec(),
+            quantityCodec()
         };
   }
 
-  static class IdsProductIdCodec extends MappingCodec<String, Ids.ProductId> {
+  public static TypeCodec<Ids.ProductId> idsProductIdCodec() {
+    return IDS_PRODUCT_ID_CODEC;
+  }
+
+  public static TypeCodec<Isbn> isbnCodec() {
+    return ISBN_CODEC;
+  }
+
+  public static TypeCodec<OrderDate> orderDateCodec() {
+    return ORDER_DATE_CODEC;
+  }
+
+  public static TypeCodec<Quantity> quantityCodec() {
+    return QUANTITY_CODEC;
+  }
+
+  private static final class IdsProductIdCodec extends MappingCodec<String, Ids.ProductId> {
     public IdsProductIdCodec() {
       super(TypeCodecs.TEXT, GenericType.of(Ids.ProductId.class));
     }
@@ -65,7 +93,7 @@ public final class LazyvalCassandraCodecs {
     }
   }
 
-  static class IsbnCodec extends MappingCodec<String, Isbn> {
+  private static final class IsbnCodec extends MappingCodec<String, Isbn> {
     public IsbnCodec() {
       super(TypeCodecs.TEXT, GenericType.of(Isbn.class));
     }
@@ -87,7 +115,7 @@ public final class LazyvalCassandraCodecs {
     }
   }
 
-  static class OrderDateCodec extends MappingCodec<LocalDate, OrderDate> {
+  private static final class OrderDateCodec extends MappingCodec<LocalDate, OrderDate> {
     public OrderDateCodec() {
       super(TypeCodecs.DATE, GenericType.of(OrderDate.class));
     }
@@ -109,7 +137,7 @@ public final class LazyvalCassandraCodecs {
     }
   }
 
-  static class QuantityCodec extends MappingCodec<Integer, Quantity> {
+  private static final class QuantityCodec extends MappingCodec<Integer, Quantity> {
     public QuantityCodec() {
       super(TypeCodecs.INT, GenericType.of(Quantity.class));
     }

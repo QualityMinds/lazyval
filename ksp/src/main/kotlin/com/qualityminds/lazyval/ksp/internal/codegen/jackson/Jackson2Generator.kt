@@ -1,13 +1,13 @@
 package com.qualityminds.lazyval.ksp.internal.codegen.jackson
 
 import com.qualityminds.lazyval.collections.NonEmptySet
+import com.qualityminds.lazyval.ksp.internal.codegen.uniqueMemberNames
 import com.qualityminds.lazyval.ksp.spi.Generator
 import com.qualityminds.lazyval.ksp.spi.GeneratorResult
 import com.qualityminds.lazyval.ksp.spi.StockGeneratorIds
 import com.qualityminds.lazyval.ksp.spi.ValidatedKspGeneratorElement
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.FileSpec
-import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.ksp.toClassName
 import java.util.stream.Stream
 
@@ -34,16 +34,20 @@ class Jackson2Generator : Generator {
         validatedElements: NonEmptySet<ValidatedKspGeneratorElement>,
         context: Generator.Context
     ): Stream<GeneratorResult> {
-        val serializers = mutableListOf<TypeSpec>()
-        val deserializers = mutableListOf<TypeSpec>()
-        val elementTypes = mutableListOf<ClassName>()
-        validatedElements.forEach { element ->
-            serializers += codegen.generateSerializer(element)
-            deserializers += codegen.generateDeserializer(element)
-            elementTypes += element.element.toClassName()
+        if (!uniqueMemberNames(validatedElements, context, this)) {
+            return Stream.empty()
         }
 
-        val typeSpec = codegen.generateModule(context, serializers, deserializers, elementTypes)
+        val elementTypes = mutableListOf<ClassName>()
+        val serializers = mutableListOf<JacksonCodegen.Member>()
+        val deserializers = mutableListOf<JacksonCodegen.Member>()
+        validatedElements.forEach { element ->
+            elementTypes += element.element.toClassName()
+            serializers += codegen.generateSerializer(element)
+            deserializers += codegen.generateDeserializer(element)
+        }
+
+        val typeSpec = codegen.generateModule(context, elementTypes, serializers, deserializers)
 
         val jacksonModulePackage = context.generatorPackage(OPTION_GENERATED_PACKAGE, null)
 

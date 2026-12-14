@@ -3,6 +3,7 @@ package com.qualityminds.lazyval.processor.internal.codegen.cassandra;
 import com.palantir.javapoet.*;
 import com.qualityminds.lazyval.collections.NonEmptySet;
 import com.qualityminds.lazyval.processor.internal.codegen.GeneratedStamp;
+import com.qualityminds.lazyval.processor.internal.codegen.MemberNames;
 import com.qualityminds.lazyval.processor.spi.Generator;
 import com.qualityminds.lazyval.processor.spi.GeneratorResult;
 import com.qualityminds.lazyval.processor.spi.StockGeneratorIds;
@@ -36,6 +37,7 @@ public class CassandraCodecGenerator implements Generator {
 
     private static final String CODECS_CLASS_NAME = "LazyvalCassandraCodecs";
     private static final String CODEC_PROVIDER_CLASS_NAME = "LazyvalCassandraCodecProvider";
+    private static final String CODEC_ROLE = "Codec";
     private static final String QUARKUS_CQL_SESSION_FQN = "com.datastax.oss.quarkus.runtime.api.session.QuarkusCqlSession";
     private static final String QUARKUS_CASSANDRA_CODEC_PROVIDER_FQN = "com.datastax.oss.quarkus.runtime.api.config.CassandraCodecProvider";
 
@@ -114,6 +116,9 @@ public class CassandraCodecGenerator implements Generator {
     @Override
     public Stream<GeneratorResult> generate(NonEmptySet<ValidatedGeneratorElement> elements, Context context) {
         final String codecPackage = context.generatorPackage(OPTION_GENERATED_PACKAGE, "boundary.persistence.cassandra");
+        if (!MemberNames.unique(elements, context, this)) {
+            return Stream.empty();
+        }
 
         List<String> userCodecFqns = validateUserCodecs(context, codecPackage);
 
@@ -195,7 +200,7 @@ public class CassandraCodecGenerator implements Generator {
         TypeName payloadTypeName = TypeName.get(element.payloadType()).box();
         TypeName elementTypeName = TypeName.get(type);
 
-        String codecClassName = element.name().flatName() + "Codec";
+        String codecClassName = element.name().flatName() + CODEC_ROLE;
 
         MethodSpec constructor = MethodSpec.constructorBuilder()
                 .addModifiers(Modifier.PUBLIC)
@@ -225,6 +230,7 @@ public class CassandraCodecGenerator implements Generator {
                 .build();
 
         return TypeSpec.classBuilder(codecClassName)
+                .addModifiers(Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL)
                 .superclass(ParameterizedTypeName.get(MAPPING_CODEC, payloadTypeName, elementTypeName))
                 .addMethod(constructor)
                 .addMethod(innerToOuter)
@@ -235,7 +241,12 @@ public class CassandraCodecGenerator implements Generator {
     private static TypeSpec buildCodecsUtility(List<ValidatedGeneratorElement> elements,
                                                List<TypeSpec> codecSpecs,
                                                List<String> userCodecFqns) {
-        List<String> codecClassNames = codecSpecs.stream().map(TypeSpec::name).toList();
+        List<MemberNames.SharedInstance> codecs = new ArrayList<>(elements.size());
+        for (int i = 0; i < elements.size(); i++) {
+            codecs.add(MemberNames.shared(elements.get(i), CODEC_ROLE,
+                    ParameterizedTypeName.get(TYPE_CODEC, TypeName.get(elements.get(i).element().asType())),
+                    CodeBlock.of("new $N()", codecSpecs.get(i))));
+        }
 
         MethodSpec.Builder allMethod = MethodSpec.methodBuilder("all")
                 .addJavadoc("""
@@ -260,9 +271,9 @@ public class CassandraCodecGenerator implements Generator {
                 .returns(ArrayTypeName.of(ParameterizedTypeName.get(TYPE_CODEC, WildcardTypeName.subtypeOf(Object.class))));
 
         StringBuilder arrayInit = new StringBuilder("return new $T[] {\n");
-        for (int i = 0; i < codecClassNames.size(); i++) {
-            arrayInit.append("    new ").append(codecClassNames.get(i)).append("()");
-            if (i < codecClassNames.size() - 1 || !userCodecFqns.isEmpty()) {
+        for (int i = 0; i < codecs.size(); i++) {
+            arrayInit.append("    ").append(codecs.get(i).accessor().name()).append("()");
+            if (i < codecs.size() - 1 || !userCodecFqns.isEmpty()) {
                 arrayInit.append(",");
             }
             arrayInit.append("\n");
@@ -278,18 +289,23 @@ public class CassandraCodecGenerator implements Generator {
         allMethod.addStatement(arrayInit.toString(), TYPE_CODEC);
 
         var builder = TypeSpec.classBuilder(CODECS_CLASS_NAME)
+                .addJavadoc("""
+                        DataStax {@link $T}s for the domain-primitives: all of them via {@link #all()}, or the one
+                        of a single domain-primitive, e.g. {@code $L()}.
+                        """, TYPE_CODEC, codecs.get(0).accessor().name())
                 .addAnnotation(GeneratedStamp.forGenerator(CassandraCodecGenerator.class))
                 .addModifiers(Modifier.PUBLIC, Modifier.FINAL)
                 .addMethod(MethodSpec.constructorBuilder()
                         .addModifiers(Modifier.PRIVATE)
                         .build())
                 .addMethod(allMethod.build());
+        codecs.forEach(codec -> builder.addField(codec.field()).addMethod(codec.accessor()));
 
         if (!userCodecFqns.isEmpty()) {
             builder.addStaticBlock(buildOverrideDetectionBlock(elements, userCodecFqns));
         }
 
-        codecSpecs.forEach(spec -> builder.addType(spec.toBuilder().addModifiers(Modifier.STATIC).build()));
+        codecSpecs.forEach(builder::addType);
 
         return builder.build();
     }

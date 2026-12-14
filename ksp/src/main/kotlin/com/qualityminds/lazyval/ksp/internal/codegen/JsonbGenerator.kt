@@ -29,6 +29,7 @@ class JsonbGenerator : Generator {
 
         private const val CONTEXT_RESOLVER_FQCN = "jakarta.ws.rs.ext.ContextResolver"
         private const val QUARKUS_CUSTOMIZER_FQCN = "io.quarkus.jsonb.JsonbConfigCustomizer"
+        private const val ADAPTER_ROLE = "Adapter"
     }
 
     override fun generatorId(): String = StockGeneratorIds.JSONB
@@ -39,12 +40,16 @@ class JsonbGenerator : Generator {
 
     override fun registrationOption(): String = OPTION_REGISTER
 
-    private data class NamedAdapter(val name: String, val typeSpec: TypeSpec)
+    /** An adapter's private class and its shared instance, handed out by e.g. `isbnAdapter()`. */
+    private class AdapterMember(val implementation: TypeSpec, val shared: SharedInstance)
 
     override fun generate(
         validatedElements: NonEmptySet<ValidatedKspGeneratorElement>,
         context: Generator.Context
     ): Stream<GeneratorResult> {
+        if (!uniqueMemberNames(validatedElements, context, this)) {
+            return Stream.empty()
+        }
         val adapters = validatedElements.map { generateAdapter(context, it) }
         val providerSpec = generateProvider(adapters)
 
@@ -78,9 +83,9 @@ class JsonbGenerator : Generator {
         return results.build()
     }
 
-    private fun generateAdapter(context: Generator.Context, element: ValidatedKspGeneratorElement): NamedAdapter {
+    private fun generateAdapter(context: Generator.Context, element: ValidatedKspGeneratorElement): AdapterMember {
         val elementClassName = element.element.toClassName()
-        val adapterName = "${element.name.flatName()}Adapter"
+        val adapterName = "${element.name.flatName()}$ADAPTER_ROLE"
         // The unwrapped payload: a value class is not a JSON type, whatever it erases to is.
         val payloadTypeName = element.payloadType.toTypeName()
         val objectCreation = element.kotlin.create("value").kotlinPoet()
@@ -99,17 +104,15 @@ class JsonbGenerator : Generator {
             .addStatement("return %L", objectCreation)
             .build()
 
-        return NamedAdapter(
-            adapterName,
-            TypeSpec.classBuilder(adapterName)
-                .addGeneratedAnnotation(JsonbGenerator::class, context)
-                .addSuperinterface(
-                    JSONB_ADAPTER.parameterizedBy(elementClassName, payloadTypeName)
-                )
-                .addFunction(adaptToJson)
-                .addFunction(adaptFromJson)
-                .build()
-        )
+        val adapterType = JSONB_ADAPTER.parameterizedBy(elementClassName, payloadTypeName)
+        val adapter = TypeSpec.classBuilder(adapterName)
+            .addGeneratedAnnotation(JsonbGenerator::class, context)
+            .addModifiers(KModifier.PRIVATE)
+            .addSuperinterface(adapterType)
+            .addFunction(adaptToJson)
+            .addFunction(adaptFromJson)
+            .build()
+        return AdapterMember(adapter, sharedInstance(element, ADAPTER_ROLE, adapterType, CodeBlock.of("%N()", adapter)))
     }
 
     private fun generateContextResolver(context: Generator.Context, adaptersMetadata: GeneratorResult.Metadata): TypeSpec {
@@ -138,14 +141,14 @@ class JsonbGenerator : Generator {
             .build()
     }
 
-    private fun generateProvider(adapters: List<NamedAdapter>): TypeSpec {
+    private fun generateProvider(adapters: List<AdapterMember>): TypeSpec {
         val adapterArrayType = ARRAY.parameterizedBy(JSONB_ADAPTER.parameterizedBy(STAR, STAR))
 
         val adaptersBody = CodeBlock.builder()
             .add("return arrayOf(\n")
             .indent()
         for (i in adapters.indices) {
-            adaptersBody.add("%T()", ClassName("", adapters[i].name))
+            adaptersBody.add("%N()", adapters[i].shared.accessor)
             if (i < adapters.size - 1) {
                 adaptersBody.add(",")
             }
@@ -166,16 +169,21 @@ class JsonbGenerator : Generator {
             .build()
 
         val companionBuilder = TypeSpec.companionObjectBuilder()
+            .addProperties(adapters.map { it.shared.property })
             .addFunction(adaptersFun)
             .addFunction(configFun)
+            .addFunctions(adapters.map { it.shared.accessor })
             .build()
 
         val providerBuilder = TypeSpec.classBuilder("LazyvalJsonbAdapters")
+            .addKdoc(
+                "JSON-B adapters for the domain-primitives: all of them via [adapters] or [config], or the one of\n" +
+                    "a single domain-primitive, e.g. `%N()`.\n",
+                adapters.first().shared.accessor
+            )
             .addType(companionBuilder)
 
-        adapters.forEach { a ->
-            providerBuilder.addType(a.typeSpec)
-        }
+        adapters.forEach { providerBuilder.addType(it.implementation) }
 
         return providerBuilder.build()
     }

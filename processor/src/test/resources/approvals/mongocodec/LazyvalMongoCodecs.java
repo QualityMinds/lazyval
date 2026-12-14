@@ -20,6 +20,9 @@ import java.time.LocalDate;
 /**
  * A {@link CodecProvider} with one native MongoDB {@code Codec} per generated domain-primitive.
  *
+ * <p>The codec of a single domain-primitive is also available on its own, e.g. {@code idsProductIdCodec(registry)},
+ * built on the payload's codec from the given {@code registry}.
+ *
  * <p>{@code get} intentionally does not cache generated codecs: for generated types it returns a fresh codec on every call.
  * The MongoDB registry ({@code ProvidersCodecRegistry}) already memoizes the result per
  * {@code (Class, typeArguments)}, so it is invoked at most once per type per registry, not per
@@ -39,16 +42,16 @@ public final class LazyvalMongoCodecs implements CodecProvider {
   @SuppressWarnings("unchecked")
   public <T> Codec<T> get(Class<T> clazz, CodecRegistry registry) {
     if (clazz == Ids.ProductId.class) {
-      return (Codec<T>) new IdsProductIdCodec(registry.get(String.class));
+      return (Codec<T>) idsProductIdCodec(registry);
     }
     if (clazz == Isbn.class) {
-      return (Codec<T>) new IsbnCodec(registry.get(String.class));
+      return (Codec<T>) isbnCodec(registry);
     }
     if (clazz == OrderDate.class) {
-      return (Codec<T>) new OrderDateCodec(registry.get(LocalDate.class));
+      return (Codec<T>) orderDateCodec(registry);
     }
     if (clazz == Quantity.class) {
-      return (Codec<T>) new QuantityCodec(registry.get(Integer.class));
+      return (Codec<T>) quantityCodec(registry);
     }
     return null;
   }
@@ -68,7 +71,23 @@ public final class LazyvalMongoCodecs implements CodecProvider {
     return CodecRegistries.fromRegistries(MongoClientSettings.getDefaultCodecRegistry(), CodecRegistries.fromProviders(new LazyvalMongoCodecs()));
   }
 
-  static class IdsProductIdCodec implements Codec<Ids.ProductId> {
+  public static Codec<Ids.ProductId> idsProductIdCodec(CodecRegistry registry) {
+    return new IdsProductIdCodec(registry.get(String.class));
+  }
+
+  public static Codec<Isbn> isbnCodec(CodecRegistry registry) {
+    return new IsbnCodec(registry.get(String.class));
+  }
+
+  public static Codec<OrderDate> orderDateCodec(CodecRegistry registry) {
+    return new OrderDateCodec(registry.get(LocalDate.class));
+  }
+
+  public static Codec<Quantity> quantityCodec(CodecRegistry registry) {
+    return new QuantityCodec(registry.get(Integer.class));
+  }
+
+  private static final class IdsProductIdCodec implements Codec<Ids.ProductId> {
     private final Codec<String> innerCodec;
 
     public IdsProductIdCodec(Codec<String> innerCodec) {
@@ -91,7 +110,7 @@ public final class LazyvalMongoCodecs implements CodecProvider {
     }
   }
 
-  static class IsbnCodec implements Codec<Isbn> {
+  private static final class IsbnCodec implements Codec<Isbn> {
     private final Codec<String> innerCodec;
 
     public IsbnCodec(Codec<String> innerCodec) {
@@ -114,7 +133,7 @@ public final class LazyvalMongoCodecs implements CodecProvider {
     }
   }
 
-  static class OrderDateCodec implements Codec<OrderDate> {
+  private static final class OrderDateCodec implements Codec<OrderDate> {
     private final Codec<LocalDate> innerCodec;
 
     public OrderDateCodec(Codec<LocalDate> innerCodec) {
@@ -137,7 +156,7 @@ public final class LazyvalMongoCodecs implements CodecProvider {
     }
   }
 
-  static class QuantityCodec implements Codec<Quantity> {
+  private static final class QuantityCodec implements Codec<Quantity> {
     private final Codec<Integer> innerCodec;
 
     public QuantityCodec(Codec<Integer> innerCodec) {

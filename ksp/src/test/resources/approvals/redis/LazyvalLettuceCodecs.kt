@@ -7,7 +7,7 @@ import java.nio.ByteBuffer
 import java.time.LocalDate
 import kotlin.Any
 import kotlin.String
-import kotlin.jvm.JvmField
+import kotlin.jvm.JvmStatic
 import scenarios.kotlin.Ids
 import scenarios.kotlin.Isbn
 import scenarios.kotlin.NullableQuantity
@@ -17,7 +17,7 @@ import scenarios.kotlin.Quantity
 /**
  * Lettuce `RedisCodec`s, one per domain-primitive, usable as key and as value codec:
  * ```
- * RedisClient.create(uri).connect(RedisCodec.of(StringCodec.UTF8, LazyvalLettuceCodecs.IDS_PRODUCT_ID))
+ * RedisClient.create(uri).connect(RedisCodec.of(StringCodec.UTF8, LazyvalLettuceCodecs.idsProductIdCodec()))
  * ```
  * A domain-primitive is stored as its wrapped value in UTF-8 text — the same bytes Spring Data
  * Redis writes for that value.
@@ -26,24 +26,34 @@ import scenarios.kotlin.Quantity
  */
 @Generated("com.qualityminds.lazyval.ksp.internal.codegen.redis.LettuceCodecGenerator")
 public object LazyvalLettuceCodecs {
-  @JvmField
-  public val IDS_PRODUCT_ID: RedisCodec<Ids.ProductId, Ids.ProductId> =
+  private val IDS_PRODUCT_ID_CODEC: RedisCodec<Ids.ProductId, Ids.ProductId> =
       TextCodec<Ids.ProductId>({ it.value }, { Ids.ProductId.of(it) })
 
-  @JvmField
-  public val ISBN: RedisCodec<Isbn, Isbn> = TextCodec<Isbn>({ it.value }, { Isbn.parse(it) })
+  private val ISBN_CODEC: RedisCodec<Isbn, Isbn> = TextCodec<Isbn>({ it.value }, { Isbn.parse(it) })
 
-  @JvmField
-  public val NULLABLE_QUANTITY: RedisCodec<NullableQuantity, NullableQuantity> =
+  private val NULLABLE_QUANTITY_CODEC: RedisCodec<NullableQuantity, NullableQuantity> =
       TextCodec<NullableQuantity>({ it.value.toString() }, { NullableQuantity.ofNullable(it.toInt()) })
 
-  @JvmField
-  public val ORDER_DATE: RedisCodec<OrderDate, OrderDate> =
+  private val ORDER_DATE_CODEC: RedisCodec<OrderDate, OrderDate> =
       TextCodec<OrderDate>({ it.date.toString() }, { OrderDate(LocalDate.parse(it)) })
 
-  @JvmField
-  public val QUANTITY: RedisCodec<Quantity, Quantity> =
+  private val QUANTITY_CODEC: RedisCodec<Quantity, Quantity> =
       TextCodec<Quantity>({ it.value.toString() }, { Quantity.of(it.toInt()) })
+
+  @JvmStatic
+  public fun idsProductIdCodec(): RedisCodec<Ids.ProductId, Ids.ProductId> = IDS_PRODUCT_ID_CODEC
+
+  @JvmStatic
+  public fun isbnCodec(): RedisCodec<Isbn, Isbn> = ISBN_CODEC
+
+  @JvmStatic
+  public fun nullableQuantityCodec(): RedisCodec<NullableQuantity, NullableQuantity> = NULLABLE_QUANTITY_CODEC
+
+  @JvmStatic
+  public fun orderDateCodec(): RedisCodec<OrderDate, OrderDate> = ORDER_DATE_CODEC
+
+  @JvmStatic
+  public fun quantityCodec(): RedisCodec<Quantity, Quantity> = QUANTITY_CODEC
 }
 
 private class TextCodec<T : Any>(

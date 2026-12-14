@@ -6,7 +6,7 @@ import com.qualityminds.lazyval.processor.spi.ValidatedGeneratorElement;
 
 import javax.lang.model.element.Modifier;
 
-import com.qualityminds.lazyval.processor.internal.codegen.ConstantNames;
+import com.qualityminds.lazyval.processor.internal.codegen.MemberNames;
 
 import static com.qualityminds.lazyval.processor.internal.codegen.JavaPoetExprs.code;
 
@@ -39,6 +39,8 @@ final class RedisCodegen {
 
     private static final String REDIS_SERIALIZERS = "RedisSerializers";
     private static final String REDIS_CACHE_KEYS = "RedisCacheKeys";
+    private static final String SERIALIZER_ROLE = "Serializer";
+    private static final String KEY_CONVERTER_ROLE = "KeyConverter";
     private static final String REDIS_PAYLOAD_METHOD = "redisPayloadConversions";
     private static final FieldSpec REDIS_PAYLOAD = FieldSpec.builder(CONVERSION_SERVICE, "REDIS_PAYLOAD",
                     Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL)
@@ -118,12 +120,12 @@ final class RedisCodegen {
     }
 
     /**
-     * Public {@code RedisSerializer} per domain-primitive, for {@code RedisTemplate} and cache values.
-     * They define the bytes: the repository converters delegate to them, so a value written through a
-     * repository reads back through a template and vice versa.
+     * Public {@code RedisSerializer} per domain-primitive, e.g. {@code isbnSerializer()}, for {@code RedisTemplate}
+     * and cache values. They define the bytes: the repository converters delegate to them, so a value written
+     * through a repository reads back through a template and vice versa.
      */
     static TypeSpec buildRedisSerializers(NonEmptySet<ValidatedGeneratorElement> elements) {
-        TypeSpec.Builder holder = constantHolder(REDIS_SERIALIZERS, """
+        TypeSpec.Builder holder = holder(REDIS_SERIALIZERS, """
                 {@code RedisSerializer}s for {@code RedisTemplate}, {@code ReactiveRedisTemplate} and cache values.
                 <p>
                 A domain-primitive is stored as its wrapped value, converted by Spring Data Redis' default
@@ -165,16 +167,14 @@ final class RedisCodegen {
                     .addMethod(deserialize)
                     .addMethod(targetType)
                     .build();
-            holder.addField(FieldSpec.builder(serializerType, ConstantNames.of(element),
-                            Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL)
-                    .initializer("$L", serializer)
-                    .build());
+            var shared = MemberNames.shared(element, SERIALIZER_ROLE, serializerType, CodeBlock.of("$L", serializer));
+            holder.addField(shared.field()).addMethod(shared.accessor());
         }
         return holder.build();
     }
 
     /**
-     * Public cache-key converter per domain-primitive, so a key reads {@code cache::978-…} rather than
+     * Public cache-key converter per domain-primitive, e.g. {@code isbnKeyConverter()}, so a key reads {@code cache::978-…} rather than
      * whatever {@code toString()} returns. The text is the serializer's bytes as UTF-8, i.e. the same
      * representation Redis holds for the value.
      * <p>
@@ -182,7 +182,7 @@ final class RedisCodegen {
      * type from the converter's class, which a lambda does not carry.
      */
     static TypeSpec buildRedisCacheKeys(NonEmptySet<ValidatedGeneratorElement> elements) {
-        TypeSpec.Builder holder = constantHolder(REDIS_CACHE_KEYS, """
+        TypeSpec.Builder holder = holder(REDIS_CACHE_KEYS, """
                 Cache-key converters for {@code RedisCacheConfiguration#addCacheKeyConverter}.
                 <p>
                 A domain-primitive used as cache key is rendered as its wrapped value instead of its {@code toString()}.
@@ -196,24 +196,22 @@ final class RedisCodegen {
                     .addModifiers(Modifier.PUBLIC)
                     .returns(String.class)
                     .addParameter(elementTypeName, "source")
-                    .addStatement("return new $T($N.$N.serialize(source), $T.UTF_8)",
-                            String.class, REDIS_SERIALIZERS, ConstantNames.of(element), STANDARD_CHARSETS)
+                    .addStatement("return new $T($L.serialize(source), $T.UTF_8)",
+                            String.class, serializer(element), STANDARD_CHARSETS)
                     .build();
             TypeSpec converter = TypeSpec.anonymousClassBuilder("")
                     .addSuperinterface(converterType)
                     .addMethod(convert)
                     .build();
-            holder.addField(FieldSpec.builder(converterType, ConstantNames.of(element),
-                            Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL)
-                    .initializer("$L", converter)
-                    .build());
+            var shared = MemberNames.shared(element, KEY_CONVERTER_ROLE, converterType, CodeBlock.of("$L", converter));
+            holder.addField(shared.field()).addMethod(shared.accessor());
         }
         holder.addMethod(buildRegisterAll(elements));
         return holder.build();
     }
 
     /** The {@code byte[]} read converter; delegates to the serializer, so both read the same bytes. */
-    static TypeSpec buildRedisReadConverter(ValidatedGeneratorElement element) {
+    static TypeSpec buildRedisReadConverter(ValidatedGeneratorElement element, String className) {
         TypeName elementTypeName = TypeName.get(element.element().asType());
 
         MethodSpec convertMethod = MethodSpec.methodBuilder("convert")
@@ -221,11 +219,10 @@ final class RedisCodegen {
                 .addModifiers(Modifier.PUBLIC)
                 .returns(elementTypeName)
                 .addParameter(BYTES, "source")
-                .addStatement("return $N.$N.deserialize(source)", REDIS_SERIALIZERS, ConstantNames.of(element))
+                .addStatement("return $L.deserialize(source)", serializer(element))
                 .build();
 
-        // the "Redis" infix keeps them apart from the payload converters other stores share
-        return TypeSpec.classBuilder(element.name().flatName() + "RedisReadConverter")
+        return TypeSpec.classBuilder(className)
                 .addModifiers(Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL)
                 .addAnnotation(READING_CONVERTER)
                 .addSuperinterface(ParameterizedTypeName.get(CONVERTER, BYTES, elementTypeName))
@@ -234,7 +231,7 @@ final class RedisCodegen {
     }
 
     /** The {@code byte[]} write converter; delegates to the serializer, so both write the same bytes. */
-    static TypeSpec buildRedisWriteConverter(ValidatedGeneratorElement element) {
+    static TypeSpec buildRedisWriteConverter(ValidatedGeneratorElement element, String className) {
         TypeName elementTypeName = TypeName.get(element.element().asType());
 
         MethodSpec convertMethod = MethodSpec.methodBuilder("convert")
@@ -242,10 +239,10 @@ final class RedisCodegen {
                 .addModifiers(Modifier.PUBLIC)
                 .returns(BYTES)
                 .addParameter(elementTypeName, "source")
-                .addStatement("return $N.$N.serialize(source)", REDIS_SERIALIZERS, ConstantNames.of(element))
+                .addStatement("return $L.serialize(source)", serializer(element))
                 .build();
 
-        return TypeSpec.classBuilder(element.name().flatName() + "RedisWriteConverter")
+        return TypeSpec.classBuilder(className)
                 .addModifiers(Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL)
                 .addAnnotation(WRITING_CONVERTER)
                 .addSuperinterface(ParameterizedTypeName.get(CONVERTER, elementTypeName, BYTES))
@@ -269,12 +266,17 @@ final class RedisCodegen {
                 .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
                 .addParameter(CONVERTER_REGISTRY, "registry");
         for (ValidatedGeneratorElement element : elements) {
-            registerAll.addStatement("registry.addConverter($N)", ConstantNames.of(element));
+            registerAll.addStatement("registry.addConverter($N())", MemberNames.of(element, KEY_CONVERTER_ROLE));
         }
         return registerAll.build();
     }
 
-    private static TypeSpec.Builder constantHolder(String name, String javadoc) {
+    /** The shared serializer the converters delegate to, e.g. {@code RedisSerializers.isbnSerializer()}. */
+    private static CodeBlock serializer(ValidatedGeneratorElement element) {
+        return CodeBlock.of("$N.$N()", REDIS_SERIALIZERS, MemberNames.of(element, SERIALIZER_ROLE));
+    }
+
+    private static TypeSpec.Builder holder(String name, String javadoc) {
         return TypeSpec.classBuilder(name)
                 .addModifiers(Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL)
                 .addJavadoc(javadoc)

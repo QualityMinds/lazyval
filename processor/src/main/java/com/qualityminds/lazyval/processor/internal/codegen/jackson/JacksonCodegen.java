@@ -2,6 +2,7 @@ package com.qualityminds.lazyval.processor.internal.codegen.jackson;
 
 import com.palantir.javapoet.*;
 import com.qualityminds.lazyval.processor.internal.codegen.GeneratedStamp;
+import com.qualityminds.lazyval.processor.internal.codegen.MemberNames;
 import com.qualityminds.lazyval.processor.spi.Generator;
 import com.qualityminds.lazyval.naming.Payload;
 import com.qualityminds.lazyval.processor.spi.ValidatedGeneratorElement;
@@ -34,6 +35,8 @@ final class JacksonCodegen {
     private static final AnnotationSpec OVERRIDE_ANNOTATION = AnnotationSpec.builder(
             ClassName.get("java.lang", "Override")).build();
     private static final ClassName QUARKUS_OBJECT_MAPPER_CUSTOMIZER = ClassName.get("io.quarkus.jackson", "ObjectMapperCustomizer");
+    private static final String SERIALIZER_ROLE = "Serializer";
+    private static final String DESERIALIZER_ROLE = "Deserializer";
 
     private final GeneratorConfig generatorConfig;
 
@@ -41,9 +44,14 @@ final class JacksonCodegen {
         this.generatorConfig = generatorConfig;
     }
 
-    TypeSpec generateSerializer(ValidatedGeneratorElement element) {
+    /**
+     * A (de)serializer's private class and its shared instance, handed out by e.g. {@code isbnSerializer()}.
+     */
+    record Member(TypeSpec implementation, MemberNames.SharedInstance shared) {}
+
+    Member generateSerializer(ValidatedGeneratorElement element) {
         var elementType = TypeName.get(element.element().asType());
-        var serializerName = element.name().flatName() + "Serializer";
+        var serializerName = element.name().flatName() + SERIALIZER_ROLE;
 
         var serializeMethod = MethodSpec.methodBuilder("serialize")
                 .addAnnotation(OVERRIDE_ANNOTATION)
@@ -58,6 +66,7 @@ final class JacksonCodegen {
         }
 
         var builder = TypeSpec.classBuilder(serializerName)
+                .addModifiers(Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL)
                 .superclass(ParameterizedTypeName.get(generatorConfig.stdSerializer(), elementType));
 
         if (element.payload() instanceof Payload.Primitive primitive) {
@@ -69,13 +78,13 @@ final class JacksonCodegen {
                 case CHAR, BYTE -> "gen.writeString(String.valueOf($L))";
             };
             serializeMethod.addStatement(writeStatement, code(element.java().read("value")));
-            return builder
-                    .addField(instanceField(serializerName, ""))
+            var serializer = builder
                     .addMethod(MethodSpec.constructorBuilder()
                             .addModifiers(Modifier.PROTECTED)
                             .addStatement("super($T.class)", elementType).build())
                     .addMethod(serializeMethod.build())
                     .build();
+            return member(element, SERIALIZER_ROLE, generatorConfig.valueSerializer(), serializer, "");
         }
 
         var delegateType = ParameterizedTypeName.get(generatorConfig.valueSerializer(), ClassName.OBJECT);
@@ -87,18 +96,18 @@ final class JacksonCodegen {
         if (generatorConfig.contextualViaInterface()) {
             builder.addSuperinterface(generatorConfig.contextualSerializer());
         }
-        return builder
-                .addField(instanceField(serializerName, "null"))
+        var serializer = builder
                 .addField(FieldSpec.builder(delegateType, "innerSerializer", Modifier.PRIVATE, Modifier.FINAL).build())
                 .addMethod(delegatingConstructor(elementType, delegateType, "innerSerializer"))
                 .addMethod(createContextual.build())
                 .addMethod(serializeMethod.build())
                 .build();
+        return member(element, SERIALIZER_ROLE, generatorConfig.valueSerializer(), serializer, "null");
     }
 
-    TypeSpec generateDeserializer(ValidatedGeneratorElement element) {
+    Member generateDeserializer(ValidatedGeneratorElement element) {
         var elementType = TypeName.get(element.element().asType());
-        var deserializerName = element.name().flatName() + "Deserializer";
+        var deserializerName = element.name().flatName() + DESERIALIZER_ROLE;
 
         var deserializeMethod = MethodSpec.methodBuilder("deserialize")
                 .addAnnotation(OVERRIDE_ANNOTATION)
@@ -149,24 +158,29 @@ final class JacksonCodegen {
                 .addStatement("return new $L(ctxt.findContextualValueDeserializer(ctxt.constructType($T.class), property))",
                         deserializerName, payloadType);
         var builder = TypeSpec.classBuilder(deserializerName)
+                .addModifiers(Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL)
                 .superclass(ParameterizedTypeName.get(generatorConfig.stdDeserializer(), elementType));
         if (generatorConfig.contextualViaInterface()) {
             builder.addSuperinterface(generatorConfig.contextualDeserializer());
         }
-        return builder
-                .addField(instanceField(deserializerName, "null"))
+        var deserializer = builder
                 .addField(FieldSpec.builder(delegateType, "innerDeserializer", Modifier.PRIVATE, Modifier.FINAL).build())
                 .addMethod(delegatingConstructor(elementType, delegateType, "innerDeserializer"))
                 .addMethod(createContextual.build())
                 .addMethod(deserializeMethod.build())
                 .build();
+        return member(element, DESERIALIZER_ROLE, generatorConfig.valueDeserializer(), deserializer, "null");
     }
 
-    /** The instance the module registers; for a delegating (de)serializer, one that has no delegate yet. */
-    private static FieldSpec instanceField(String typeName, String constructorArgument) {
-        return FieldSpec.builder(ClassName.bestGuess(typeName), "INSTANCE", Modifier.STATIC, Modifier.FINAL)
-                .initializer("new $L($L)", typeName, constructorArgument)
-                .build();
+    /**
+     * The (de)serializer with its shared instance, which the module registers. A delegating one has no delegate:
+     * Jackson calls {@code createContextual} on it before the first value, which returns a new instance with one.
+     */
+    private static Member member(ValidatedGeneratorElement element, String role, ClassName valueType,
+                                 TypeSpec implementation, String constructorArgument) {
+        var type = ParameterizedTypeName.get(valueType, TypeName.get(element.element().asType()));
+        return new Member(implementation, MemberNames.shared(element, role, type,
+                CodeBlock.of("new $N($L)", implementation, constructorArgument)));
     }
 
     private static MethodSpec delegatingConstructor(TypeName elementType, TypeName delegateType, String delegate) {
@@ -243,17 +257,24 @@ final class JacksonCodegen {
         };
     }
 
-    TypeSpec generateModule(List<TypeSpec> serializers, List<TypeSpec> deserializers,
-                            List<TypeName> elementTypes) {
+    TypeSpec generateModule(List<TypeName> elementTypes, List<Member> serializers, List<Member> deserializers) {
         var moduleBuilder = TypeSpec.classBuilder(generatorConfig.lazyvalJacksonModuleName())
+                .addJavadoc("""
+                        Jackson module with a serializer and a deserializer per domain-primitive.
+                        <p>
+                        The ones of a single domain-primitive are also available on their own, e.g. {@code $N()} and
+                        {@code $N()}, to be registered with a module of your own.
+                        """, serializers.get(0).shared().accessor(), deserializers.get(0).shared().accessor())
                 .addAnnotation(GeneratedStamp.forGenerator(generatorConfig.executingGenerator()))
                 .addModifiers(Modifier.PUBLIC)
                 .superclass(generatorConfig.simpleModule())
                 .addMethod(buildModuleConstructor())
-                .addMethod(buildSetupModule(serializers, deserializers, elementTypes));
+                .addMethod(buildSetupModule(elementTypes, serializers, deserializers));
 
-        serializers.forEach(s -> moduleBuilder.addType(s.toBuilder().addModifiers(Modifier.STATIC).build()));
-        deserializers.forEach(d -> moduleBuilder.addType(d.toBuilder().addModifiers(Modifier.STATIC).build()));
+        serializers.forEach(s -> moduleBuilder.addField(s.shared().field()).addMethod(s.shared().accessor()));
+        deserializers.forEach(d -> moduleBuilder.addField(d.shared().field()).addMethod(d.shared().accessor()));
+        serializers.forEach(s -> moduleBuilder.addType(s.implementation()));
+        deserializers.forEach(d -> moduleBuilder.addType(d.implementation()));
 
         return moduleBuilder.build();
     }
@@ -285,8 +306,8 @@ final class JacksonCodegen {
                 .build();
     }
 
-    private MethodSpec buildSetupModule(List<TypeSpec> serializers, List<TypeSpec> deserializers,
-                                        List<TypeName> elementTypes) {
+    private MethodSpec buildSetupModule(List<TypeName> elementTypes, List<Member> serializers,
+                                        List<Member> deserializers) {
         var builder = MethodSpec.methodBuilder("setupModule")
                 .addAnnotation(OVERRIDE_ANNOTATION)
                 .addModifiers(Modifier.PUBLIC)
@@ -297,12 +318,12 @@ final class JacksonCodegen {
                 .addStatement("$T desers = new $T()", generatorConfig.simpleDeserializers(), generatorConfig.simpleDeserializers());
 
         for (int i = 0; i < serializers.size(); i++) {
-            builder.addStatement("sers.addSerializer($T.class, $L.INSTANCE)",
-                    elementTypes.get(i), serializers.get(i).name());
+            builder.addStatement("sers.addSerializer($T.class, $N())",
+                    elementTypes.get(i), serializers.get(i).shared().accessor());
         }
         for (int i = 0; i < deserializers.size(); i++) {
-            builder.addStatement("desers.addDeserializer($T.class, $L.INSTANCE)",
-                    elementTypes.get(i), deserializers.get(i).name());
+            builder.addStatement("desers.addDeserializer($T.class, $N())",
+                    elementTypes.get(i), deserializers.get(i).shared().accessor());
         }
 
         return builder

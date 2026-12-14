@@ -29,6 +29,8 @@ public class JsonbGenerator implements Generator {
     private static final String CONTEXT_RESOLVER_FQCN = "jakarta.ws.rs.ext.ContextResolver";
     private static final String QUARKUS_CUSTOMIZER_FQCN = "io.quarkus.jsonb.JsonbConfigCustomizer";
     private static final String QUARKUS_CUSTOMIZER_PACKAGE = "io.quarkus.jsonb";
+    private static final String ADAPTER_ROLE = "Adapter";
+    private static final ClassName JSONB_ADAPTER = ClassName.get(JSONB_ADAPTER_PACKAGE, "JsonbAdapter");
 
     private static final AnnotationSpec OVERRIDE_ANNOTATION = AnnotationSpec.builder(
             ClassName.get("java.lang", "Override")).build();
@@ -56,10 +58,20 @@ public class JsonbGenerator implements Generator {
 
     @Override
     public Stream<GeneratorResult> generate(NonEmptySet<ValidatedGeneratorElement> elements, Context context) {
-        List<TypeSpec> adapters = new ArrayList<>(elements.size());
-        elements.forEach(element -> adapters.add(generateAdapter(element)));
+        if (!MemberNames.unique(elements, context, this)) {
+            return Stream.empty();
+        }
 
-        var typeSpec = generateProvider(adapters);
+        List<TypeSpec> adapters = new ArrayList<>(elements.size());
+        List<MemberNames.SharedInstance> shared = new ArrayList<>(elements.size());
+        elements.forEach(element -> {
+            TypeSpec adapter = generateAdapter(element);
+            adapters.add(adapter);
+            shared.add(MemberNames.shared(element, ADAPTER_ROLE, adapter.superinterfaces().get(0),
+                    CodeBlock.of("new $N()", adapter)));
+        });
+
+        var typeSpec = generateProvider(adapters, shared);
 
         final String packageName = context.generatorPackage(OPTION_GENERATED_PACKAGE, null);
 
@@ -94,7 +106,7 @@ public class JsonbGenerator implements Generator {
 
     private static TypeSpec generateAdapter(ValidatedGeneratorElement element) {
         var elementType = TypeName.get(element.element().asType());
-        var adapterName = element.name().flatName() + "Adapter";
+        var adapterName = element.name().flatName() + ADAPTER_ROLE;
 
         // For JsonbAdapter<Original, Adapted>, Adapted must be a reference type — which box() gives
         // us for a primitive payload and leaves alone for any other.
@@ -120,9 +132,8 @@ public class JsonbGenerator implements Generator {
 
         return TypeSpec.classBuilder(adapterName)
                 .addAnnotation(GeneratedStamp.forGenerator(JsonbGenerator.class))
-                .addSuperinterface(ParameterizedTypeName.get(
-                        ClassName.get(JSONB_ADAPTER_PACKAGE, "JsonbAdapter"),
-                        elementType, adaptedType))
+                .addModifiers(Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL)
+                .addSuperinterface(ParameterizedTypeName.get(JSONB_ADAPTER, elementType, adaptedType))
                 .addMethod(adaptToJson)
                 .addMethod(adaptFromJson)
                 .build();
@@ -159,18 +170,18 @@ public class JsonbGenerator implements Generator {
                 .build();
     }
 
-    private static TypeSpec generateProvider(List<TypeSpec> adapters) {
+    private static TypeSpec generateProvider(List<TypeSpec> adapters, List<MemberNames.SharedInstance> shared) {
         var configType = ClassName.get(JSONB_CONFIG_PACKAGE, "JsonbConfig");
-        var adapterArrayType = ArrayTypeName.of(ClassName.get(JSONB_ADAPTER_PACKAGE, "JsonbAdapter"));
+        var adapterArrayType = ArrayTypeName.of(JSONB_ADAPTER);
 
         var adaptersMethod = MethodSpec.methodBuilder("adapters")
                 .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
                 .returns(adapterArrayType);
 
         var codeBuilder = CodeBlock.builder().add("return new $T{\n", adapterArrayType);
-        for (int i = 0; i < adapters.size(); i++) {
-            codeBuilder.add("    new $L()", adapters.get(i).name());
-            if (i < adapters.size() - 1) {
+        for (int i = 0; i < shared.size(); i++) {
+            codeBuilder.add("    $N()", shared.get(i).accessor());
+            if (i < shared.size() - 1) {
                 codeBuilder.add(",");
             }
             codeBuilder.add("\n");
@@ -185,11 +196,16 @@ public class JsonbGenerator implements Generator {
                 .build();
 
         var providerBuilder = TypeSpec.classBuilder("LazyvalJsonbAdapters")
+                .addJavadoc("""
+                        JSON-B adapters for the domain-primitives: all of them via {@link #adapters()} or {@link #config()},
+                        or the one of a single domain-primitive, e.g. {@code $N()}.
+                        """, shared.get(0).accessor())
                 .addModifiers(Modifier.PUBLIC)
                 .addMethod(adaptersMethod.build())
                 .addMethod(configMethod);
+        shared.forEach(adapter -> providerBuilder.addField(adapter.field()).addMethod(adapter.accessor()));
 
-        adapters.forEach(a -> providerBuilder.addType(a.toBuilder().addModifiers(Modifier.STATIC).build()));
+        adapters.forEach(providerBuilder::addType);
 
         return providerBuilder.build();
     }

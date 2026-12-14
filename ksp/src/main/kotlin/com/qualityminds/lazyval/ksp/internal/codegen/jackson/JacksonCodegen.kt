@@ -2,6 +2,8 @@ package com.qualityminds.lazyval.ksp.internal.codegen.jackson
 
 import com.qualityminds.lazyval.ksp.internal.codegen.kotlinPoet
 import com.qualityminds.lazyval.ksp.internal.codegen.GeneratedStamp.addGeneratedAnnotation
+import com.qualityminds.lazyval.ksp.internal.codegen.SharedInstance
+import com.qualityminds.lazyval.ksp.internal.codegen.sharedInstance
 import com.qualityminds.lazyval.ksp.spi.Generator
 import com.qualityminds.lazyval.naming.Payload
 import com.qualityminds.lazyval.naming.Payload.Kind
@@ -42,12 +44,24 @@ import com.squareup.kotlinpoet.ksp.toTypeName
  * reads as `null`.
  */
 private val QUARKUS_OBJECT_MAPPER_CUSTOMIZER = ClassName("io.quarkus.jackson", "ObjectMapperCustomizer")
+private const val SERIALIZER_ROLE = "Serializer"
+private const val DESERIALIZER_ROLE = "Deserializer"
+
+/**
+ * The (de)serializer with its shared instance, which the module registers. A delegating one has no delegate:
+ * Jackson calls `createContextual` on it before the first value, which returns a new instance with one.
+ */
+private fun member(element: ValidatedKspGeneratorElement, role: String, type: TypeName, implementation: TypeSpec) =
+    JacksonCodegen.Member(implementation, sharedInstance(element, role, type, CodeBlock.of("%N()", implementation)))
 
 internal class JacksonCodegen(private val generatorConfig: GeneratorConfig) {
 
-    fun generateSerializer(element: ValidatedKspGeneratorElement): TypeSpec {
+    /** A (de)serializer's private class and its shared instance, handed out by e.g. `isbnSerializer()`. */
+    class Member(val implementation: TypeSpec, val shared: SharedInstance)
+
+    fun generateSerializer(element: ValidatedKspGeneratorElement): Member {
         val elementClassName = element.element.toClassName()
-        val serializerName = "${element.name.flatName()}Serializer"
+        val serializerName = "${element.name.flatName()}$SERIALIZER_ROLE"
 
         val serializeMethod = FunSpec.builder("serialize")
             .addModifiers(KModifier.OVERRIDE)
@@ -55,6 +69,7 @@ internal class JacksonCodegen(private val generatorConfig: GeneratorConfig) {
             .addParameter("gen", generatorConfig.jsonGenerator())
             .addParameter("ctx", generatorConfig.serializerProvider())
         val builder = TypeSpec.classBuilder(serializerName)
+            .addModifiers(KModifier.PRIVATE)
             .superclass(generatorConfig.stdSerializer().parameterizedBy(elementClassName))
             .addSuperclassConstructorParameter(CodeBlock.of("%T::class.java", elementClassName))
 
@@ -67,7 +82,8 @@ internal class JacksonCodegen(private val generatorConfig: GeneratorConfig) {
                 Kind.BOOLEAN -> "gen.writeBoolean(${element.kotlin.read("value")})"
                 Kind.CHAR, Kind.BYTE -> "gen.writeString(${element.kotlin.read("value")}.toString())"
             }
-            return builder.addFunction(serializeMethod.addStatement(writeStatement).build()).build()
+            val serializer = builder.addFunction(serializeMethod.addStatement(writeStatement).build()).build()
+            return member(element, SERIALIZER_ROLE, generatorConfig.valueSerializer().parameterizedBy(elementClassName), serializer)
         }
 
         serializeMethod.addStatement("checkNotNull(innerSerializer).serialize(${element.kotlin.read("value")}, gen, ctx)")
@@ -79,16 +95,17 @@ internal class JacksonCodegen(private val generatorConfig: GeneratorConfig) {
         if (generatorConfig.contextualViaInterface) {
             builder.addSuperinterface(generatorConfig.contextualSerializer())
         }
-        return builder
+        val serializer = builder
             .withDelegate("innerSerializer", generatorConfig.valueSerializer())
             .addFunction(createContextual.build())
             .addFunction(serializeMethod.build())
             .build()
+        return member(element, SERIALIZER_ROLE, generatorConfig.valueSerializer().parameterizedBy(elementClassName), serializer)
     }
 
-    fun generateDeserializer(element: ValidatedKspGeneratorElement): TypeSpec {
+    fun generateDeserializer(element: ValidatedKspGeneratorElement): Member {
         val elementClassName = element.element.toClassName()
-        val deserializerName = "${element.name.flatName()}Deserializer"
+        val deserializerName = "${element.name.flatName()}$DESERIALIZER_ROLE"
         // A reference payload's delegate can yield null, see deserializeBody
         val returnType = elementClassName.copy(nullable = element.kotlin.createIsNullable || !element.isPayloadPrimitive)
 
@@ -105,16 +122,18 @@ internal class JacksonCodegen(private val generatorConfig: GeneratorConfig) {
             )
 
         val builder = TypeSpec.classBuilder(deserializerName)
+            .addModifiers(KModifier.PRIVATE)
             .superclass(generatorConfig.stdDeserializer().parameterizedBy(returnType))
             .addSuperclassConstructorParameter(CodeBlock.of("%T::class.java", elementClassName))
         if (generatorConfig.contextualViaInterface) {
             builder.addSuperinterface(generatorConfig.contextualDeserializer())
         }
-        return builder
+        val deserializer = builder
             .withDelegate("innerDeserializer", generatorConfig.valueDeserializer())
             .addFunction(createContextual.build())
             .addFunction(deserializeMethod.build())
             .build()
+        return member(element, DESERIALIZER_ROLE, generatorConfig.valueDeserializer().parameterizedBy(returnType), deserializer)
     }
 
     /**
@@ -242,52 +261,41 @@ internal class JacksonCodegen(private val generatorConfig: GeneratorConfig) {
 
     fun generateModule(
         context: Generator.Context,
-        serializers: List<TypeSpec>,
-        deserializers: List<TypeSpec>,
-        elementTypes: List<ClassName>
+        elementTypes: List<ClassName>,
+        serializers: List<Member>,
+        deserializers: List<Member>,
     ): TypeSpec {
         val companionBuilder = TypeSpec.companionObjectBuilder()
-
-        for (serializer in serializers) {
-            val name = serializer.name!!
-            val instanceName = name.replaceFirstChar { it.lowercase() }
-            companionBuilder.addProperty(
-                PropertySpec.builder(instanceName, ClassName("", name))
-                    .addModifiers(KModifier.PRIVATE)
-                    .initializer("%T()", ClassName("", name))
-                    .build()
-            )
-        }
-        for (deserializer in deserializers) {
-            val name = deserializer.name!!
-            val instanceName = name.replaceFirstChar { it.lowercase() }
-            companionBuilder.addProperty(
-                PropertySpec.builder(instanceName, ClassName("", name))
-                    .addModifiers(KModifier.PRIVATE)
-                    .initializer("%T()", ClassName("", name))
-                    .build()
-            )
-        }
+            .addProperties(serializers.map { it.shared.property })
+            .addProperties(deserializers.map { it.shared.property })
+            .addFunctions(serializers.map { it.shared.accessor })
+            .addFunctions(deserializers.map { it.shared.accessor })
 
         val moduleBuilder = TypeSpec.classBuilder(generatorConfig.lazyvalJacksonModuleName)
+            .addKdoc("""
+                Jackson module with a serializer and a deserializer per domain-primitive.
+
+                The ones of a single domain-primitive are also available on their own, e.g. `%N()` and
+                `%N()`, to be registered with a module of your own.
+            """.trimIndent(), serializers.first().shared.accessor, deserializers.first().shared.accessor)
             .superclass(generatorConfig.simpleModule())
             .addSuperclassConstructorParameter("%S, %T.unknownVersion()",
                 generatorConfig.lazyvalJacksonModuleName,
                 ClassName(generatorConfig.corePackage, "Version"))
             .addGeneratedAnnotation(generatorConfig.executingGenerator, context)
             .addType(companionBuilder.build())
-            .addFunction(buildSetupModule(serializers, deserializers, elementTypes))
+            .addFunction(buildSetupModule(elementTypes, serializers, deserializers))
 
-        serializers.forEach { moduleBuilder.addType(it.toBuilder().addModifiers(KModifier.PRIVATE).build()) }
-        deserializers.forEach { moduleBuilder.addType(it.toBuilder().addModifiers(KModifier.PRIVATE).build()) }
+        serializers.forEach { moduleBuilder.addType(it.implementation) }
+        deserializers.forEach { moduleBuilder.addType(it.implementation) }
 
         return moduleBuilder.build()
     }
 
     private fun buildSetupModule(
-        serializers: List<TypeSpec>,
-        deserializers: List<TypeSpec>,
-        elementTypes: List<ClassName>
+        elementTypes: List<ClassName>,
+        serializers: List<Member>,
+        deserializers: List<Member>,
     ): FunSpec {
         val builder = FunSpec.builder("setupModule")
             .addModifiers(KModifier.OVERRIDE)
@@ -297,12 +305,10 @@ internal class JacksonCodegen(private val generatorConfig: GeneratorConfig) {
             .addStatement("val desers = %T()", generatorConfig.simpleDeserializers())
 
         for (i in serializers.indices) {
-            val instanceName = serializers[i].name!!.replaceFirstChar { it.lowercase() }
-            builder.addStatement("sers.addSerializer(%T::class.java, $instanceName)", elementTypes[i])
+            builder.addStatement("sers.addSerializer(%T::class.java, %N())", elementTypes[i], serializers[i].shared.accessor)
         }
         for (i in deserializers.indices) {
-            val instanceName = deserializers[i].name!!.replaceFirstChar { it.lowercase() }
-            builder.addStatement("desers.addDeserializer(%T::class.java, $instanceName)", elementTypes[i])
+            builder.addStatement("desers.addDeserializer(%T::class.java, %N())", elementTypes[i], deserializers[i].shared.accessor)
         }
 
         return builder

@@ -86,20 +86,34 @@ public class LazyvalJacksonModule extends SimpleModule {
     super.setupModule(context);
     SimpleSerializers sers = new SimpleSerializers();
     SimpleDeserializers desers = new SimpleDeserializers();
-    sers.addSerializer(OrderDate.class, OrderDateSerializer.INSTANCE);
-    sers.addSerializer(Quantity.class, QuantitySerializer.INSTANCE);
-    sers.addSerializer(Isbn.class, IsbnSerializer.INSTANCE);
-    desers.addDeserializer(OrderDate.class, OrderDateDeserializer.INSTANCE);
-    desers.addDeserializer(Quantity.class, QuantityDeserializer.INSTANCE);
-    desers.addDeserializer(Isbn.class, IsbnDeserializer.INSTANCE);
+    sers.addSerializer(OrderDate.class, orderDateSerializer());
+    sers.addSerializer(Quantity.class, quantitySerializer());
+    sers.addSerializer(Isbn.class, isbnSerializer());
+    desers.addDeserializer(OrderDate.class, orderDateDeserializer());
+    desers.addDeserializer(Quantity.class, quantityDeserializer());
+    desers.addDeserializer(Isbn.class, isbnDeserializer());
     context.addSerializers(sers);
     context.addDeserializers(desers);
   }
 
-  // Primitive wrapper: direct write through the generator.
-  static class QuantitySerializer extends StdSerializer<Quantity> {
-    static final QuantitySerializer INSTANCE = new QuantitySerializer();
+  private static final JsonSerializer<Quantity> QUANTITY_SERIALIZER = new QuantitySerializer();
 
+  // The shared instance of a delegating one has no delegate; Jackson calls createContextual on it before the
+  // first value, which returns a new instance with one.
+  private static final JsonDeserializer<Isbn> ISBN_DESERIALIZER = new IsbnDeserializer(null);
+
+  public static JsonSerializer<Quantity> quantitySerializer() {
+    return QUANTITY_SERIALIZER;
+  }
+
+  public static JsonDeserializer<Isbn> isbnDeserializer() {
+    return ISBN_DESERIALIZER;
+  }
+
+  // ... one serializer and one deserializer method per domain-primitive
+
+  // Primitive wrapper: direct write through the generator.
+  private static final class QuantitySerializer extends StdSerializer<Quantity> {
     protected QuantitySerializer() {
       super(Quantity.class);
     }
@@ -112,9 +126,7 @@ public class LazyvalJacksonModule extends SimpleModule {
   }
 
   // Any other wrapper: the mapper's own serializer for the payload type, resolved per mapper and property.
-  static class OrderDateSerializer extends StdSerializer<OrderDate> implements ContextualSerializer {
-    static final OrderDateSerializer INSTANCE = new OrderDateSerializer(null);
-
+  private static final class OrderDateSerializer extends StdSerializer<OrderDate> implements ContextualSerializer {
     private final JsonSerializer<Object> innerSerializer;
 
     protected OrderDateSerializer(JsonSerializer<Object> innerSerializer) {
@@ -138,9 +150,7 @@ public class LazyvalJacksonModule extends SimpleModule {
   // IsbnSerializer: the same, with the mapper's serializer for String.
 
   // Primitive wrapper: direct read for the expected token, the mapper's int deserializer for any other.
-  static class QuantityDeserializer extends StdDeserializer<Quantity> implements ContextualDeserializer {
-    static final QuantityDeserializer INSTANCE = new QuantityDeserializer(null);
-
+  private static final class QuantityDeserializer extends StdDeserializer<Quantity> implements ContextualDeserializer {
     private final JsonDeserializer<Object> innerDeserializer;
 
     protected QuantityDeserializer(JsonDeserializer<Object> innerDeserializer) {
@@ -168,9 +178,7 @@ public class LazyvalJacksonModule extends SimpleModule {
   }
 
   // Any other wrapper: the mapper's own deserializer for the payload type, resolved per mapper and property.
-  static class IsbnDeserializer extends StdDeserializer<Isbn> implements ContextualDeserializer {
-    static final IsbnDeserializer INSTANCE = new IsbnDeserializer(null);
-
+  private static final class IsbnDeserializer extends StdDeserializer<Isbn> implements ContextualDeserializer {
     private final JsonDeserializer<Object> innerDeserializer;
 
     protected IsbnDeserializer(JsonDeserializer<Object> innerDeserializer) {
@@ -209,23 +217,28 @@ public class LazyvalJacksonModule : SimpleModule("LazyvalJacksonModule", Version
     super.setupModule(context)
     val sers = SimpleSerializers()
     val desers = SimpleDeserializers()
-    sers.addSerializer(OrderDate::class.java, orderDateSerializer)
-    sers.addSerializer(Quantity::class.java, quantitySerializer)
-    sers.addSerializer(Isbn::class.java, isbnSerializer)
-    desers.addDeserializer(OrderDate::class.java, orderDateDeserializer)
-    desers.addDeserializer(Quantity::class.java, quantityDeserializer)
-    desers.addDeserializer(Isbn::class.java, isbnDeserializer)
+    sers.addSerializer(OrderDate::class.java, orderDateSerializer())
+    sers.addSerializer(Quantity::class.java, quantitySerializer())
+    sers.addSerializer(Isbn::class.java, isbnSerializer())
+    desers.addDeserializer(OrderDate::class.java, orderDateDeserializer())
+    desers.addDeserializer(Quantity::class.java, quantityDeserializer())
+    desers.addDeserializer(Isbn::class.java, isbnDeserializer())
     context.addSerializers(sers)
     context.addDeserializers(desers)
   }
 
   public companion object {
-    private val orderDateSerializer: OrderDateSerializer = OrderDateSerializer()
-    private val quantitySerializer: QuantitySerializer = QuantitySerializer()
-    private val isbnSerializer: IsbnSerializer = IsbnSerializer()
-    private val orderDateDeserializer: OrderDateDeserializer = OrderDateDeserializer()
-    private val quantityDeserializer: QuantityDeserializer = QuantityDeserializer()
-    private val isbnDeserializer: IsbnDeserializer = IsbnDeserializer()
+    private val QUANTITY_SERIALIZER: ValueSerializer<Quantity> = QuantitySerializer()
+
+    private val ISBN_DESERIALIZER: ValueDeserializer<Isbn?> = IsbnDeserializer()
+
+    @JvmStatic
+    public fun quantitySerializer(): ValueSerializer<Quantity> = QUANTITY_SERIALIZER
+
+    @JvmStatic
+    public fun isbnDeserializer(): ValueDeserializer<Isbn?> = ISBN_DESERIALIZER
+
+    // ... one serializer and one deserializer function per domain-primitive
   }
 
   // Primitive wrapper: direct write through the generator.
@@ -342,4 +355,18 @@ JsonMapper mapper = JsonMapper.builder().addModule(new LazyvalJacksonModule()).b
 ObjectMapper mapper = new ObjectMapper().registerModule(new LazyvalJackson2Module());
 ----
 
-The serializers and deserializers stay nested in the module, so the module is the only class to reference.
+To leave out or replace single serializers or deserializers, register the per-type ones with a module of your own
+instead, e.g. with a deserializer of your own for `Isbn`:
+
+[source,java]
+----
+SimpleModule module = new SimpleModule()
+        .addSerializer(Isbn.class, LazyvalJacksonModule.isbnSerializer())
+        .addDeserializer(Isbn.class, new LenientIsbnDeserializer())
+        .addSerializer(Quantity.class, LazyvalJacksonModule.quantitySerializer())
+        .addDeserializer(Quantity.class, LazyvalJacksonModule.quantityDeserializer());
+JsonMapper mapper = JsonMapper.builder().addModule(module).build();
+----
+
+The methods return Jackson's `ValueSerializer`/`ValueDeserializer` (Jackson 3) or `JsonSerializer`/`JsonDeserializer`
+(Jackson 2), see xref:index.adoc#member-names[Member names].

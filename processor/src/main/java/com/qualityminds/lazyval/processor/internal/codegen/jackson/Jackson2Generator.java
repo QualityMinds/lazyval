@@ -3,8 +3,8 @@ package com.qualityminds.lazyval.processor.internal.codegen.jackson;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.JavaFile;
 import com.palantir.javapoet.TypeName;
-import com.palantir.javapoet.TypeSpec;
 import com.qualityminds.lazyval.collections.NonEmptySet;
+import com.qualityminds.lazyval.processor.internal.codegen.MemberNames;
 import com.qualityminds.lazyval.processor.spi.Generator;
 import com.qualityminds.lazyval.processor.spi.GeneratorResult;
 import com.qualityminds.lazyval.processor.spi.StockGeneratorIds;
@@ -49,17 +49,20 @@ public class Jackson2Generator implements Generator {
     @SuppressWarnings("DuplicatedCode")
     @Override
     public Stream<GeneratorResult> generate(NonEmptySet<ValidatedGeneratorElement> elements, Context context) {
+        if (!MemberNames.unique(elements, context, this)) {
+            return Stream.empty();
+        }
 
-        List<TypeSpec> serializers = new ArrayList<>(elements.size());
-        List<TypeSpec> deserializers = new ArrayList<>(elements.size());
         List<TypeName> elementTypes = new ArrayList<>(elements.size());
+        List<JacksonCodegen.Member> serializers = new ArrayList<>(elements.size());
+        List<JacksonCodegen.Member> deserializers = new ArrayList<>(elements.size());
         elements.forEach(element -> {
+            elementTypes.add(TypeName.get(element.element().asType()));
             serializers.add(codegen.generateSerializer(element));
             deserializers.add(codegen.generateDeserializer(element));
-            elementTypes.add(TypeName.get(element.element().asType()));
         });
 
-        var typeSpec = codegen.generateModule(serializers, deserializers, elementTypes);
+        var typeSpec = codegen.generateModule(elementTypes, serializers, deserializers);
 
         final String packageName = context.generatorPackage(OPTION_GENERATED_PACKAGE, null);
 

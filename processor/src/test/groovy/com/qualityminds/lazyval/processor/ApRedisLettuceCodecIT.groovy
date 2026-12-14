@@ -96,7 +96,7 @@ class ApRedisLettuceCodecIT extends Specification {
 
         and:
         def generated = testkitJava.generatedSourcePath(projectDir, GENERATED_AT_DEFAULT).toFile().text
-        generated.contains("QUANTITY")
+        generated.contains("quantityCodec()")
         !generated.contains("LanguageTag")
     }
 
