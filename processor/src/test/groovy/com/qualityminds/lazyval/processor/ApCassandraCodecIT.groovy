@@ -181,7 +181,7 @@ class ApCassandraCodecIT extends Specification {
         result == new Testresult.Java.Success(javaSource("test/boundary/persistence/cassandra/$GENERATED_FILE_NAME"))
     }
 
-    void "single valid user codec is appended to all()"() {
+    void "a user codec comes ahead of the generated ones in all()"() {
         given:
         def scenario = Scenario.Java.of(
                 "valid-codec",
@@ -196,12 +196,12 @@ class ApCassandraCodecIT extends Specification {
         then:
         result == new Testresult.Java.Success(javaSource("test/boundary/persistence/cassandra/$GENERATED_FILE_NAME"))
 
-        and: 'generated file references the user codec'
+        and: 'the user codec comes first, as the driver keeps the first codec registered for a type'
         def generated = testkitJava.generatedSourcePath(projectDir, "test/boundary/persistence/cassandra/$GENERATED_FILE_NAME").toFile().text
-        generated.contains("new scenarios.cassandracodecs.ValidCassandraCodec()")
+        generated =~ /new scenarios\.cassandracodecs\.ValidCassandraCodec\(\),\s+quantityCodec\(\)/
     }
 
-    void "multiple valid user codecs are appended in declared order"() {
+    void "multiple valid user codecs keep their declared order"() {
         given:
         def scenario = Scenario.Java.of(
                 "multiple-valid",

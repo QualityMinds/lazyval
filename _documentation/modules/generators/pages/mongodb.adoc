@@ -38,8 +38,8 @@ in that case. See xref:spi:index.adoc#superseding-other-generators[Superseding o
 Overrides default value based on `lazyval.generators.basePackage`.
 
 |_lazyval.mongodb.codecs_
-|Comma-separated list of fully qualified `Codec` class names appended to the generated provider.
-Only needed when the defaults don't fit — see <<custom-codecs>>.
+|Comma-separated list of fully qualified `Codec` class names the generated provider consults before its own codecs,
+so they take precedence. Only needed when the defaults don't fit — see <<custom-codecs>>.
 
 |_lazyval.mongodb.register_
 |Set to `false` to register the codecs by hand: the Quarkus `LazyvalMongoCodecRegistrar` is not generated, see
@@ -64,12 +64,6 @@ Java::
 [source,java]
 ----
 public final class LazyvalMongoCodecs implements CodecProvider {
-  private final Codec<?>[] userCodecs;
-
-  public LazyvalMongoCodecs() {
-    this.userCodecs = new Codec<?>[0];
-  }
-
   @Override
   @SuppressWarnings("unchecked")
   public <T> Codec<T> get(Class<T> clazz, CodecRegistry registry) {
@@ -129,8 +123,6 @@ Kotlin::
 [source,kotlin]
 ----
 public class LazyvalMongoCodecs : CodecProvider {
-  private val userCodecs: Array<Codec<*>> = arrayOf()
-
   @Suppress("UNCHECKED_CAST")
   override fun <T : Any?> get(clazz: Class<T>, registry: CodecRegistry): Codec<T>? {
     if (clazz == OrderDate::class.java) {
@@ -423,12 +415,11 @@ module; Java package-private follows the same-package rule. This lets users
 co-locate codecs with the generated configuration and keep them out of the
 module's public API.
 
-=== Override semantics — last-wins
+=== Override semantics
 
 User codecs are consulted first in `LazyvalMongoCodecs.get(clazz, registry)`.
-A user codec whose `getEncoderClass()` matches the requested class supersedes
-the generated one; an `INFO`-level message via `System.Logger` names the user
-codec and the generated codec it replaces.
+A user codec whose `getEncoderClass()` matches the requested class replaces
+the generated one.
 
 [appendix]
 == Notes

@@ -28,16 +28,9 @@ import java.time.LocalDate;
  * {@code (Class, typeArguments)}, so it is invoked at most once per type per registry, not per
  * {@code encode}/{@code decode}. Caching here would be redundant, and since each generated codec is bound
  * to the {@code registry} it was built from, could return a codec wired to the wrong registry.
- * <p>User-supplied codecs (via {@code lazyval.mongodb.codecs}) are instantiated once and returned as-is.
  */
 @Generated("com.qualityminds.lazyval.processor.internal.codegen.mongo.MongoCodecGenerator")
 public final class LazyvalMongoCodecs implements CodecProvider {
-  private final Codec<?>[] userCodecs;
-
-  public LazyvalMongoCodecs() {
-    this.userCodecs = new Codec<?>[0];
-  }
-
   @Override
   @SuppressWarnings("unchecked")
   public <T> Codec<T> get(Class<T> clazz, CodecRegistry registry) {

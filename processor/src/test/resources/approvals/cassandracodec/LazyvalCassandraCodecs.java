@@ -38,13 +38,8 @@ public final class LazyvalCassandraCodecs {
    *     .addTypeCodecs(LazyvalCassandraCodecs.all())
    *     .build();
    * }</pre>
-   * <p>
-   * User-supplied codecs configured via {@code lazyval.cassandra.codecs} are
-   * appended to the array so they take precedence in DataStax's last-registered-wins
-   * resolution.
    *
-   * @return an array containing one codec instance per generated wrapper type,
-   * followed by one instance of each user-supplied codec
+   * @return one codec per generated wrapper type
    */
   public static TypeCodec<?>[] all() {
     return new TypeCodec[] {

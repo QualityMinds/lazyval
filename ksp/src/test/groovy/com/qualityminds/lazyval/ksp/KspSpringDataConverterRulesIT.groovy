@@ -40,7 +40,7 @@ class KspSpringDataConverterRulesIT extends Specification {
 
     // ── the rules ────────────────────────────────────────────────────────────────────────────────
 
-    @Unroll("a valid converter is appended to the #store conversions")
+    @Unroll("a valid converter comes ahead of the generated ones in the #store conversions")
     void "valid converters"() {
         given:
         def scenario = scenarioFor(store, "one-valid", "ValidConverter")
@@ -55,6 +55,9 @@ class KspSpringDataConverterRulesIT extends Specification {
         and: 'the converter and the marker comment naming its option are both present'
         convertersAtDefaultLocation().contains("${fqn('ValidConverter')}()")
         convertersAtDefaultLocation().contains("// user-supplied via $store.optionKey:")
+
+        and: 'it comes first, as CustomConversions lets the first converter for a type pair win'
+        convertersAtDefaultLocation() =~ /scenarios\.converters\.ValidConverter\(\),\s+quantity\w*Converter\(\)/
 
         where:
         store << ALL

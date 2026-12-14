@@ -383,7 +383,8 @@ public class SpringDataGenerator implements Generator {
                 .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
                 .returns(ParameterizedTypeName.get(ClassName.get("java.util", "List"), converterWildcard()));
         if (!userFqns.isEmpty()) {
-            convertersMethod.addJavadoc("<p>\nIncludes the ones configured via {@code $L}.\n", store.optionKey());
+            convertersMethod.addJavadoc("<p>\nStarts with the ones configured via {@code $L}, which take precedence over the generated\nones.\n",
+                    store.optionKey());
         }
         addConverterListStatement(convertersMethod, generated, userFqns, store.optionKey());
         return convertersMethod.build();
@@ -396,29 +397,12 @@ public class SpringDataGenerator implements Generator {
 
     private static void addConverterListStatement(MethodSpec.Builder convertersMethod, List<ConverterMember> generated,
                                                   List<String> userFqns, String userOptionKey) {
-        ClassName listClass = ClassName.get("java.util", "List");
-
-        StringBuilder listInit = new StringBuilder("return $T.of(\n");
-        for (int i = 0; i < generated.size(); i++) {
-            listInit.append("    ").append(generated.get(i).shared().accessor().name()).append("()");
-            boolean trailingComma = (i < generated.size() - 1) || !userFqns.isEmpty();
-            if (trailingComma) {
-                listInit.append(",");
-            }
-            listInit.append("\n");
-        }
-        if (!userFqns.isEmpty()) {
-            listInit.append("    // user-supplied via ").append(userOptionKey).append(":\n");
-            for (int i = 0; i < userFqns.size(); i++) {
-                listInit.append("    new ").append(userFqns.get(i)).append("()");
-                if (i < userFqns.size() - 1) {
-                    listInit.append(",");
-                }
-                listInit.append("\n");
-            }
-        }
-        listInit.append(")");
-
-        convertersMethod.addStatement(listInit.toString(), listClass);
+        // CustomConversions registers the first converter for a type pair last, so it wins: the user's come first
+        List<String> entries = new ArrayList<>();
+        userFqns.forEach(fqn -> entries.add("new " + fqn + "()"));
+        generated.forEach(member -> entries.add(member.shared().accessor().name() + "()"));
+        String userComment = userFqns.isEmpty() ? "" : "    // user-supplied via " + userOptionKey + ":\n";
+        convertersMethod.addStatement("return $T.of(\n" + userComment + "    " + String.join(",\n    ", entries) + "\n)",
+                ClassName.get("java.util", "List"));
     }
 }

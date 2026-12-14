@@ -55,24 +55,24 @@ Overrides default value based on `lazyval.generators.basePackage`.
 <<manual-registration>>. Overrides `lazyval.generators.register`. Defaults to `true`.
 
 |_lazyval.springdata.cassandra.converters_
-|Comma-separated list of fully qualified `Converter` class names appended to the
-`CassandraCustomConversions` registration. Only needed when the defaults don't fit —
-see <<user-supplied-converters>>.
+|Comma-separated list of fully qualified `Converter` class names put before the generated
+converters in the `CassandraCustomConversions` registration, so they take precedence. Only needed when the defaults
+don't fit — see <<user-supplied-converters>>.
 
 |_lazyval.springdata.mongo.converters_
-|Comma-separated list of fully qualified `Converter` class names appended to the
-`MongoCustomConversions` registration. Only needed when the defaults don't fit —
-see <<user-supplied-converters>>.
+|Comma-separated list of fully qualified `Converter` class names put before the generated
+converters in the `MongoCustomConversions` registration, so they take precedence. Only needed when the defaults
+don't fit — see <<user-supplied-converters>>.
 
 |_lazyval.springdata.jdbc.converters_
-|Comma-separated list of fully qualified `Converter` class names appended to the
-`JdbcCustomConversions` registration. Only needed when the defaults don't fit —
-see <<user-supplied-converters>>.
+|Comma-separated list of fully qualified `Converter` class names put before the generated
+converters in the `JdbcCustomConversions` registration, so they take precedence. Only needed when the defaults
+don't fit — see <<user-supplied-converters>>.
 
 |_lazyval.springdata.r2dbc.converters_
-|Comma-separated list of fully qualified `Converter` class names appended to the
-`R2dbcCustomConversions` registration. Only needed when the defaults don't fit —
-see <<user-supplied-converters>>.
+|Comma-separated list of fully qualified `Converter` class names put before the generated
+converters in the `R2dbcCustomConversions` registration, so they take precedence. Only needed when the defaults
+don't fit — see <<user-supplied-converters>>.
 
 |===
 
@@ -271,7 +271,8 @@ class PersistenceConfiguration {
 }
 ----
 
-The returned lists include the converters configured via `lazyval.springdata.<store>.converters`.
+The returned lists start with the converters configured via `lazyval.springdata.<store>.converters`, so these take
+precedence over the generated ones, see <<user-supplied-converters>>.
 
 To leave out or replace single converters, assemble the list from the per-type methods instead, e.g. with a converter
 of your own reading `Isbn`:
@@ -645,13 +646,14 @@ compilation module; Java package-private follows the same-package rule. This
 lets users co-locate converters with the generated converters and keep them
 out of the module's public API.
 
-=== Override semantics — last-wins
+=== Override semantics
 
-User entries are appended after the generated ones in the store's method of
-`LazyvalSpringDataConverters`. `CustomConversions` itself applies last-wins
-semantics to `(source, target)` pairs, so a user converter whose generics
-overlap a generated one replaces it. This matches the last-wins semantics used
-by the xref:mongodb.adoc#custom-codecs[native MongoDB codecs] hook.
+User entries come first in the store's method of `LazyvalSpringDataConverters`.
+`CustomConversions` lets the first converter for a `(source, target)` pair win,
+so a user converter whose generics match a generated one replaces it. The hooks
+of the native xref:mongodb.adoc#custom-codecs[MongoDB] and
+xref:cassandra.adoc#custom-codecs[Cassandra] codecs give user codecs precedence
+the same way.
 
 [appendix]
 == Notes

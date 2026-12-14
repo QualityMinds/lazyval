@@ -47,10 +47,6 @@ public class CassandraCodecGenerator implements Generator {
     private static final ClassName TYPE_CODECS = ClassName.get("com.datastax.oss.driver.api.core.type.codec", "TypeCodecs");
     private static final ClassName GENERIC_TYPE = ClassName.get("com.datastax.oss.driver.api.core.type.reflect", "GenericType");
     private static final ClassName TYPE_CODEC = ClassName.get("com.datastax.oss.driver.api.core.type.codec", "TypeCodec");
-    private static final ClassName SYSTEM = ClassName.get("java.lang", "System");
-    private static final ClassName SYSTEM_LOGGER = ClassName.get("java.lang", "System", "Logger");
-    private static final ClassName SYSTEM_LOGGER_LEVEL = ClassName.get("java.lang", "System", "Logger", "Level");
-    private static final ClassName JAVA_LANG_CLASS = ClassName.get("java.lang", "Class");
     private static final AnnotationSpec OVERRIDE_ANNOTATION = AnnotationSpec.builder(
             ClassName.get("java.lang", "Override")).build();
     private static final AnnotationSpec QUARKUS_CASSANDRA_CODEC_PROVIDER = AnnotationSpec.builder(
@@ -258,35 +254,30 @@ public class CassandraCodecGenerator implements Generator {
                                     .addTypeCodecs(LazyvalCassandraCodecs.all())
                                     .build();
                                 }</pre>
-                                <p>
-                                User-supplied codecs configured via {@code lazyval.cassandra.codecs} are
-                                appended to the array so they take precedence in DataStax's last-registered-wins
-                                resolution.
-
-                                @return an array containing one codec instance per generated wrapper type,
-                                followed by one instance of each user-supplied codec
                                 """,
                         TYPE_CODEC)
                 .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
                 .returns(ArrayTypeName.of(ParameterizedTypeName.get(TYPE_CODEC, WildcardTypeName.subtypeOf(Object.class))));
+        if (userCodecFqns.isEmpty()) {
+            allMethod.addJavadoc("\n@return one codec per generated wrapper type\n");
+        } else {
+            allMethod.addJavadoc("""
+                    <p>
+                    Starts with the codecs configured via {@code $L}: the driver keeps the first codec registered for a
+                    CQL and Java type, so these take precedence over generated ones.
 
-        StringBuilder arrayInit = new StringBuilder("return new $T[] {\n");
-        for (int i = 0; i < codecs.size(); i++) {
-            arrayInit.append("    ").append(codecs.get(i).accessor().name()).append("()");
-            if (i < codecs.size() - 1 || !userCodecFqns.isEmpty()) {
-                arrayInit.append(",");
-            }
-            arrayInit.append("\n");
+                    @return one instance of each configured codec, followed by one codec per generated wrapper type
+                    """, OPTION_USER_CODECS);
         }
-        for (int i = 0; i < userCodecFqns.size(); i++) {
-            arrayInit.append("    new ").append(userCodecFqns.get(i)).append("()");
-            if (i < userCodecFqns.size() - 1) {
-                arrayInit.append(",");
-            }
-            arrayInit.append("\n");
-        }
-        arrayInit.append("}");
-        allMethod.addStatement(arrayInit.toString(), TYPE_CODEC);
+
+        List<String> entries = new ArrayList<>();
+        userCodecFqns.forEach(fqn -> entries.add("new " + fqn + "()"));
+        codecs.forEach(codec -> entries.add(codec.accessor().name() + "()"));
+        String userComment = userCodecFqns.isEmpty()
+                ? ""
+                : "    // user-supplied via " + OPTION_USER_CODECS + ":\n";
+        allMethod.addStatement("return new $T[] {\n" + userComment + "    " + String.join(",\n    ", entries) + "\n}",
+                TYPE_CODEC);
 
         var builder = TypeSpec.classBuilder(CODECS_CLASS_NAME)
                 .addJavadoc("""
@@ -300,10 +291,6 @@ public class CassandraCodecGenerator implements Generator {
                         .build())
                 .addMethod(allMethod.build());
         codecs.forEach(codec -> builder.addField(codec.field()).addMethod(codec.accessor()));
-
-        if (!userCodecFqns.isEmpty()) {
-            builder.addStaticBlock(buildOverrideDetectionBlock(elements, userCodecFqns));
-        }
 
         codecSpecs.forEach(builder::addType);
 
@@ -347,45 +334,6 @@ public class CassandraCodecGenerator implements Generator {
         return Optional.of(new GeneratorResult.Java(
                 new GeneratorResult.Metadata(providerFile.packageName(), providerFile.typeSpec().name()),
                 providerFile.toString()));
-    }
-
-    private static CodeBlock buildOverrideDetectionBlock(List<ValidatedGeneratorElement> elements,
-                                                         List<String> userCodecFqns) {
-        ClassName setClass = ClassName.get("java.util", "Set");
-
-        StringBuilder generatedSetInit = new StringBuilder("$T<$T<?>> generatedTypes = $T.of(\n");
-        for (int i = 0; i < elements.size(); i++) {
-            generatedSetInit.append("    ").append(elements.get(i).name().nestedName()).append(".class");
-            if (i < elements.size() - 1) {
-                generatedSetInit.append(",");
-            }
-            generatedSetInit.append("\n");
-        }
-        generatedSetInit.append(")");
-
-        StringBuilder userCodecArrayInit = new StringBuilder("$T<?>[] userCodecs = new $T<?>[] {\n");
-        for (int i = 0; i < userCodecFqns.size(); i++) {
-            userCodecArrayInit.append("    new ").append(userCodecFqns.get(i)).append("()");
-            if (i < userCodecFqns.size() - 1) {
-                userCodecArrayInit.append(",");
-            }
-            userCodecArrayInit.append("\n");
-        }
-        userCodecArrayInit.append("}");
-
-        return CodeBlock.builder()
-                .addStatement("$T logger = $T.getLogger(LazyvalCassandraCodecs.class.getName())", SYSTEM_LOGGER, SYSTEM)
-                .addStatement(generatedSetInit.toString(), setClass, JAVA_LANG_CLASS, setClass)
-                .addStatement(userCodecArrayInit.toString(), TYPE_CODEC, TYPE_CODEC)
-                .beginControlFlow("for ($T<?> userCodec : userCodecs)", TYPE_CODEC)
-                .beginControlFlow("if (generatedTypes.contains(userCodec.getJavaType().getRawType()))")
-                .addStatement(
-                        "logger.log($T.INFO, () -> \"User-supplied codec \" + userCodec.getClass().getName() "
-                                + "+ \" overrides the generated codec for \" + userCodec.getJavaType().getRawType().getName())",
-                        SYSTEM_LOGGER_LEVEL)
-                .endControlFlow()
-                .endControlFlow()
-                .build();
     }
 
 }
