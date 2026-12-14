@@ -13,8 +13,8 @@ import java.util.function.Consumer;
  * Resolves whether a generator registers its output: its own {@link Generator#registrationOption()} if set, else
  * the global {@value LazyvalEnvironment#REGISTER}, else {@code true}.
  * <p>
- * An option set to anything but {@code true} or {@code false} is reported as an error and counts as not set.
- * Each such option is reported once, not once per generator resolving it.
+ * An option set to anything but {@code true} or {@code false}, or given without a value, is reported as an error and
+ * counts as not set. Each such option is reported once, not once per generator resolving it.
  */
 final class RegistrationSettings {
 
@@ -43,18 +43,21 @@ final class RegistrationSettings {
     }
 
     private Optional<Boolean> booleanOption(String key) {
-        String raw = options.get(key);
-        if (raw == null) {
+        if (!options.containsKey(key)) {
             return Optional.empty();
         }
-        if ("true".equalsIgnoreCase(raw.trim())) {
+        // javac passes -Akey and -Akey= as a null value
+        String raw = options.get(key);
+        if (raw != null && "true".equalsIgnoreCase(raw.trim())) {
             return Optional.of(true);
         }
-        if ("false".equalsIgnoreCase(raw.trim())) {
+        if (raw != null && "false".equalsIgnoreCase(raw.trim())) {
             return Optional.of(false);
         }
         if (reportedInvalidOptions.add(key)) {
-            reportError.accept("Option '%s' must be 'true' or 'false', but is '%s'.".formatted(key, raw));
+            reportError.accept(raw == null || raw.isBlank()
+                    ? "Option '%s' must be 'true' or 'false', but has no value.".formatted(key)
+                    : "Option '%s' must be 'true' or 'false', but is '%s'.".formatted(key, raw));
         }
         return Optional.empty();
     }
