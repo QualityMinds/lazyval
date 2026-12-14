@@ -130,7 +130,7 @@ class KspMongoCodecIT extends Specification {
                 "Lazyval: [mongodb] Option 'lazyval.mongodb.quarkus.register' was replaced by 'lazyval.mongodb.register'.")
     }
 
-    void "single valid user codec is added to userCodecs"() {
+    void "a user codec takes precedence over the generated ones"() {
         given:
         def scenario = Scenario.Kotlin.of(
                 "valid-codec",
@@ -148,6 +148,9 @@ class KspMongoCodecIT extends Specification {
         and: 'generated file references the user codec'
         def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/boundary/persistence/mongodb/LazyvalMongoCodecs.kt").toFile().text
         generated.contains("scenarios.mongocodecs.ValidMongoCodec()")
+
+        and: 'get() looks at the user codecs before the generated ones'
+        generated =~ /(?s)for \(userCodec in userCodecs\).*if \(clazz == Quantity::class\.java\)/
     }
 
     void "multiple valid user codecs are all included in declared order"() {

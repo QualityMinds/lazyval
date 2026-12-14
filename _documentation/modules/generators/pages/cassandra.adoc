@@ -34,8 +34,8 @@ in that case. See xref:spi:index.adoc#superseding-other-generators[Superseding o
 Overrides default value based on `lazyval.generators.basePackage`.
 
 |_lazyval.cassandra.codecs_
-|Comma-separated list of fully qualified `TypeCodec` class names appended to the generated codec set.
-Only needed when the defaults don't fit — see <<custom-codecs>>.
+|Comma-separated list of fully qualified `TypeCodec` class names put before the generated codecs in `all()`, so they
+take precedence. Only needed when the defaults don't fit — see <<custom-codecs>>.
 
 |_lazyval.cassandra.register_
 |Set to `false` to register the codecs by hand on Quarkus too: the `LazyvalCassandraCodecProvider` is not generated,
@@ -224,7 +224,8 @@ CqlSession session = CqlSession.builder()
     .build();
 ----
 
-To only override a codec, `lazyval.cassandra.codecs` appends your own to `all()`, see <<custom-codecs>>.
+To only override a codec, `lazyval.cassandra.codecs` puts your own before the generated ones in `all()`, see
+<<custom-codecs>>.
 
 [[custom-codecs]]
 [appendix]
@@ -242,8 +243,8 @@ Plug in a custom codec via `lazyval.cassandra.codecs` when:
   the default `DATE`, to keep cqlsh-rendered values human-readable or to dodge driver-version mismatches
   on `LocalDate` encoding.
 
-User-supplied codecs are appended to `LazyvalCassandraCodecs.all()` _after_ the generated codecs,
-so DataStax's last-registered-wins resolution picks them when both target the same Java type.
+User-supplied codecs come first in `LazyvalCassandraCodecs.all()`, so they take precedence over the generated ones, see
+<<override-semantics>>.
 
 === Example: store `LocalDate` as an ISO string
 
@@ -320,8 +321,13 @@ same package as the generated configuration. In Kotlin, `internal` is fine when 
 in the current compilation module; Java package-private follows the same-package rule. This lets users
 co-locate codecs with the generated configuration and keep them out of the module's public API.
 
-=== Override semantics — last-wins
+[#override-semantics]
+=== Override semantics
 
-DataStax resolves codecs by registration order: when two codecs target the same Java type, the one
-registered last wins. The generator emits user codecs after the generated ones in `LazyvalCassandraCodecs.all()`, so a user codec overrides the generated one for the same target type.
-At class-load time, an `INFO`-level message via `System.Logger` names the user codec and the generated codec it replaces.
+The driver keeps the first codec registered for a combination of CQL type and Java type, so user codecs come first in
+`LazyvalCassandraCodecs.all()`. A user codec mapping a domain-primitive to the same CQL type as the generated one
+replaces it: the driver ignores the generated codec and logs a warning naming both.
+
+A user codec mapping it to another CQL type, like `IsoStringOrderDateCodec` above (`TEXT` instead of `DATE`), collides
+with nothing. The driver keeps both and picks the one matching the column's CQL type. Only lookups by the Java type alone,
+such as the values of a `SimpleStatement`, take the first one, which is yours.

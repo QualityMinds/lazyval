@@ -137,7 +137,7 @@ class ApMongoCodecIT extends Specification {
                 "Lazyval: [mongodb] Option 'lazyval.mongodb.quarkus.register' was replaced by 'lazyval.mongodb.register'.")
     }
 
-    void "single valid user codec is added to userCodecs"() {
+    void "a user codec takes precedence over the generated ones"() {
         given:
         def scenario = Scenario.Java.of(
                 "valid-codec",
@@ -155,6 +155,9 @@ class ApMongoCodecIT extends Specification {
         and: 'generated file references the user codec'
         def generated = testkitJava.generatedSourcePath(projectDir, "test/boundary/persistence/mongodb/LazyvalMongoCodecs.java").toFile().text
         generated.contains("new scenarios.mongocodecs.ValidMongoCodec()")
+
+        and: 'get() looks at the user codecs before the generated ones'
+        generated =~ /(?s)for \(Codec<\?> userCodec : userCodecs\).*if \(clazz == Quantity\.class\)/
     }
 
     void "multiple valid user codecs are all included in declared order"() {

@@ -173,7 +173,7 @@ class KspCassandraCodecIT extends Specification {
         !generated.contains("@Generated")
     }
 
-    void "single valid user codec is appended to all()"() {
+    void "a user codec comes ahead of the generated ones in all()"() {
         given:
         def scenario = Scenario.Kotlin.of(
                 "valid-codec",
@@ -188,12 +188,12 @@ class KspCassandraCodecIT extends Specification {
         then:
         result == new Testresult.Kotlin.Success(kotlinSource("test/boundary/persistence/cassandra/$GENERATED_FILE_NAME"))
 
-        and: 'generated file references the user codec'
+        and: 'the user codec comes first, as the driver keeps the first codec registered for a type'
         def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/boundary/persistence/cassandra/$GENERATED_FILE_NAME").toFile().text
-        generated.contains("scenarios.cassandracodecs.ValidCassandraCodec()")
+        generated =~ /scenarios\.cassandracodecs\.ValidCassandraCodec\(\),\s+quantityCodec\(\)/
     }
 
-    void "multiple valid user codecs are appended in declared order"() {
+    void "multiple valid user codecs keep their declared order"() {
         given:
         def scenario = Scenario.Kotlin.of(
                 "multiple-valid",

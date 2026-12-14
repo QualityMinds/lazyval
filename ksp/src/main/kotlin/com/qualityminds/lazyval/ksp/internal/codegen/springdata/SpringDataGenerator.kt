@@ -383,7 +383,10 @@ private fun buildConvertersFunction(
     val builder = FunSpec.builder(store.convertersMethod)
         .addKdoc("The converters for `%L`, e.g. `%L`.\n", conversions, store.construction.example(conversions, convertersCall))
     if (userFqns.isNotEmpty()) {
-        builder.addKdoc("\nIncludes the ones configured via `%L`.\n", store.optionKey)
+        builder.addKdoc(
+            "\nStarts with the ones configured via `%L`, which take precedence over the generated ones.\n",
+            store.optionKey
+        )
     }
     return builder
         .addAnnotation(JvmStatic::class)
@@ -395,23 +398,13 @@ private fun buildConvertersFunction(
         .build()
 }
 
+// CustomConversions registers the first converter for a type pair last, so it wins: the user's come first
 private fun buildConverterListInit(
     generated: List<ConverterMember>,
     userFqns: List<String>,
     userOptionKey: String
-): String = buildString {
-    generated.forEachIndexed { i, member ->
-        append("    ").append(member.shared.accessor.name).append("()")
-        val trailingComma = i < generated.size - 1 || userFqns.isNotEmpty()
-        if (trailingComma) append(",")
-        append("\n")
-    }
-    if (userFqns.isNotEmpty()) {
-        append("    // user-supplied via ").append(userOptionKey).append(":\n")
-        userFqns.forEachIndexed { i, fqn ->
-            append("    ").append(fqn).append("()")
-            if (i < userFqns.size - 1) append(",")
-            append("\n")
-        }
-    }
-}.trimEnd('\n', ',')
+): String {
+    val userComment = if (userFqns.isEmpty()) "" else "    // user-supplied via $userOptionKey:\n"
+    val entries = userFqns.map { "    $it()" } + generated.map { "    ${it.shared.accessor.name}()" }
+    return userComment + entries.joinToString(",\n")
+}

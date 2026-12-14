@@ -4,7 +4,6 @@ import com.mongodb.MongoClientSettings
 import jakarta.`annotation`.Generated
 import java.lang.Class
 import java.time.LocalDate
-import kotlin.Array
 import kotlin.Int
 import kotlin.String
 import kotlin.Suppress
@@ -34,12 +33,9 @@ import scenarios.kotlin.Quantity
  * so it is invoked at most once per type per registry, not per `encode`/`decode`. Caching here
  * would be redundant, and since each generated codec is bound to the `registry` it was built from, could
  * return a codec wired to the wrong registry.
- * User-supplied codecs (via `lazyval.mongodb.codecs`) are instantiated once and returned as-is.
  */
 @Generated("com.qualityminds.lazyval.ksp.internal.codegen.mongo.MongoCodecGenerator")
-public class LazyvalMongoCodecs() : CodecProvider {
-  private val userCodecs: Array<Codec<*>> = arrayOf()
-
+public class LazyvalMongoCodecs : CodecProvider {
   @Suppress("UNCHECKED_CAST")
   override fun <T> `get`(clazz: Class<T>, registry: CodecRegistry): Codec<T>? {
     if (clazz == Ids.ProductId::class.java) {
