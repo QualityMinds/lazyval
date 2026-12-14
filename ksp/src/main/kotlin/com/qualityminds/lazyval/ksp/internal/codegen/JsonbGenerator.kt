@@ -47,7 +47,7 @@ class JsonbGenerator : Generator {
         validatedElements: NonEmptySet<ValidatedKspGeneratorElement>,
         context: Generator.Context
     ): Stream<GeneratorResult> {
-        if (!uniqueMemberNames(validatedElements, context, this)) {
+        if (!uniqueMemberNames(validatedElements, listOf(ADAPTER_ROLE), context, this)) {
             return Stream.empty()
         }
         val adapters = validatedElements.map { generateAdapter(context, it) }
@@ -85,7 +85,7 @@ class JsonbGenerator : Generator {
 
     private fun generateAdapter(context: Generator.Context, element: ValidatedKspGeneratorElement): AdapterMember {
         val elementClassName = element.element.toClassName()
-        val adapterName = "${element.name.flatName()}$ADAPTER_ROLE"
+        val adapterName = memberClassName(element, ADAPTER_ROLE)
         // The unwrapped payload: a value class is not a JSON type, whatever it erases to is.
         val payloadTypeName = element.payloadType.toTypeName()
         val objectCreation = element.kotlin.create("value").kotlinPoet()

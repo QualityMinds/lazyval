@@ -5,6 +5,7 @@ import com.qualityminds.lazyval.collections.NonEmptySet;
 import com.qualityminds.lazyval.processor.spi.ValidatedGeneratorElement;
 
 import javax.lang.model.element.Modifier;
+import java.util.List;
 
 import com.qualityminds.lazyval.processor.internal.codegen.MemberNames;
 
@@ -41,6 +42,8 @@ final class RedisCodegen {
     private static final String REDIS_CACHE_KEYS = "RedisCacheKeys";
     private static final String SERIALIZER_ROLE = "Serializer";
     private static final String KEY_CONVERTER_ROLE = "KeyConverter";
+    /** The roles of the per-type members of {@code RedisSerializers} and {@code RedisCacheKeys}. */
+    static final List<String> API_ROLES = List.of(SERIALIZER_ROLE, KEY_CONVERTER_ROLE);
     private static final String REDIS_PAYLOAD_METHOD = "redisPayloadConversions";
     private static final FieldSpec REDIS_PAYLOAD = FieldSpec.builder(CONVERSION_SERVICE, "REDIS_PAYLOAD",
                     Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL)

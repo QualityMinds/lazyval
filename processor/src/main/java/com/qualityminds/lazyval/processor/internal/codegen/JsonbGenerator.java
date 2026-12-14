@@ -58,7 +58,7 @@ public class JsonbGenerator implements Generator {
 
     @Override
     public Stream<GeneratorResult> generate(NonEmptySet<ValidatedGeneratorElement> elements, Context context) {
-        if (!MemberNames.unique(elements, context, this)) {
+        if (!MemberNames.unique(elements, List.of(ADAPTER_ROLE), context, this)) {
             return Stream.empty();
         }
 
@@ -106,7 +106,7 @@ public class JsonbGenerator implements Generator {
 
     private static TypeSpec generateAdapter(ValidatedGeneratorElement element) {
         var elementType = TypeName.get(element.element().asType());
-        var adapterName = element.name().flatName() + ADAPTER_ROLE;
+        var adapterName = MemberNames.className(element, ADAPTER_ROLE);
 
         // For JsonbAdapter<Original, Adapted>, Adapted must be a reference type — which box() gives
         // us for a primitive payload and leaves alone for any other.

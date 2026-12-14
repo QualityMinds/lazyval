@@ -3,6 +3,7 @@ package com.qualityminds.lazyval.ksp.internal.codegen.jackson
 import com.qualityminds.lazyval.ksp.internal.codegen.kotlinPoet
 import com.qualityminds.lazyval.ksp.internal.codegen.GeneratedStamp.addGeneratedAnnotation
 import com.qualityminds.lazyval.ksp.internal.codegen.SharedInstance
+import com.qualityminds.lazyval.ksp.internal.codegen.memberClassName
 import com.qualityminds.lazyval.ksp.internal.codegen.sharedInstance
 import com.qualityminds.lazyval.ksp.spi.Generator
 import com.qualityminds.lazyval.naming.Payload
@@ -47,6 +48,9 @@ private val QUARKUS_OBJECT_MAPPER_CUSTOMIZER = ClassName("io.quarkus.jackson", "
 private const val SERIALIZER_ROLE = "Serializer"
 private const val DESERIALIZER_ROLE = "Deserializer"
 
+/** The roles of the module's per-type members. */
+internal val JACKSON_ROLES = listOf(SERIALIZER_ROLE, DESERIALIZER_ROLE)
+
 /**
  * The (de)serializer with its shared instance, which the module registers. A delegating one has no delegate:
  * Jackson calls `createContextual` on it before the first value, which returns a new instance with one.
@@ -61,7 +65,7 @@ internal class JacksonCodegen(private val generatorConfig: GeneratorConfig) {
 
     fun generateSerializer(element: ValidatedKspGeneratorElement): Member {
         val elementClassName = element.element.toClassName()
-        val serializerName = "${element.name.flatName()}$SERIALIZER_ROLE"
+        val serializerName = memberClassName(element, SERIALIZER_ROLE)
 
         val serializeMethod = FunSpec.builder("serialize")
             .addModifiers(KModifier.OVERRIDE)
@@ -105,7 +109,7 @@ internal class JacksonCodegen(private val generatorConfig: GeneratorConfig) {
 
     fun generateDeserializer(element: ValidatedKspGeneratorElement): Member {
         val elementClassName = element.element.toClassName()
-        val deserializerName = "${element.name.flatName()}$DESERIALIZER_ROLE"
+        val deserializerName = memberClassName(element, DESERIALIZER_ROLE)
         // A reference payload's delegate can yield null, see deserializeBody
         val returnType = elementClassName.copy(nullable = element.kotlin.createIsNullable || !element.isPayloadPrimitive)
 

@@ -47,6 +47,11 @@ public class SpringDataGenerator implements Generator {
 
     private static final String CONVERTERS_CLASS_NAME = "LazyvalSpringDataConverters";
     private static final String CONFIGURATION_CLASS_NAME = "LazyvalSpringDataConfiguration";
+    private static final String READ_ROLE = "ReadConverter";
+    private static final String WRITE_ROLE = "WriteConverter";
+    // the "Redis" infix keeps them apart from the payload converters other stores share
+    private static final String REDIS_READ_ROLE = "RedisReadConverter";
+    private static final String REDIS_WRITE_ROLE = "RedisWriteConverter";
 
     private static final String CONVERTER_FQN = "org.springframework.core.convert.converter.Converter";
     private static final String READING_CONVERTER_FQN = "org.springframework.data.convert.ReadingConverter";
@@ -110,15 +115,15 @@ public class SpringDataGenerator implements Generator {
         Map<SpringDataStore, List<String>> userConverters = new EnumMap<>(SpringDataStore.class);
         activeStores.forEach(store -> userConverters.put(store, validateUserConverters(store, context, converterPackage)));
 
-        if (!MemberNames.unique(elements, context, this)) {
+        // only the kinds an active store needs: a Redis-only build carries no payload converters
+        Set<ConverterKind> kinds = activeStores.stream().map(SpringDataStore::converterKind)
+                .collect(Collectors.toCollection(() -> EnumSet.noneOf(ConverterKind.class)));
+        if (!MemberNames.unique(elements, roles(kinds), context, this)) {
             return Stream.empty();
         }
 
-        // only the kinds an active store needs: a Redis-only build carries no payload converters
         Map<ConverterKind, List<ConverterMember>> converterSpecs = new EnumMap<>(ConverterKind.class);
-        for (SpringDataStore store : activeStores) {
-            converterSpecs.computeIfAbsent(store.converterKind(), kind -> buildConverters(kind, elements));
-        }
+        kinds.forEach(kind -> converterSpecs.put(kind, buildConverters(kind, elements)));
 
         List<TypeSpec> redisApi = List.of();
         if (converterSpecs.containsKey(ConverterKind.BINARY)) {
@@ -204,17 +209,29 @@ public class SpringDataGenerator implements Generator {
         for (ValidatedGeneratorElement element : elements) {
             switch (kind) {
                 case PAYLOAD -> {
-                    converters.add(ConverterMember.of(element, "ReadConverter", SpringDataGenerator::buildReadConverter));
-                    converters.add(ConverterMember.of(element, "WriteConverter", SpringDataGenerator::buildWriteConverter));
+                    converters.add(ConverterMember.of(element, READ_ROLE, SpringDataGenerator::buildReadConverter));
+                    converters.add(ConverterMember.of(element, WRITE_ROLE, SpringDataGenerator::buildWriteConverter));
                 }
                 case BINARY -> {
-                    // the "Redis" infix keeps them apart from the payload converters other stores share
-                    converters.add(ConverterMember.of(element, "RedisReadConverter", RedisCodegen::buildRedisReadConverter));
-                    converters.add(ConverterMember.of(element, "RedisWriteConverter", RedisCodegen::buildRedisWriteConverter));
+                    converters.add(ConverterMember.of(element, REDIS_READ_ROLE, RedisCodegen::buildRedisReadConverter));
+                    converters.add(ConverterMember.of(element, REDIS_WRITE_ROLE, RedisCodegen::buildRedisWriteConverter));
                 }
             }
         }
         return converters;
+    }
+
+    /** The roles of the per-type members the converter kinds bring, in all classes. */
+    private static List<String> roles(Set<ConverterKind> kinds) {
+        List<String> roles = new ArrayList<>();
+        if (kinds.contains(ConverterKind.PAYLOAD)) {
+            roles.addAll(List.of(READ_ROLE, WRITE_ROLE));
+        }
+        if (kinds.contains(ConverterKind.BINARY)) {
+            roles.addAll(List.of(REDIS_READ_ROLE, REDIS_WRITE_ROLE));
+            roles.addAll(RedisCodegen.API_ROLES);
+        }
+        return roles;
     }
 
     /**
@@ -229,7 +246,7 @@ public class SpringDataGenerator implements Generator {
          */
         static ConverterMember of(ValidatedGeneratorElement element, String role,
                                   BiFunction<ValidatedGeneratorElement, String, TypeSpec> build) {
-            TypeSpec implementation = build.apply(element, element.name().flatName() + role);
+            TypeSpec implementation = build.apply(element, MemberNames.className(element, role));
             return new ConverterMember(implementation, MemberNames.shared(element, role,
                     implementation.superinterfaces().get(0), CodeBlock.of("new $N()", implementation)));
         }

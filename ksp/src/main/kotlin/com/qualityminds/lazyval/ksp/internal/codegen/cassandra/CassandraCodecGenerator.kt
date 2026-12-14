@@ -3,6 +3,7 @@ package com.qualityminds.lazyval.ksp.internal.codegen.cassandra
 import com.qualityminds.lazyval.collections.NonEmptySet
 import com.qualityminds.lazyval.ksp.internal.codegen.GeneratedStamp.addGeneratedAnnotation
 import com.qualityminds.lazyval.ksp.internal.codegen.kotlinPoet
+import com.qualityminds.lazyval.ksp.internal.codegen.memberClassName
 import com.qualityminds.lazyval.ksp.internal.codegen.sharedInstance
 import com.qualityminds.lazyval.ksp.internal.codegen.uniqueMemberNames
 import com.qualityminds.lazyval.ksp.spi.Generator
@@ -63,7 +64,7 @@ class CassandraCodecGenerator : Generator {
             orderedElements += element
             codecSpecs += buildMappingCodec(element, typeCodecConstant)
         }
-        if (!uniqueMemberNames(orderedElements, context, this)) {
+        if (!uniqueMemberNames(orderedElements, listOf(CODEC_ROLE), context, this)) {
             return Stream.empty()
         }
 
@@ -165,7 +166,7 @@ class CassandraCodecGenerator : Generator {
         val elementClassName = element.element.toClassName()
         val payloadTypeName = element.payloadType.toTypeName()
 
-        val codecClassName = "${element.name.flatName()}$CODEC_ROLE"
+        val codecClassName = memberClassName(element, CODEC_ROLE)
 
         val nullableElementClassName = elementClassName.copy(nullable = true)
 

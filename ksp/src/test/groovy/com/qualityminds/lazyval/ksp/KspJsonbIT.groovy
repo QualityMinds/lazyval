@@ -165,4 +165,20 @@ class KspJsonbIT extends Specification {
         and: 'doesnt contain @Generated'
         !result.content(kotlinSource("test/$GENERATED_FILE_NAME")).contains("@Generated")
     }
+
+    void "an internal domain-primitive gets internal per-type functions"() {
+        given: 'an internal domain-primitive, which a public function could not expose'
+        def scenario = Scenario.Kotlin.ofSingle("scenarios/edge/InternalDomainPrimitive.kt")
+                .withDependencies(dependencyJsonbApi)
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario)
+
+        then:
+        result instanceof Testresult.Kotlin.Success
+
+        and:
+        def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/$GENERATED_FILE_NAME").toFile().text
+        generated.contains("internal fun internalDomainPrimitiveAdapter(")
+    }
 }

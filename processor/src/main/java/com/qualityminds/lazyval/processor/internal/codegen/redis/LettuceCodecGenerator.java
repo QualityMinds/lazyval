@@ -122,7 +122,7 @@ public class LettuceCodecGenerator implements Generator {
             codecs.add(textCodec(element, text.get()));
             supported.add(element);
         }
-        if (codecs.isEmpty() || !MemberNames.unique(supported, context, this)) {
+        if (codecs.isEmpty() || !MemberNames.unique(supported, List.of(CODEC_ROLE), context, this)) {
             return Stream.empty();
         }
 

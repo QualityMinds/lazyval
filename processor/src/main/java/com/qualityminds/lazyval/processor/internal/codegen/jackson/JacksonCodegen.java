@@ -37,6 +37,8 @@ final class JacksonCodegen {
     private static final ClassName QUARKUS_OBJECT_MAPPER_CUSTOMIZER = ClassName.get("io.quarkus.jackson", "ObjectMapperCustomizer");
     private static final String SERIALIZER_ROLE = "Serializer";
     private static final String DESERIALIZER_ROLE = "Deserializer";
+    /** The roles of the module's per-type members. */
+    static final List<String> ROLES = List.of(SERIALIZER_ROLE, DESERIALIZER_ROLE);
 
     private final GeneratorConfig generatorConfig;
 
@@ -51,7 +53,7 @@ final class JacksonCodegen {
 
     Member generateSerializer(ValidatedGeneratorElement element) {
         var elementType = TypeName.get(element.element().asType());
-        var serializerName = element.name().flatName() + SERIALIZER_ROLE;
+        var serializerName = MemberNames.className(element, SERIALIZER_ROLE);
 
         var serializeMethod = MethodSpec.methodBuilder("serialize")
                 .addAnnotation(OVERRIDE_ANNOTATION)
@@ -107,7 +109,7 @@ final class JacksonCodegen {
 
     Member generateDeserializer(ValidatedGeneratorElement element) {
         var elementType = TypeName.get(element.element().asType());
-        var deserializerName = element.name().flatName() + DESERIALIZER_ROLE;
+        var deserializerName = MemberNames.className(element, DESERIALIZER_ROLE);
 
         var deserializeMethod = MethodSpec.methodBuilder("deserialize")
                 .addAnnotation(OVERRIDE_ANNOTATION)

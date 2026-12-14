@@ -109,7 +109,7 @@ class LettuceCodecGenerator : Generator {
             codecs += textCodec(element, text, ClassName(codecPackage, TEXT_CODEC))
             supported += element
         }
-        if (codecs.isEmpty() || !uniqueMemberNames(supported, context, this)) {
+        if (codecs.isEmpty() || !uniqueMemberNames(supported, listOf(CODEC_ROLE), context, this)) {
             return Stream.empty()
         }
 

@@ -28,8 +28,10 @@ final class RegistrationSettings {
     }
 
     boolean isEnabled(Generator generator) {
+        // parsed even when the generator's own option overrides it, so that an invalid value is still reported
+        Optional<Boolean> global = booleanOption(LazyvalEnvironment.REGISTER);
         return registrationOption(generator).flatMap(this::booleanOption)
-                .or(() -> booleanOption(LazyvalEnvironment.REGISTER))
+                .or(() -> global)
                 .orElse(true);
     }
 
