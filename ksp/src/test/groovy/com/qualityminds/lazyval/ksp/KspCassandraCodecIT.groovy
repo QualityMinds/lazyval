@@ -313,4 +313,20 @@ class KspCassandraCodecIT extends Specification {
             it.contains("scenarios.cassandracodecs.NoNoArgCassandraCodec") && it.contains("no-arg constructor")
         }
     }
+
+    void "an internal domain-primitive gets internal per-type functions"() {
+        given: 'an internal domain-primitive, which a public function could not expose'
+        def scenario = Scenario.Kotlin.ofSingle("scenarios/edge/InternalDomainPrimitive.kt")
+                .withDependencies(dependencyDriverCore)
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario)
+
+        then:
+        result instanceof Testresult.Kotlin.Success
+
+        and:
+        def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/boundary/persistence/cassandra/$GENERATED_FILE_NAME").toFile().text
+        generated.contains("internal fun internalDomainPrimitiveCodec(")
+    }
 }

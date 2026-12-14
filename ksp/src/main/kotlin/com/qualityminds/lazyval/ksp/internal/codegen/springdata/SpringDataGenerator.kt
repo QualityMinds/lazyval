@@ -4,6 +4,7 @@ import com.qualityminds.lazyval.collections.NonEmptySet
 import com.qualityminds.lazyval.ksp.internal.codegen.GeneratedStamp.addGeneratedAnnotation
 import com.qualityminds.lazyval.ksp.internal.codegen.kotlinPoet
 import com.qualityminds.lazyval.ksp.internal.codegen.SharedInstance
+import com.qualityminds.lazyval.ksp.internal.codegen.memberClassName
 import com.qualityminds.lazyval.ksp.internal.codegen.sharedInstance
 import com.qualityminds.lazyval.ksp.internal.codegen.uniqueMemberNames
 import com.qualityminds.lazyval.ksp.spi.Generator
@@ -52,6 +53,17 @@ private const val OPTION_GENERATED_PACKAGE = "lazyval.springdata.package"
 private const val OPTION_REGISTER = "lazyval.springdata.register"
 private const val CONFIGURATION_NAME = "LazyvalSpringDataConfiguration"
 private const val CONVERTERS_NAME = "LazyvalSpringDataConverters"
+private const val READ_ROLE = "ReadConverter"
+private const val WRITE_ROLE = "WriteConverter"
+// the "Redis" infix keeps them apart from the payload converters other stores share
+private const val REDIS_READ_ROLE = "RedisReadConverter"
+private const val REDIS_WRITE_ROLE = "RedisWriteConverter"
+
+/** The roles of the per-type members each converter kind brings, in all classes. */
+private val ROLES = mapOf(
+    SpringDataStore.ConverterKind.PAYLOAD to listOf(READ_ROLE, WRITE_ROLE),
+    SpringDataStore.ConverterKind.BINARY to listOf(REDIS_READ_ROLE, REDIS_WRITE_ROLE) + REDIS_API_ROLES,
+)
 
 private const val CONVERTER_FQN = "org.springframework.core.convert.converter.Converter"
 private const val READING_CONVERTER_FQN = "org.springframework.data.convert.ReadingConverter"
@@ -101,14 +113,14 @@ class SpringDataGenerator : Generator {
 
         val converters = ClassName(converterPackage, CONVERTERS_NAME)
         val redis = activeStores.any { it.converterKind == SpringDataStore.ConverterKind.BINARY }
-        if (!uniqueMemberNames(validatedElements, context, this)) {
+        // only the kinds an active store needs: a Redis-only build carries no payload converters.
+        // Sorted, so payload converters come before the Redis ones whatever the store order.
+        val kinds = activeStores.map { it.converterKind }.distinct().sorted()
+        if (!uniqueMemberNames(validatedElements, kinds.flatMap { ROLES.getValue(it) }, context, this)) {
             return Stream.empty()
         }
 
-        // only the kinds an active store needs: a Redis-only build carries no payload converters.
-        // Sorted, so payload converters come before the Redis ones whatever the store order.
-        val converterSpecs = activeStores.map { it.converterKind }.distinct().sorted()
-            .associateWith { buildConverters(it, validatedElements, converters) }
+        val converterSpecs = kinds.associateWith { buildConverters(it, validatedElements, converters) }
 
         val convertersSpec = buildSpringDataConverters(converterSpecs, userConverters, context, redis, validatedElements, converters)
         val convertersFile = FileSpec.builder(converterPackage, CONVERTERS_NAME)
@@ -201,15 +213,14 @@ private fun buildConverters(
 ): List<ConverterMember> = elements.flatMap { element ->
     when (kind) {
         SpringDataStore.ConverterKind.PAYLOAD -> listOf(
-            converterMember(element, "ReadConverter", ::buildReadConverter),
-            converterMember(element, "WriteConverter", ::buildWriteConverter),
+            converterMember(element, READ_ROLE, ::buildReadConverter),
+            converterMember(element, WRITE_ROLE, ::buildWriteConverter),
         )
         SpringDataStore.ConverterKind.BINARY -> {
             val serializers = redisSerializersOf(converters)
-            // the "Redis" infix keeps them apart from the payload converters other stores share
             listOf(
-                converterMember(element, "RedisReadConverter") { e, name -> buildRedisReadConverter(e, name, serializers) },
-                converterMember(element, "RedisWriteConverter") { e, name -> buildRedisWriteConverter(e, name, serializers) },
+                converterMember(element, REDIS_READ_ROLE) { e, name -> buildRedisReadConverter(e, name, serializers) },
+                converterMember(element, REDIS_WRITE_ROLE) { e, name -> buildRedisWriteConverter(e, name, serializers) },
             )
         }
     }
@@ -230,7 +241,7 @@ private fun converterMember(
     role: String,
     build: (ValidatedKspGeneratorElement, String) -> TypeSpec,
 ): ConverterMember {
-    val implementation = build(element, "${element.name.flatName()}$role")
+    val implementation = build(element, memberClassName(element, role))
     val type = implementation.superinterfaces.keys.first()
     return ConverterMember(implementation, sharedInstance(element, role, type, CodeBlock.of("%N()", implementation)))
 }

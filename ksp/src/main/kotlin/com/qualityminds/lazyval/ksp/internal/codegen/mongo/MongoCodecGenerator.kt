@@ -3,8 +3,10 @@ package com.qualityminds.lazyval.ksp.internal.codegen.mongo
 import com.qualityminds.lazyval.collections.NonEmptySet
 import com.qualityminds.lazyval.ksp.internal.codegen.kotlinPoet
 import com.qualityminds.lazyval.ksp.internal.codegen.GeneratedStamp.addGeneratedAnnotation
+import com.qualityminds.lazyval.ksp.internal.codegen.memberClassName
 import com.qualityminds.lazyval.ksp.internal.codegen.memberName
-import com.qualityminds.lazyval.ksp.internal.codegen.uniqueMemberNames
+import com.qualityminds.lazyval.ksp.internal.codegen.uniqueMemberNamesWithoutProperties
+import com.qualityminds.lazyval.ksp.internal.codegen.visibleAs
 import com.qualityminds.lazyval.ksp.spi.Generator
 import com.qualityminds.lazyval.ksp.spi.GeneratorResult
 import com.qualityminds.lazyval.ksp.spi.StockGeneratorIds
@@ -104,7 +106,7 @@ class MongoCodecGenerator : Generator {
         if (context.getSetting(OPTION_REPLACED_QUARKUS_REGISTER) != null) {
             context.logError(this, "Option '$OPTION_REPLACED_QUARKUS_REGISTER' was replaced by '$OPTION_REGISTER'.")
         }
-        if (!uniqueMemberNames(validatedElements, context, this)) {
+        if (!uniqueMemberNamesWithoutProperties(validatedElements, listOf(CODEC_ROLE), context, this)) {
             return Stream.empty()
         }
 
@@ -187,7 +189,7 @@ class MongoCodecGenerator : Generator {
         val payloadTypeName = element.payloadType.toTypeName().copy(nullable = false)
         val outerType = elementClassName.copy(nullable = element.kotlin.createIsNullable)
 
-        val codecClassName = "${element.name.flatName()}$CODEC_ROLE"
+        val codecClassName = memberClassName(element, CODEC_ROLE)
         val innerCodecTypeName = CODEC.parameterizedBy(payloadTypeName)
 
         val constructor = FunSpec.constructorBuilder()
@@ -349,6 +351,7 @@ class MongoCodecGenerator : Generator {
         val payloadTypeName = element.payloadType.toTypeName().copy(nullable = false)
         return FunSpec.builder(memberName(element, CODEC_ROLE))
             .addAnnotation(JvmStatic::class)
+            .visibleAs(element)
             .addParameter("registry", CODEC_REGISTRY)
             .returns(CODEC.parameterizedBy(outerType))
             .addStatement("return %N(registry.get(%T::class.javaObjectType))", codecSpec, payloadTypeName)

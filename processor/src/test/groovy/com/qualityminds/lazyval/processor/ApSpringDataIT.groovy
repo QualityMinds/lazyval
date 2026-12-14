@@ -184,4 +184,15 @@ class ApSpringDataIT extends Specification {
         then:
         result == BOTH_AT_DEFAULT
     }
+
+    void "a payload converter and a Redis converter that would share a name are reported"() {
+        given: 'IsbnRedis with ReadConverter and Isbn with RedisReadConverter, with a payload store next to Redis'
+        def scenario = Scenario.Java.of("converter-name clash", "scenarios/java/Isbn.java", "scenarios/edge/IsbnRedis.java")
+                .withDependencies(((classpathFor(MONGO) as List) + (classpathFor(REDIS) as List)).unique())
+
+        expect:
+        testkitJava.run(projectDir, scenario) == new Testresult.Java.Failure("Lazyval: [spring-data] types " +
+                "[scenarios.edge.IsbnRedis, scenarios.java.Isbn] would share the name 'isbnRedisReadConverter' " +
+                "in the generated code; rename one of them")
+    }
 }

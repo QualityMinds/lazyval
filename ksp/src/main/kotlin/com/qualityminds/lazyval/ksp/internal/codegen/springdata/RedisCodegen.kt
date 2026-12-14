@@ -21,6 +21,9 @@ private const val REDIS_CACHE_KEYS = "RedisCacheKeys"
 private const val SERIALIZER_ROLE = "Serializer"
 private const val KEY_CONVERTER_ROLE = "KeyConverter"
 
+/** The roles of the per-type members of `RedisSerializers` and `RedisCacheKeys`. */
+internal val REDIS_API_ROLES = listOf(SERIALIZER_ROLE, KEY_CONVERTER_ROLE)
+
 /**
  * Stands in for the payload while the factory call is built, then gets replaced by the conversion.
  * `#` cannot occur in a Kotlin identifier, so it never collides with a factory or type name.

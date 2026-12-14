@@ -195,4 +195,34 @@ class KspSpringDataIT extends Specification {
         !result.content(kotlinSource(GENERATED_AT_DEFAULT)).contains("@Generated")
         !result.content(kotlinSource(CONVERTERS_AT_DEFAULT)).contains("@Generated")
     }
+
+    void "a payload converter and a Redis converter that would share a name are reported"() {
+        given: 'IsbnRedis with ReadConverter and Isbn with RedisReadConverter, with a payload store next to Redis'
+        def scenario = Scenario.Kotlin.of("converter-name clash", "scenarios/kotlin/Isbn.kt", "scenarios/edge/IsbnRedis.kt")
+                .withDependencies(((classpathFor(MONGO) as List) + (classpathFor(REDIS) as List)).unique())
+
+        expect:
+        testkitKotlin.run(projectDir, scenario) == new Testresult.Kotlin.Failure("Lazyval: [spring-data] types " +
+                "[scenarios.edge.IsbnRedis, scenarios.kotlin.Isbn] would share the name 'isbnRedisReadConverter' " +
+                "in the generated code; rename one of them")
+    }
+
+    void "an internal domain-primitive gets internal per-type functions"() {
+        given: 'an internal domain-primitive, with a payload store next to Redis'
+        def scenario = Scenario.Kotlin.ofSingle("scenarios/edge/InternalDomainPrimitive.kt")
+                .withDependencies(((classpathFor(MONGO) as List) + (classpathFor(REDIS) as List)).unique())
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario)
+
+        then:
+        result instanceof Testresult.Kotlin.Success
+
+        and:
+        def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, CONVERTERS_AT_DEFAULT).toFile().text
+        generated.contains("internal fun internalDomainPrimitiveReadConverter(")
+        generated.contains("internal fun internalDomainPrimitiveRedisReadConverter(")
+        generated.contains("internal fun internalDomainPrimitiveSerializer(")
+        generated.contains("internal fun internalDomainPrimitiveKeyConverter(")
+    }
 }

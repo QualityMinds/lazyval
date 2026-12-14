@@ -103,6 +103,18 @@ class ApIT extends Specification {
         "lazyval.jpa.register"        | "off"
     }
 
+    void "an invalid lazyval.generators.register is reported even where a generator's own option overrides it"() {
+        given: 'Bean Validation, the only generator here, decides by its own option'
+        def scenario = Scenario.Java.quantity()
+                .withDependencies(ApBeanValidationIT.dependencyBeanValidation)
+                .withOption("lazyval.generators.register", "off")
+                .withOption("lazyval.beanvalidation.register", "true")
+
+        expect:
+        testkitJava.run(projectDir, scenario) == new Testresult.Java.Failure(
+                "Lazyval: Option 'lazyval.generators.register' must be 'true' or 'false', but is 'off'.")
+    }
+
     void "a generator registering in META-INF/services despite lazyval.generators.register=false is warned about"() {
         given: 'a third-party generator that ignores the option, see RegistrationIgnoringProbeGenerator'
         def scenario = Scenario.Java.of("registration-ignoring generator",
@@ -118,15 +130,22 @@ class ApIT extends Specification {
                         "but the generator still registers 'probe.ProbeRunnable' in 'META-INF/services/java.lang.Runnable'.")
     }
 
+    @Unroll("#other and Isbn would share #name")
     void "domain-primitives that would share a per-type member name are reported"() {
-        given: 'Isbn and ISBN, both of which would get isbnAdapter() in LazyvalJsonbAdapters'
-        def scenario = Scenario.Java.of("member-name clash", "scenarios/java/Isbn.java", "scenarios/edge/ISBN.java")
+        given: 'Isbn and another type, both of which would get a member named the same in LazyvalJsonbAdapters'
+        def scenario = Scenario.Java.of("member-name clash", "scenarios/java/Isbn.java", "scenarios/edge/${other}.java")
                 .withDependencies(ApJsonbIT.dependencyJsonbApi)
 
         expect: 'reported by every generator with per-type members; JSON-B is the only active one here'
         testkitJava.run(projectDir, scenario) == new Testresult.Java.Failure("Lazyval: [jsonb] types " +
-                "[scenarios.edge.ISBN, scenarios.java.Isbn] would share the name 'isbn' in the generated code; " +
+                "[scenarios.edge.$other, scenarios.java.Isbn] would share the name '$name' in the generated code; " +
                 "rename one of them")
+
+        where:
+        other   | name
+        'ISBN'  | 'isbnAdapter'
+        // the methods are isbn_Adapter() and isbnAdapter(), but both fields are ISBN_ADAPTER
+        'Isbn_' | 'ISBN_ADAPTER'
     }
 
     @Unroll("#scenario.name() fails with '#error'")

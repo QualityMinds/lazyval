@@ -34,7 +34,7 @@ class Jackson2Generator : Generator {
         validatedElements: NonEmptySet<ValidatedKspGeneratorElement>,
         context: Generator.Context
     ): Stream<GeneratorResult> {
-        if (!uniqueMemberNames(validatedElements, context, this)) {
+        if (!uniqueMemberNames(validatedElements, JACKSON_ROLES, context, this)) {
             return Stream.empty()
         }
 

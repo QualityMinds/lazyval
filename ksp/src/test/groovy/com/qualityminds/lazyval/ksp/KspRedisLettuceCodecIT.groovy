@@ -123,4 +123,20 @@ class KspRedisLettuceCodecIT extends Specification {
         result == new Testresult.Kotlin.NothingGenerated("Lazyval: [redis-lettuce] scenarios.lettuce.LanguageTag: no Lettuce codec is generated, " +
                 "its payload type java.util.Locale has no text encoding; write a RedisCodec for it yourself")
     }
+
+    void "an internal domain-primitive gets internal per-type functions"() {
+        given: 'an internal domain-primitive, which a public function could not expose'
+        def scenario = Scenario.Kotlin.ofSingle("scenarios/edge/InternalDomainPrimitive.kt")
+                .withDependencies(dependencyLettuce)
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario)
+
+        then:
+        result instanceof Testresult.Kotlin.Success
+
+        and:
+        def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, GENERATED_AT_DEFAULT).toFile().text
+        generated.contains("internal fun internalDomainPrimitiveCodec(")
+    }
 }

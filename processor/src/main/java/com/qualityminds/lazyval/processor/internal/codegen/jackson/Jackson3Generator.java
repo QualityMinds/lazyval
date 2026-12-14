@@ -49,7 +49,7 @@ public class Jackson3Generator implements Generator {
     @SuppressWarnings("DuplicatedCode")
     @Override
     public Stream<GeneratorResult> generate(NonEmptySet<ValidatedGeneratorElement> elements, Context context) {
-        if (!MemberNames.unique(elements, context, this)) {
+        if (!MemberNames.unique(elements, JacksonCodegen.ROLES, context, this)) {
             return Stream.empty();
         }
 

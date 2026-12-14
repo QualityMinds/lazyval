@@ -112,7 +112,7 @@ public class CassandraCodecGenerator implements Generator {
     @Override
     public Stream<GeneratorResult> generate(NonEmptySet<ValidatedGeneratorElement> elements, Context context) {
         final String codecPackage = context.generatorPackage(OPTION_GENERATED_PACKAGE, "boundary.persistence.cassandra");
-        if (!MemberNames.unique(elements, context, this)) {
+        if (!MemberNames.unique(elements, List.of(CODEC_ROLE), context, this)) {
             return Stream.empty();
         }
 
@@ -196,7 +196,7 @@ public class CassandraCodecGenerator implements Generator {
         TypeName payloadTypeName = TypeName.get(element.payloadType()).box();
         TypeName elementTypeName = TypeName.get(type);
 
-        String codecClassName = element.name().flatName() + CODEC_ROLE;
+        String codecClassName = MemberNames.className(element, CODEC_ROLE);
 
         MethodSpec constructor = MethodSpec.constructorBuilder()
                 .addModifiers(Modifier.PUBLIC)

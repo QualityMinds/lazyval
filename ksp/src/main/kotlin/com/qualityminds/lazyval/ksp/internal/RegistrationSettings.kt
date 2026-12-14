@@ -16,10 +16,11 @@ internal class RegistrationSettings(
 
     private val reportedInvalidOptions = mutableSetOf<String>()
 
-    fun isEnabled(generator: Generator): Boolean =
-        generator.registrationOption()?.let { booleanOption(it) }
-            ?: booleanOption(LazyvalKspEnvironment.REGISTER)
-            ?: true
+    fun isEnabled(generator: Generator): Boolean {
+        // parsed even when the generator's own option overrides it, so that an invalid value is still reported
+        val global = booleanOption(LazyvalKspEnvironment.REGISTER)
+        return generator.registrationOption()?.let { booleanOption(it) } ?: global ?: true
+    }
 
     private fun booleanOption(key: String): Boolean? {
         val raw = options[key] ?: return null

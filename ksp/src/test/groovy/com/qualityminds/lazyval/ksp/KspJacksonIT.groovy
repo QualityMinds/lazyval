@@ -9,6 +9,7 @@ import spock.lang.Shared
 import spock.lang.Specification
 import spock.lang.TempDir
 import spock.lang.Title
+import spock.lang.Unroll
 
 import java.nio.file.Path
 
@@ -241,5 +242,28 @@ class KspJacksonIT extends Specification {
 
         result == new Testresult.Kotlin.Success(kotlinSource("test/$GENERATED_FILE_NAME_2"), kotlinSource("test/$GENERATED_FILE_NAME_3"),
                 serviceLoader(GENERATED_SERVICELOADER_JACKSON_2), serviceLoader(GENERATED_SERVICELOADER_JACKSON_3)).withWarnings(expectedWarning)
+    }
+
+    @Unroll("an internal domain-primitive gets internal per-type functions in #file")
+    void "an internal domain-primitive gets internal per-type functions"() {
+        given: 'an internal domain-primitive, which a public function could not expose'
+        def scenario = Scenario.Kotlin.ofSingle("scenarios/edge/InternalDomainPrimitive.kt")
+                .withDependencies(dependencies)
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario)
+
+        then:
+        result instanceof Testresult.Kotlin.Success
+
+        and:
+        def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/$file").toFile().text
+        generated.contains("internal fun internalDomainPrimitiveSerializer(")
+        generated.contains("internal fun internalDomainPrimitiveDeserializer(")
+
+        where:
+        file                  | dependencies
+        GENERATED_FILE_NAME_2 | [dependencyJackson_2_Core, dependencyJackson_2_Databind]
+        GENERATED_FILE_NAME_3 | [dependencyJackson_3_Core, dependencyJackson_3_Databind]
     }
 }
