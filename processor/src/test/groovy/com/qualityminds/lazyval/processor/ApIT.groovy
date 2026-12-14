@@ -118,6 +118,17 @@ class ApIT extends Specification {
                         "but the generator still registers 'probe.ProbeRunnable' in 'META-INF/services/java.lang.Runnable'.")
     }
 
+    void "domain-primitives that would share a per-type member name are reported"() {
+        given: 'Isbn and ISBN, both of which would get isbnAdapter() in LazyvalJsonbAdapters'
+        def scenario = Scenario.Java.of("member-name clash", "scenarios/java/Isbn.java", "scenarios/edge/ISBN.java")
+                .withDependencies(ApJsonbIT.dependencyJsonbApi)
+
+        expect: 'reported by every generator with per-type members; JSON-B is the only active one here'
+        testkitJava.run(projectDir, scenario) == new Testresult.Java.Failure("Lazyval: [jsonb] types " +
+                "[scenarios.edge.ISBN, scenarios.java.Isbn] would share the name 'isbn' in the generated code; " +
+                "rename one of them")
+    }
+
     @Unroll("#scenario.name() fails with '#error'")
     void "Failing Requirement"() {
         expect:

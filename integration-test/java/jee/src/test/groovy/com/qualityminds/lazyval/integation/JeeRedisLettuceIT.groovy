@@ -39,7 +39,7 @@ class JeeRedisLettuceIT extends AbstractLibertyIT {
 
     def "a domain-primitive round-trips as its plain payload"() {
         given:
-        def commands = valuesOf(LazyvalLettuceCodecs.ISBN)
+        def commands = valuesOf(LazyvalLettuceCodecs.isbnCodec())
         def isbn = Isbn.parse('978-3-16-148410-0')
 
         when:
@@ -54,7 +54,7 @@ class JeeRedisLettuceIT extends AbstractLibertyIT {
 
     def "a numeric payload stays usable for Redis' own commands"() {
         given:
-        def commands = valuesOf(LazyvalLettuceCodecs.QUANTITY)
+        def commands = valuesOf(LazyvalLettuceCodecs.quantityCodec())
         commands.set('template:quantity', new Quantity(2))
 
         when: 'Redis increments the stored value natively'
@@ -66,7 +66,7 @@ class JeeRedisLettuceIT extends AbstractLibertyIT {
 
     def "domain-primitives work in Redis data structures"() {
         given:
-        def commands = valuesOf(LazyvalLettuceCodecs.ISBN)
+        def commands = valuesOf(LazyvalLettuceCodecs.isbnCodec())
         def a = Isbn.parse('978-3-16-148410-0')
         def b = Isbn.parse('3-86680-192-0')
 
@@ -82,7 +82,7 @@ class JeeRedisLettuceIT extends AbstractLibertyIT {
     def "a domain-primitive as key is its plain payload"() {
         given:
         def isbn = Isbn.parse('978-3-16-148410-0')
-        def commands = connect(RedisCodec.of(LazyvalLettuceCodecs.ISBN, StringCodec.UTF8))
+        def commands = connect(RedisCodec.of(LazyvalLettuceCodecs.isbnCodec(), StringCodec.UTF8))
 
         when:
         commands.set(isbn, 'some value')

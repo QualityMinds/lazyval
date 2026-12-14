@@ -3,6 +3,7 @@ package com.qualityminds.lazyval.processor.internal.codegen.mongo;
 import com.palantir.javapoet.*;
 import com.qualityminds.lazyval.collections.NonEmptySet;
 import com.qualityminds.lazyval.processor.internal.codegen.GeneratedStamp;
+import com.qualityminds.lazyval.processor.internal.codegen.MemberNames;
 import com.qualityminds.lazyval.processor.spi.Generator;
 import com.qualityminds.lazyval.processor.spi.GeneratorResult;
 import com.qualityminds.lazyval.processor.spi.StockGeneratorIds;
@@ -88,6 +89,7 @@ public class MongoCodecGenerator implements Generator {
 
     private static final String CODECS_CLASS_NAME = "LazyvalMongoCodecs";
     private static final String REGISTRAR_CLASS_NAME = "LazyvalMongoCodecRegistrar";
+    private static final String CODEC_ROLE = "Codec";
 
     @Override
     public String generatorId() {
@@ -115,6 +117,9 @@ public class MongoCodecGenerator implements Generator {
 
         context.getSetting(OPTION_REPLACED_QUARKUS_REGISTER).ifPresent(ignored -> context.logError(this,
                 "Option '%s' was replaced by '%s'.".formatted(OPTION_REPLACED_QUARKUS_REGISTER, OPTION_REGISTER)));
+        if (!MemberNames.unique(elements, context, this)) {
+            return Stream.empty();
+        }
 
         List<String> userCodecFqns = validateUserCodecs(context, codecPackage);
 
@@ -192,7 +197,7 @@ public class MongoCodecGenerator implements Generator {
         TypeName payloadTypeName = TypeName.get(element.payloadType()).box();
         TypeName elementTypeName = TypeName.get(type);
 
-        String codecClassName = element.name().flatName() + "Codec";
+        String codecClassName = element.name().flatName() + CODEC_ROLE;
         TypeName innerCodecTypeName = ParameterizedTypeName.get(CODEC, payloadTypeName);
 
         FieldSpec innerCodecField = FieldSpec.builder(innerCodecTypeName, "innerCodec", Modifier.PRIVATE, Modifier.FINAL)
@@ -234,6 +239,7 @@ public class MongoCodecGenerator implements Generator {
                 .build();
 
         return TypeSpec.classBuilder(codecClassName)
+                .addModifiers(Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL)
                 .addSuperinterface(ParameterizedTypeName.get(CODEC, elementTypeName))
                 .addField(innerCodecField)
                 .addMethod(constructor)
@@ -254,11 +260,19 @@ public class MongoCodecGenerator implements Generator {
 
         MethodSpec constructor = buildConstructor(elements, userCodecFqns);
 
-        MethodSpec getMethod = buildGetMethod(elements, !userCodecFqns.isEmpty());
+        List<MethodSpec> accessors = new ArrayList<>(elements.size());
+        for (int i = 0; i < elements.size(); i++) {
+            accessors.add(buildAccessor(elements.get(i), codecSpecs.get(i)));
+        }
+
+        MethodSpec getMethod = buildGetMethod(elements, accessors, !userCodecFqns.isEmpty());
 
         var builder = TypeSpec.classBuilder(CODECS_CLASS_NAME)
                 .addJavadoc("""
                         A {@link $T} with one native MongoDB {@code Codec} per generated domain-primitive.
+
+                        <p>The codec of a single domain-primitive is also available on its own, e.g. {@code $L(registry)},
+                        built on the payload's codec from the given {@code registry}.
 
                         <p>{@code get} intentionally does not cache generated codecs: for generated types it returns a fresh codec on every call.
                         The MongoDB registry ({@code ProvidersCodecRegistry}) already memoizes the result per
@@ -266,7 +280,7 @@ public class MongoCodecGenerator implements Generator {
                         {@code encode}/{@code decode}. Caching here would be redundant, and since each generated codec is bound
                         to the {@code registry} it was built from, could return a codec wired to the wrong registry.
                         <p>User-supplied codecs (via {@code lazyval.mongodb.codecs}) are instantiated once and returned as-is.
-                        """, CODEC_PROVIDER)
+                        """, CODEC_PROVIDER, accessors.get(0).name())
                 .addAnnotation(GeneratedStamp.forGenerator(MongoCodecGenerator.class))
                 .addModifiers(Modifier.PUBLIC, Modifier.FINAL)
                 .addSuperinterface(CODEC_PROVIDER)
@@ -296,7 +310,8 @@ public class MongoCodecGenerator implements Generator {
             builder.addMethod(asRegistry);
         }
 
-        codecSpecs.forEach(spec -> builder.addType(spec.toBuilder().addModifiers(Modifier.STATIC).build()));
+        builder.addMethods(accessors);
+        codecSpecs.forEach(builder::addType);
 
         return builder.build();
     }
@@ -347,7 +362,20 @@ public class MongoCodecGenerator implements Generator {
         return ctor.build();
     }
 
-    private static MethodSpec buildGetMethod(List<ValidatedGeneratorElement> elements, boolean hasUserCodecs) {
+    private static MethodSpec buildAccessor(ValidatedGeneratorElement element, TypeSpec codecSpec) {
+        TypeName elementTypeName = TypeName.get(element.element().asType());
+        TypeName payloadTypeName = TypeName.get(element.payloadType()).box();
+        return MethodSpec.methodBuilder(MemberNames.of(element, CODEC_ROLE))
+                .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
+                .returns(ParameterizedTypeName.get(CODEC, elementTypeName))
+                .addParameter(CODEC_REGISTRY, "registry")
+                .addStatement("return new $N(registry.get($T.class))", codecSpec, payloadTypeName)
+                .build();
+    }
+
+    private static MethodSpec buildGetMethod(List<ValidatedGeneratorElement> elements,
+                                             List<MethodSpec> accessors,
+                                             boolean hasUserCodecs) {
         TypeVariableName t = TypeVariableName.get("T");
 
         MethodSpec.Builder method = MethodSpec.methodBuilder("get")
@@ -368,13 +396,10 @@ public class MongoCodecGenerator implements Generator {
                     .endControlFlow();
         }
 
-        for (ValidatedGeneratorElement element : elements) {
-            TypeName elementTypeName = TypeName.get(element.element().asType());
-            TypeName payloadTypeName = TypeName.get(element.payloadType()).box();
-            String codecClassName = element.name().flatName() + "Codec";
-
+        for (int i = 0; i < elements.size(); i++) {
+            TypeName elementTypeName = TypeName.get(elements.get(i).element().asType());
             method.beginControlFlow("if (clazz == $T.class)", elementTypeName)
-                    .addStatement("return ($T<T>) new $L(registry.get($T.class))", CODEC, codecClassName, payloadTypeName)
+                    .addStatement("return ($T<T>) $N(registry)", CODEC, accessors.get(i))
                     .endControlFlow();
         }
 

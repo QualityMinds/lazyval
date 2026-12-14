@@ -3,7 +3,9 @@ package com.qualityminds.lazyval.ksp.internal.codegen.springdata
 import com.qualityminds.lazyval.collections.NonEmptySet
 import com.qualityminds.lazyval.ksp.internal.codegen.GeneratedStamp.addGeneratedAnnotation
 import com.qualityminds.lazyval.ksp.internal.codegen.kotlinPoet
-import com.qualityminds.lazyval.ksp.internal.codegen.uniqueConstantNames
+import com.qualityminds.lazyval.ksp.internal.codegen.SharedInstance
+import com.qualityminds.lazyval.ksp.internal.codegen.sharedInstance
+import com.qualityminds.lazyval.ksp.internal.codegen.uniqueMemberNames
 import com.qualityminds.lazyval.ksp.spi.Generator
 import com.qualityminds.lazyval.ksp.spi.GeneratorResult
 import com.qualityminds.lazyval.ksp.spi.StockGeneratorIds
@@ -99,7 +101,7 @@ class SpringDataGenerator : Generator {
 
         val converters = ClassName(converterPackage, CONVERTERS_NAME)
         val redis = activeStores.any { it.converterKind == SpringDataStore.ConverterKind.BINARY }
-        if (redis && !uniqueConstantNames(validatedElements, context, this)) {
+        if (!uniqueMemberNames(validatedElements, context, this)) {
             return Stream.empty()
         }
 
@@ -112,7 +114,7 @@ class SpringDataGenerator : Generator {
         val convertersFile = FileSpec.builder(converterPackage, CONVERTERS_NAME)
             .addType(convertersSpec)
             .apply { if (redis) addProperty(buildRedisPayload()) }
-            .apply { converterSpecs.values.flatten().forEach { addType(it) } }
+            .apply { converterSpecs.values.flatten().forEach { addType(it.implementation) } }
             .build()
 
         val results = mutableListOf<GeneratorResult>(
@@ -196,22 +198,49 @@ private fun buildConverters(
     kind: SpringDataStore.ConverterKind,
     elements: NonEmptySet<ValidatedKspGeneratorElement>,
     converters: ClassName,
-): List<TypeSpec> = elements.flatMap { element ->
+): List<ConverterMember> = elements.flatMap { element ->
     when (kind) {
-        SpringDataStore.ConverterKind.PAYLOAD -> listOf(buildReadConverter(element), buildWriteConverter(element))
+        SpringDataStore.ConverterKind.PAYLOAD -> listOf(
+            converterMember(element, "ReadConverter", ::buildReadConverter),
+            converterMember(element, "WriteConverter", ::buildWriteConverter),
+        )
         SpringDataStore.ConverterKind.BINARY -> {
             val serializers = redisSerializersOf(converters)
-            listOf(buildRedisReadConverter(element, serializers), buildRedisWriteConverter(element, serializers))
+            // the "Redis" infix keeps them apart from the payload converters other stores share
+            listOf(
+                converterMember(element, "RedisReadConverter") { e, name -> buildRedisReadConverter(e, name, serializers) },
+                converterMember(element, "RedisWriteConverter") { e, name -> buildRedisWriteConverter(e, name, serializers) },
+            )
         }
     }
 }
 
-private fun buildReadConverter(element: ValidatedKspGeneratorElement): TypeSpec {
+/**
+ * A converter's private class, e.g. `IsbnReadConverter`, and its shared instance, handed out by e.g.
+ * `isbnReadConverter()`.
+ */
+private class ConverterMember(val implementation: TypeSpec, val shared: SharedInstance)
+
+/**
+ * @param role  what the converter does, e.g. `ReadConverter`; names class, property and function
+ * @param build builds the class from the element and the class name
+ */
+private fun converterMember(
+    element: ValidatedKspGeneratorElement,
+    role: String,
+    build: (ValidatedKspGeneratorElement, String) -> TypeSpec,
+): ConverterMember {
+    val implementation = build(element, "${element.name.flatName()}$role")
+    val type = implementation.superinterfaces.keys.first()
+    return ConverterMember(implementation, sharedInstance(element, role, type, CodeBlock.of("%N()", implementation)))
+}
+
+private fun buildReadConverter(element: ValidatedKspGeneratorElement, className: String): TypeSpec {
     val elementClassName = element.element.toClassName()
     val payloadTypeName = element.payloadType.toTypeName()
     val returnType = elementClassName.copy(nullable = element.kotlin.createIsNullable)
 
-    return TypeSpec.classBuilder("${element.name.flatName()}ReadConverter")
+    return TypeSpec.classBuilder(className)
         .addModifiers(KModifier.PRIVATE)
         .addAnnotation(READING_CONVERTER)
         .addSuperinterface(
@@ -228,11 +257,11 @@ private fun buildReadConverter(element: ValidatedKspGeneratorElement): TypeSpec 
         .build()
 }
 
-private fun buildWriteConverter(element: ValidatedKspGeneratorElement): TypeSpec {
+private fun buildWriteConverter(element: ValidatedKspGeneratorElement, className: String): TypeSpec {
     val elementClassName = element.element.toClassName()
     val payloadTypeName = element.payloadType.toTypeName()
 
-    return TypeSpec.classBuilder("${element.name.flatName()}WriteConverter")
+    return TypeSpec.classBuilder(className)
         .addModifiers(KModifier.PRIVATE)
         .addAnnotation(WRITING_CONVERTER)
         .addSuperinterface(
@@ -255,7 +284,7 @@ private fun buildWriteConverter(element: ValidatedKspGeneratorElement): TypeSpec
  */
 @Suppress("LongParameterList")
 private fun buildSpringDataConverters(
-    converterSpecs: Map<SpringDataStore.ConverterKind, List<TypeSpec>>,
+    converterSpecs: Map<SpringDataStore.ConverterKind, List<ConverterMember>>,
     userConverters: Map<SpringDataStore, List<String>>,
     context: Generator.Context,
     redis: Boolean,
@@ -265,10 +294,11 @@ private fun buildSpringDataConverters(
     val convertersBuilder = TypeSpec.objectBuilder(converters)
         .addGeneratedAnnotation(SpringDataGenerator::class, context)
         .addKdoc("""
-            Generated Spring Data converters, per store.
+            Generated Spring Data converters, per store and per domain-primitive.
 
             `$CONFIGURATION_NAME` registers them with each store's `CustomConversions` bean. With registration
-            disabled, hand them to a `CustomConversions` bean of your own.
+            disabled, hand them to a `CustomConversions` bean of your own: all of a store's converters
+            at once, or the ones of single domain-primitives.
 
             Generated by the Lazyval annotation processor. Do not modify.
         """.trimIndent())
@@ -278,6 +308,8 @@ private fun buildSpringDataConverters(
             buildConvertersFunction(store, converterSpecs.getValue(store.converterKind), userFqns)
         )
     }
+    // payload converters before the Redis ones, as the map is sorted by kind
+    converterSpecs.values.flatten().forEach { convertersBuilder.addProperty(it.shared.property).addFunction(it.shared.accessor) }
 
     if (redis) {
         convertersBuilder.addType(buildRedisSerializers(elements))
@@ -343,7 +375,7 @@ private fun buildBeanMethod(
 
 private fun buildConvertersFunction(
     store: SpringDataStore,
-    generated: List<TypeSpec>,
+    generated: List<ConverterMember>,
     userFqns: List<String>
 ): FunSpec {
     val conversions = store.conversionsType.simpleName
@@ -364,12 +396,12 @@ private fun buildConvertersFunction(
 }
 
 private fun buildConverterListInit(
-    generated: List<TypeSpec>,
+    generated: List<ConverterMember>,
     userFqns: List<String>,
     userOptionKey: String
 ): String = buildString {
-    generated.forEachIndexed { i, spec ->
-        append("    ").append(spec.name).append("()")
+    generated.forEachIndexed { i, member ->
+        append("    ").append(member.shared.accessor.name).append("()")
         val trailingComma = i < generated.size - 1 || userFqns.isNotEmpty()
         if (trailingComma) append(",")
         append("\n")

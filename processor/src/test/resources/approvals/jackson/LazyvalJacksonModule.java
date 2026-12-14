@@ -21,8 +21,30 @@ import tools.jackson.databind.module.SimpleModule;
 import tools.jackson.databind.module.SimpleSerializers;
 import tools.jackson.databind.ser.std.StdSerializer;
 
+/**
+ * Jackson module with a serializer and a deserializer per domain-primitive.
+ * <p>
+ * The ones of a single domain-primitive are also available on their own, e.g. {@code idsProductIdSerializer()} and
+ * {@code idsProductIdDeserializer()}, to be registered with a module of your own.
+ */
 @Generated("com.qualityminds.lazyval.processor.internal.codegen.jackson.Jackson3Generator")
 public class LazyvalJacksonModule extends SimpleModule {
+  private static final ValueSerializer<Ids.ProductId> IDS_PRODUCT_ID_SERIALIZER = new IdsProductIdSerializer(null);
+
+  private static final ValueSerializer<Isbn> ISBN_SERIALIZER = new IsbnSerializer(null);
+
+  private static final ValueSerializer<OrderDate> ORDER_DATE_SERIALIZER = new OrderDateSerializer(null);
+
+  private static final ValueSerializer<Quantity> QUANTITY_SERIALIZER = new QuantitySerializer();
+
+  private static final ValueDeserializer<Ids.ProductId> IDS_PRODUCT_ID_DESERIALIZER = new IdsProductIdDeserializer(null);
+
+  private static final ValueDeserializer<Isbn> ISBN_DESERIALIZER = new IsbnDeserializer(null);
+
+  private static final ValueDeserializer<OrderDate> ORDER_DATE_DESERIALIZER = new OrderDateDeserializer(null);
+
+  private static final ValueDeserializer<Quantity> QUANTITY_DESERIALIZER = new QuantityDeserializer(null);
+
   public LazyvalJacksonModule() {
     super("LazyvalJacksonModule", Version.unknownVersion());
   }
@@ -32,21 +54,51 @@ public class LazyvalJacksonModule extends SimpleModule {
     super.setupModule(context);
     SimpleSerializers sers = new SimpleSerializers();
     SimpleDeserializers desers = new SimpleDeserializers();
-    sers.addSerializer(Ids.ProductId.class, IdsProductIdSerializer.INSTANCE);
-    sers.addSerializer(Isbn.class, IsbnSerializer.INSTANCE);
-    sers.addSerializer(OrderDate.class, OrderDateSerializer.INSTANCE);
-    sers.addSerializer(Quantity.class, QuantitySerializer.INSTANCE);
-    desers.addDeserializer(Ids.ProductId.class, IdsProductIdDeserializer.INSTANCE);
-    desers.addDeserializer(Isbn.class, IsbnDeserializer.INSTANCE);
-    desers.addDeserializer(OrderDate.class, OrderDateDeserializer.INSTANCE);
-    desers.addDeserializer(Quantity.class, QuantityDeserializer.INSTANCE);
+    sers.addSerializer(Ids.ProductId.class, idsProductIdSerializer());
+    sers.addSerializer(Isbn.class, isbnSerializer());
+    sers.addSerializer(OrderDate.class, orderDateSerializer());
+    sers.addSerializer(Quantity.class, quantitySerializer());
+    desers.addDeserializer(Ids.ProductId.class, idsProductIdDeserializer());
+    desers.addDeserializer(Isbn.class, isbnDeserializer());
+    desers.addDeserializer(OrderDate.class, orderDateDeserializer());
+    desers.addDeserializer(Quantity.class, quantityDeserializer());
     context.addSerializers(sers);
     context.addDeserializers(desers);
   }
 
-  static class IdsProductIdSerializer extends StdSerializer<Ids.ProductId> {
-    static final IdsProductIdSerializer INSTANCE = new IdsProductIdSerializer(null);
+  public static ValueSerializer<Ids.ProductId> idsProductIdSerializer() {
+    return IDS_PRODUCT_ID_SERIALIZER;
+  }
 
+  public static ValueSerializer<Isbn> isbnSerializer() {
+    return ISBN_SERIALIZER;
+  }
+
+  public static ValueSerializer<OrderDate> orderDateSerializer() {
+    return ORDER_DATE_SERIALIZER;
+  }
+
+  public static ValueSerializer<Quantity> quantitySerializer() {
+    return QUANTITY_SERIALIZER;
+  }
+
+  public static ValueDeserializer<Ids.ProductId> idsProductIdDeserializer() {
+    return IDS_PRODUCT_ID_DESERIALIZER;
+  }
+
+  public static ValueDeserializer<Isbn> isbnDeserializer() {
+    return ISBN_DESERIALIZER;
+  }
+
+  public static ValueDeserializer<OrderDate> orderDateDeserializer() {
+    return ORDER_DATE_DESERIALIZER;
+  }
+
+  public static ValueDeserializer<Quantity> quantityDeserializer() {
+    return QUANTITY_DESERIALIZER;
+  }
+
+  private static final class IdsProductIdSerializer extends StdSerializer<Ids.ProductId> {
     private final ValueSerializer<Object> innerSerializer;
 
     protected IdsProductIdSerializer(ValueSerializer<Object> innerSerializer) {
@@ -66,9 +118,7 @@ public class LazyvalJacksonModule extends SimpleModule {
     }
   }
 
-  static class IsbnSerializer extends StdSerializer<Isbn> {
-    static final IsbnSerializer INSTANCE = new IsbnSerializer(null);
-
+  private static final class IsbnSerializer extends StdSerializer<Isbn> {
     private final ValueSerializer<Object> innerSerializer;
 
     protected IsbnSerializer(ValueSerializer<Object> innerSerializer) {
@@ -88,9 +138,7 @@ public class LazyvalJacksonModule extends SimpleModule {
     }
   }
 
-  static class OrderDateSerializer extends StdSerializer<OrderDate> {
-    static final OrderDateSerializer INSTANCE = new OrderDateSerializer(null);
-
+  private static final class OrderDateSerializer extends StdSerializer<OrderDate> {
     private final ValueSerializer<Object> innerSerializer;
 
     protected OrderDateSerializer(ValueSerializer<Object> innerSerializer) {
@@ -110,9 +158,7 @@ public class LazyvalJacksonModule extends SimpleModule {
     }
   }
 
-  static class QuantitySerializer extends StdSerializer<Quantity> {
-    static final QuantitySerializer INSTANCE = new QuantitySerializer();
-
+  private static final class QuantitySerializer extends StdSerializer<Quantity> {
     protected QuantitySerializer() {
       super(Quantity.class);
     }
@@ -123,9 +169,7 @@ public class LazyvalJacksonModule extends SimpleModule {
     }
   }
 
-  static class IdsProductIdDeserializer extends StdDeserializer<Ids.ProductId> {
-    static final IdsProductIdDeserializer INSTANCE = new IdsProductIdDeserializer(null);
-
+  private static final class IdsProductIdDeserializer extends StdDeserializer<Ids.ProductId> {
     private final ValueDeserializer<Object> innerDeserializer;
 
     protected IdsProductIdDeserializer(ValueDeserializer<Object> innerDeserializer) {
@@ -149,9 +193,7 @@ public class LazyvalJacksonModule extends SimpleModule {
     }
   }
 
-  static class IsbnDeserializer extends StdDeserializer<Isbn> {
-    static final IsbnDeserializer INSTANCE = new IsbnDeserializer(null);
-
+  private static final class IsbnDeserializer extends StdDeserializer<Isbn> {
     private final ValueDeserializer<Object> innerDeserializer;
 
     protected IsbnDeserializer(ValueDeserializer<Object> innerDeserializer) {
@@ -175,9 +217,7 @@ public class LazyvalJacksonModule extends SimpleModule {
     }
   }
 
-  static class OrderDateDeserializer extends StdDeserializer<OrderDate> {
-    static final OrderDateDeserializer INSTANCE = new OrderDateDeserializer(null);
-
+  private static final class OrderDateDeserializer extends StdDeserializer<OrderDate> {
     private final ValueDeserializer<Object> innerDeserializer;
 
     protected OrderDateDeserializer(ValueDeserializer<Object> innerDeserializer) {
@@ -201,9 +241,7 @@ public class LazyvalJacksonModule extends SimpleModule {
     }
   }
 
-  static class QuantityDeserializer extends StdDeserializer<Quantity> {
-    static final QuantityDeserializer INSTANCE = new QuantityDeserializer(null);
-
+  private static final class QuantityDeserializer extends StdDeserializer<Quantity> {
     private final ValueDeserializer<Object> innerDeserializer;
 
     protected QuantityDeserializer(ValueDeserializer<Object> innerDeserializer) {

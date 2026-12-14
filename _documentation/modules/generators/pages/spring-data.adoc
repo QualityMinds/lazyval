@@ -1,7 +1,7 @@
 = Spring Data
 
 This generator produces `LazyvalSpringDataConverters`, which contains all read/write converters for your
-domain-primitives as private nested types and returns them per store, and a `@Configuration` class
+domain-primitives as private nested types and returns them per store and per domain-primitive, and a `@Configuration` class
 `LazyvalSpringDataConfiguration` that registers them with the detected Spring Data store's `CustomConversions` bean.
 It activates whenever `spring-data-commons` is on the classpath, which is always the case when any Spring
 Data store module is present.
@@ -80,7 +80,10 @@ see <<user-supplied-converters>>.
 
 `LazyvalSpringDataConverters` holds all read/write converters as private, final types — they are plain objects
 instantiated with `new`, not Spring beans, and are not visible outside the generated file. For each store present on
-the classpath, a method such as `forCassandra()` or `forMongo()` returns its converters.
+the classpath, a method such as `forCassandra()` or `forMongo()` returns its converters. A method per domain-primitive
+and direction, such as `isbnReadConverter()` and `isbnWriteConverter()`, returns a single one, typed as `Converter`;
+see xref:index.adoc#member-names[Member names]. For Redis, which converts to and from `byte[]`, these are
+`isbnRedisReadConverter()` and `isbnRedisWriteConverter()`.
 `LazyvalSpringDataConfiguration` registers them with a `<Store>CustomConversions` bean per store.
 
 [tabs]
@@ -96,14 +99,28 @@ public final class LazyvalSpringDataConverters {
 
     public static List<Converter<?, ?>> forCassandra() {
         return List.of(
-            new IsbnReadConverter(),
-            new IsbnWriteConverter(),
-            new QuantityReadConverter(),
-            new QuantityWriteConverter()
+            isbnReadConverter(),
+            isbnWriteConverter(),
+            quantityReadConverter(),
+            quantityWriteConverter()
         );
     }
 
     // .. one method per store on the classpath
+
+    private static final Converter<String, Isbn> ISBN_READ_CONVERTER = new IsbnReadConverter();
+
+    private static final Converter<Isbn, String> ISBN_WRITE_CONVERTER = new IsbnWriteConverter();
+
+    public static Converter<String, Isbn> isbnReadConverter() {
+        return ISBN_READ_CONVERTER;
+    }
+
+    public static Converter<Isbn, String> isbnWriteConverter() {
+        return ISBN_WRITE_CONVERTER;
+    }
+
+    // .. one pair of methods per domain-primitive
 
     @ReadingConverter
     private static final class IsbnReadConverter implements Converter<String, Isbn> {
@@ -145,13 +162,25 @@ object LazyvalSpringDataConverters {
 
     @JvmStatic
     fun forCassandra(): List<Converter<*, *>> = listOf(
-        IsbnReadConverter(),
-        IsbnWriteConverter(),
-        QuantityReadConverter(),
-        QuantityWriteConverter()
+        isbnReadConverter(),
+        isbnWriteConverter(),
+        quantityReadConverter(),
+        quantityWriteConverter()
     )
 
     // .. one function per store on the classpath
+
+    private val ISBN_READ_CONVERTER: Converter<String, Isbn> = IsbnReadConverter()
+
+    private val ISBN_WRITE_CONVERTER: Converter<Isbn, String> = IsbnWriteConverter()
+
+    @JvmStatic
+    fun isbnReadConverter(): Converter<String, Isbn> = ISBN_READ_CONVERTER
+
+    @JvmStatic
+    fun isbnWriteConverter(): Converter<Isbn, String> = ISBN_WRITE_CONVERTER
+
+    // .. one pair of functions per domain-primitive
 }
 
 // file-private — not visible outside this file
@@ -182,7 +211,9 @@ class LazyvalSpringDataConfiguration {
 ====
 
 For Redis, `LazyvalSpringDataConverters` also holds the public `RedisSerializers` and `RedisCacheKeys`, for
-`RedisTemplate`, cache values and cache keys.
+`RedisTemplate`, cache values and cache keys: `RedisSerializers.isbnSerializer()` returns a `RedisSerializer<Isbn>`,
+`RedisCacheKeys.isbnKeyConverter()` a `Converter<Isbn, String>`, and `RedisCacheKeys.registerAll` registers every
+cache-key converter.
 
 When Spring Boot is present, each `CustomConversions` bean is annotated with `@ConditionalOnMissingBean`
 so that it can be replaced by a custom configuration when needed.
@@ -241,6 +272,21 @@ class PersistenceConfiguration {
 ----
 
 The returned lists include the converters configured via `lazyval.springdata.<store>.converters`.
+
+To leave out or replace single converters, assemble the list from the per-type methods instead, e.g. with a converter
+of your own reading `Isbn`:
+
+[source,java]
+----
+@Bean
+MongoCustomConversions mongoCustomConversions() {
+    return new MongoCustomConversions(List.of(
+            new LenientIsbnReadConverter(),
+            LazyvalSpringDataConverters.isbnWriteConverter(),
+            LazyvalSpringDataConverters.quantityReadConverter(),
+            LazyvalSpringDataConverters.quantityWriteConverter()));
+}
+----
 
 For Redis repositories, the configuration also contributes a `BeanPostProcessor` that hands the conversions' simple
 types to the `RedisMappingContext`; without it, domain-primitives count as entities there and `@Indexed` on them

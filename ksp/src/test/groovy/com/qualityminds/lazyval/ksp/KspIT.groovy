@@ -155,6 +155,17 @@ class KspIT extends Specification {
                         "but the generator still registers 'probe.ProbeRunnable' in 'META-INF/services/java.lang.Runnable'.")
     }
 
+    void "domain-primitives that would share a per-type member name are reported"() {
+        given: 'Isbn and ISBN, both of which would get isbnAdapter() in LazyvalJsonbAdapters'
+        def scenario = Scenario.Kotlin.of("member-name clash", "scenarios/kotlin/Isbn.kt", "scenarios/edge/ISBN.kt")
+                .withDependencies(KspJsonbIT.dependencyJsonbApi)
+
+        expect: 'reported by every generator with per-type members; JSON-B is the only active one here'
+        testkitKotlin.run(projectDir, scenario) == new Testresult.Kotlin.Failure("Lazyval: [jsonb] types " +
+                "[scenarios.edge.ISBN, scenarios.kotlin.Isbn] would share the name 'isbn' in the generated code; " +
+                "rename one of them")
+    }
+
     @Unroll("#scenario.name() fails with '#error'")
     void "Failing Requirement"() {
         given:

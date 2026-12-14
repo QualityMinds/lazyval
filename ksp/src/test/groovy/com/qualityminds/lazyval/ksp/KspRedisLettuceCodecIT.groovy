@@ -108,7 +108,7 @@ class KspRedisLettuceCodecIT extends Specification {
 
         and:
         def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, GENERATED_AT_DEFAULT).toFile().text
-        generated.contains("QUANTITY")
+        generated.contains("quantityCodec()")
         !generated.contains("LanguageTag")
     }
 

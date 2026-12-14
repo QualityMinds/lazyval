@@ -45,8 +45,10 @@ see <<manual-registration>>. Overrides `lazyval.generators.register`. Defaults t
 
 == Generated Files
 
-A single `LazyvalCassandraCodecs` utility class is generated that contains one(package-private) `MappingCodec` inner class
-per domain-primitive. It also exposes an `all()` method which is intended to be used for registration.
+A single `LazyvalCassandraCodecs` utility class is generated that contains one private `MappingCodec` inner class
+per domain-primitive. Its `all()` method returns all of them and is intended to be used for registration; a method per
+domain-primitive, such as `isbnCodec()`, returns a single one, typed as `TypeCodec`
+(see xref:index.adoc#member-names[Member names]).
 
 [tabs]
 ====
@@ -60,13 +62,21 @@ public final class LazyvalCassandraCodecs {
 
   public static TypeCodec<?>[] all() {
     return new TypeCodec[] {
-            new OrderDateCodec(),
-            new QuantityCodec(),
-            new IsbnCodec()
+            isbnCodec(),
+            orderDateCodec(),
+            quantityCodec()
         };
   }
 
-  static class QuantityCodec extends MappingCodec<Integer, Quantity> {
+  private static final TypeCodec<Quantity> QUANTITY_CODEC = new QuantityCodec();
+
+  public static TypeCodec<Quantity> quantityCodec() {
+    return QUANTITY_CODEC;
+  }
+
+  // ... one method per domain-primitive
+
+  private static final class QuantityCodec extends MappingCodec<Integer, Quantity> {
     public QuantityCodec() {
       super(TypeCodecs.INT, GenericType.of(Quantity.class));
     }
@@ -97,13 +107,21 @@ Kotlin::
 [source,kotlin]
 ----
 public object LazyvalCassandraCodecs {
+  @JvmStatic
   public fun all(): Array<TypeCodec<*>> = arrayOf(
-      OrderDateCodec(),
-      QuantityCodec(),
-      IsbnCodec()
+      isbnCodec(),
+      orderDateCodec(),
+      quantityCodec()
   )
 
-  internal class QuantityCodec : MappingCodec<Int, Quantity>(TypeCodecs.INT, GenericType.of(Quantity::class.java)) {
+  private val QUANTITY_CODEC: TypeCodec<Quantity?> = QuantityCodec()
+
+  @JvmStatic
+  public fun quantityCodec(): TypeCodec<Quantity?> = QUANTITY_CODEC
+
+  // ... one function per domain-primitive
+
+  private class QuantityCodec : MappingCodec<Int, Quantity>(TypeCodecs.INT, GenericType.of(Quantity::class.java)) {
     override fun innerToOuter(`value`: Int?): Quantity? = value?.let { Quantity(it) }
 
     override fun outerToInner(`value`: Quantity?): Int? = value?.value
@@ -196,7 +214,17 @@ disabled.
 Outside Quarkus, register the codecs with the session yourself, as shown in <<Generated Files>>. On Quarkus, set
 `lazyval.cassandra.register=false` (or `lazyval.generators.register=false`) to leave out the
 `LazyvalCassandraCodecProvider` and register `LazyvalCassandraCodecs.all()` with your own `@CassandraCodecProvider`
-method or session customization. The codecs stay nested in `LazyvalCassandraCodecs`, so `all()` is the entry point.
+method or session customization. To leave out or replace single codecs, register the per-type ones instead, e.g.
+with a codec of your own for `Isbn`:
+
+[source,java]
+----
+CqlSession session = CqlSession.builder()
+    .addTypeCodecs(new LenientIsbnCodec(), LazyvalCassandraCodecs.orderDateCodec(), LazyvalCassandraCodecs.quantityCodec())
+    .build();
+----
+
+To only override a codec, `lazyval.cassandra.codecs` appends your own to `all()`, see <<custom-codecs>>.
 
 [[custom-codecs]]
 [appendix]

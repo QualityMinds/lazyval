@@ -39,10 +39,10 @@ Overrides default value based on `lazyval.generators.basePackage` (`boundary.per
 
 == Generated Files
 
-A single `LazyvalLettuceCodecs` holder with one `RedisCodec<T, T>` constant per domain-primitive. The constant name
-is the type's flat name in upper snake case: `Isbn` → `ISBN`, `EMail` → `E_MAIL`, a nested `Ids.ProductId` →
-`IDS_PRODUCT_ID`. In Kotlin the holder is an `object` and the constants are `@JvmField`, so Java reads them as
-plain static fields.
+A single `LazyvalLettuceCodecs` holder with one static method per domain-primitive, returning a shared `RedisCodec<T, T>`.
+The method is named after the type, see xref:index.adoc#member-names[Member names]: `Isbn` → `isbnCodec()`,
+`EMail` → `eMailCodec()`, a nested `Ids.ProductId` → `idsProductIdCodec()`. In Kotlin the holder is an `object` and
+the functions are `@JvmStatic`, so Java calls them as plain static methods.
 
 [tabs]
 ====
@@ -51,7 +51,7 @@ Java::
 [source,java]
 ----
 public final class LazyvalLettuceCodecs {
-  public static final RedisCodec<Isbn, Isbn> ISBN = new TextCodec<Isbn>() {
+  private static final RedisCodec<Isbn, Isbn> ISBN_CODEC = new TextCodec<Isbn>() {
     @Override
     String format(Isbn value) {
       return value.getValue();
@@ -63,7 +63,11 @@ public final class LazyvalLettuceCodecs {
     }
   };
 
-  // one constant per domain-primitive, then the private TextCodec writing the text as UTF-8
+  public static RedisCodec<Isbn, Isbn> isbnCodec() {
+    return ISBN_CODEC;
+  }
+
+  // one method per domain-primitive, then the private TextCodec writing the text as UTF-8
 }
 ----
 
@@ -72,10 +76,12 @@ Kotlin::
 [source,kotlin]
 ----
 public object LazyvalLettuceCodecs {
-  @JvmField
-  public val ISBN: RedisCodec<Isbn, Isbn> = TextCodec<Isbn>({ it.value }, { Isbn.parse(it) })
+  private val ISBN_CODEC: RedisCodec<Isbn, Isbn> = TextCodec<Isbn>({ it.value }, { Isbn.parse(it) })
 
-  // one constant per domain-primitive
+  @JvmStatic
+  public fun isbnCodec(): RedisCodec<Isbn, Isbn> = ISBN_CODEC
+
+  // one function per domain-primitive
 }
 
 // the private TextCodec writing the text as UTF-8
@@ -93,19 +99,19 @@ Java::
 [source,java]
 ----
 RedisCommands<String, Isbn> isbns =
-        client.connect(RedisCodec.of(StringCodec.UTF8, LazyvalLettuceCodecs.ISBN)).sync();
+        client.connect(RedisCodec.of(StringCodec.UTF8, LazyvalLettuceCodecs.isbnCodec())).sync();
 isbns.set("book:42", Isbn.parse("978-3-16-148410-0"));
 
 // a domain-primitive as key works the same way
 RedisCommands<Isbn, String> titles =
-        client.connect(RedisCodec.of(LazyvalLettuceCodecs.ISBN, StringCodec.UTF8)).sync();
+        client.connect(RedisCodec.of(LazyvalLettuceCodecs.isbnCodec(), StringCodec.UTF8)).sync();
 ----
 
 Kotlin::
 +
 [source,kotlin]
 ----
-val isbns = client.connect(RedisCodec.of(StringCodec.UTF8, LazyvalLettuceCodecs.ISBN)).sync()
+val isbns = client.connect(RedisCodec.of(StringCodec.UTF8, LazyvalLettuceCodecs.isbnCodec())).sync()
 isbns.set("book:42", Isbn.parse("978-3-16-148410-0"))
 ----
 ====

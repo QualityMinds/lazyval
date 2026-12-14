@@ -3,6 +3,8 @@ package com.qualityminds.lazyval.ksp.internal.codegen.cassandra
 import com.qualityminds.lazyval.collections.NonEmptySet
 import com.qualityminds.lazyval.ksp.internal.codegen.GeneratedStamp.addGeneratedAnnotation
 import com.qualityminds.lazyval.ksp.internal.codegen.kotlinPoet
+import com.qualityminds.lazyval.ksp.internal.codegen.sharedInstance
+import com.qualityminds.lazyval.ksp.internal.codegen.uniqueMemberNames
 import com.qualityminds.lazyval.ksp.spi.Generator
 import com.qualityminds.lazyval.ksp.spi.GeneratorResult
 import com.qualityminds.lazyval.ksp.spi.StockGeneratorIds
@@ -60,6 +62,9 @@ class CassandraCodecGenerator : Generator {
             val typeCodecConstant = resolveTypeCodecConstant(element) ?: continue
             orderedElements += element
             codecSpecs += buildMappingCodec(element, typeCodecConstant)
+        }
+        if (!uniqueMemberNames(orderedElements, context, this)) {
+            return Stream.empty()
         }
 
         if (codecSpecs.isNotEmpty()) {
@@ -160,11 +165,12 @@ class CassandraCodecGenerator : Generator {
         val elementClassName = element.element.toClassName()
         val payloadTypeName = element.payloadType.toTypeName()
 
-        val codecClassName = "${element.name.flatName()}Codec"
+        val codecClassName = "${element.name.flatName()}$CODEC_ROLE"
 
         val nullableElementClassName = elementClassName.copy(nullable = true)
 
         return TypeSpec.classBuilder(codecClassName)
+            .addModifiers(KModifier.PRIVATE)
             .superclass(
                 MAPPING_CODEC.parameterizedBy(payloadTypeName.copy(nullable = false), nullableElementClassName)
             )
@@ -196,8 +202,14 @@ class CassandraCodecGenerator : Generator {
         codecSpecs: List<TypeSpec>,
         userCodecFqns: List<String>
     ): TypeSpec {
-        val codecClassNames = codecSpecs.map { it.name!! }
-        val codecEntries = codecClassNames.map { "    ${it}()" } +
+        // MappingCodec<Payload, Isbn?> is a TypeCodec<Isbn?>, as innerToOuter may return null
+        val codecs = elements.zip(codecSpecs) { element, spec ->
+            sharedInstance(
+                element, CODEC_ROLE, TYPE_CODEC.parameterizedBy(element.element.toClassName().copy(nullable = true)),
+                CodeBlock.of("%N()", spec)
+            )
+        }
+        val codecEntries = codecs.map { "    ${it.accessor.name}()" } +
             userCodecFqns.map { "    $it()" }
 
         val allFun = FunSpec.builder("all")
@@ -223,16 +235,21 @@ class CassandraCodecGenerator : Generator {
             ).build()
 
         val builder = TypeSpec.objectBuilder(CODECS_CLASS_NAME)
+            .addKdoc(
+                "DataStax [%T]s for the domain-primitives: all of them via [all], or the one of a single\n" +
+                "domain-primitive, e.g. `%L()`.\n",
+                TYPE_CODEC, codecs.first().accessor.name
+            )
             .addGeneratedAnnotation(CassandraCodecGenerator::class, context)
+            .addProperties(codecs.map { it.property })
             .addFunction(allFun)
+            .addFunctions(codecs.map { it.accessor })
 
         if (userCodecFqns.isNotEmpty()) {
             builder.addInitializerBlock(buildOverrideDetectionBlock(elements, userCodecFqns))
         }
 
-        codecSpecs.forEach { spec ->
-            builder.addType(spec.toBuilder().addModifiers(KModifier.INTERNAL).build())
-        }
+        codecSpecs.forEach { builder.addType(it) }
 
         return builder.build()
     }
@@ -273,6 +290,7 @@ class CassandraCodecGenerator : Generator {
 
         private const val CODECS_CLASS_NAME = "LazyvalCassandraCodecs"
         private const val CODEC_PROVIDER_CLASS_NAME = "LazyvalCassandraCodecProvider"
+        private const val CODEC_ROLE = "Codec"
         private const val QUARKUS_CQL_SESSION_FQN = "com.datastax.oss.quarkus.runtime.api.session.QuarkusCqlSession"
         private const val QUARKUS_CASSANDRA_CODEC_PROVIDER_FQN = "com.datastax.oss.quarkus.runtime.api.config.CassandraCodecProvider"
 

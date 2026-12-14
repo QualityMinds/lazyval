@@ -2,8 +2,8 @@ package com.qualityminds.lazyval.processor.internal.codegen.springdata;
 
 import com.palantir.javapoet.*;
 import com.qualityminds.lazyval.collections.NonEmptySet;
-import com.qualityminds.lazyval.processor.internal.codegen.ConstantNames;
 import com.qualityminds.lazyval.processor.internal.codegen.GeneratedStamp;
+import com.qualityminds.lazyval.processor.internal.codegen.MemberNames;
 import com.qualityminds.lazyval.processor.internal.codegen.springdata.SpringDataStore.ConverterKind;
 import com.qualityminds.lazyval.processor.spi.Generator;
 import com.qualityminds.lazyval.processor.spi.GeneratorResult;
@@ -13,6 +13,7 @@ import com.qualityminds.lazyval.processor.spi.ValidatedGeneratorElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.type.TypeMirror;
 import java.util.*;
+import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -109,17 +110,18 @@ public class SpringDataGenerator implements Generator {
         Map<SpringDataStore, List<String>> userConverters = new EnumMap<>(SpringDataStore.class);
         activeStores.forEach(store -> userConverters.put(store, validateUserConverters(store, context, converterPackage)));
 
+        if (!MemberNames.unique(elements, context, this)) {
+            return Stream.empty();
+        }
+
         // only the kinds an active store needs: a Redis-only build carries no payload converters
-        Map<ConverterKind, List<TypeSpec>> converterSpecs = new EnumMap<>(ConverterKind.class);
+        Map<ConverterKind, List<ConverterMember>> converterSpecs = new EnumMap<>(ConverterKind.class);
         for (SpringDataStore store : activeStores) {
             converterSpecs.computeIfAbsent(store.converterKind(), kind -> buildConverters(kind, elements));
         }
 
         List<TypeSpec> redisApi = List.of();
         if (converterSpecs.containsKey(ConverterKind.BINARY)) {
-            if (!ConstantNames.unique(elements, context, this)) {
-                return Stream.empty();
-            }
             redisApi = List.of(RedisCodegen.buildRedisSerializers(elements), RedisCodegen.buildRedisCacheKeys(elements));
         }
 
@@ -197,24 +199,43 @@ public class SpringDataGenerator implements Generator {
                         + " is set but " + store.label() + " Spring Data is not on the classpath; the option will be ignored"));
     }
 
-    private static List<TypeSpec> buildConverters(ConverterKind kind, NonEmptySet<ValidatedGeneratorElement> elements) {
-        List<TypeSpec> converters = new ArrayList<>();
+    private static List<ConverterMember> buildConverters(ConverterKind kind, NonEmptySet<ValidatedGeneratorElement> elements) {
+        List<ConverterMember> converters = new ArrayList<>();
         for (ValidatedGeneratorElement element : elements) {
             switch (kind) {
                 case PAYLOAD -> {
-                    converters.add(buildReadConverter(element));
-                    converters.add(buildWriteConverter(element));
+                    converters.add(ConverterMember.of(element, "ReadConverter", SpringDataGenerator::buildReadConverter));
+                    converters.add(ConverterMember.of(element, "WriteConverter", SpringDataGenerator::buildWriteConverter));
                 }
                 case BINARY -> {
-                    converters.add(RedisCodegen.buildRedisReadConverter(element));
-                    converters.add(RedisCodegen.buildRedisWriteConverter(element));
+                    // the "Redis" infix keeps them apart from the payload converters other stores share
+                    converters.add(ConverterMember.of(element, "RedisReadConverter", RedisCodegen::buildRedisReadConverter));
+                    converters.add(ConverterMember.of(element, "RedisWriteConverter", RedisCodegen::buildRedisWriteConverter));
                 }
             }
         }
         return converters;
     }
 
-    private static TypeSpec buildReadConverter(ValidatedGeneratorElement element) {
+    /**
+     * A converter's private class, e.g. {@code IsbnReadConverter}, and its shared instance, handed out by e.g.
+     * {@code isbnReadConverter()}.
+     */
+    record ConverterMember(TypeSpec implementation, MemberNames.SharedInstance shared) {
+
+        /**
+         * @param role  what the converter does, e.g. {@code ReadConverter}; names class, field and method
+         * @param build builds the class from the element and the class name
+         */
+        static ConverterMember of(ValidatedGeneratorElement element, String role,
+                                  BiFunction<ValidatedGeneratorElement, String, TypeSpec> build) {
+            TypeSpec implementation = build.apply(element, element.name().flatName() + role);
+            return new ConverterMember(implementation, MemberNames.shared(element, role,
+                    implementation.superinterfaces().get(0), CodeBlock.of("new $N()", implementation)));
+        }
+    }
+
+    private static TypeSpec buildReadConverter(ValidatedGeneratorElement element, String className) {
         TypeMirror type = element.element().asType();
         // box() returns a reference type unchanged, so no primitive branch is needed here.
         TypeName payloadTypeName = TypeName.get(element.payloadType()).box();
@@ -228,7 +249,7 @@ public class SpringDataGenerator implements Generator {
                 .addStatement("return $L", code(element.java().createFromBoxed("source")))
                 .build();
 
-        return TypeSpec.classBuilder(element.name().flatName() + "ReadConverter")
+        return TypeSpec.classBuilder(className)
                 .addModifiers(Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL)
                 .addAnnotation(READING_CONVERTER)
                 .addSuperinterface(ParameterizedTypeName.get(CONVERTER, payloadTypeName, elementTypeName))
@@ -236,7 +257,7 @@ public class SpringDataGenerator implements Generator {
                 .build();
     }
 
-    private static TypeSpec buildWriteConverter(ValidatedGeneratorElement element) {
+    private static TypeSpec buildWriteConverter(ValidatedGeneratorElement element, String className) {
         TypeMirror type = element.element().asType();
         // box() returns a reference type unchanged, so no primitive branch is needed here.
         TypeName payloadTypeName = TypeName.get(element.payloadType()).box();
@@ -250,7 +271,7 @@ public class SpringDataGenerator implements Generator {
                 .addStatement("return $L", code(element.java().read("source")))
                 .build();
 
-        return TypeSpec.classBuilder(element.name().flatName() + "WriteConverter")
+        return TypeSpec.classBuilder(className)
                 .addModifiers(Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL)
                 .addAnnotation(WRITING_CONVERTER)
                 .addSuperinterface(ParameterizedTypeName.get(CONVERTER, elementTypeName, payloadTypeName))
@@ -262,7 +283,7 @@ public class SpringDataGenerator implements Generator {
      * The converters per store, which users can hand to a {@code CustomConversions} of their own. Generated
      * whether or not registration is enabled.
      */
-    private static TypeSpec buildSpringDataConverters(Map<ConverterKind, List<TypeSpec>> converterSpecs,
+    private static TypeSpec buildSpringDataConverters(Map<ConverterKind, List<ConverterMember>> converterSpecs,
                                                       List<TypeSpec> redisApi,
                                                       Map<SpringDataStore, List<String>> userConverters) {
 
@@ -270,10 +291,11 @@ public class SpringDataGenerator implements Generator {
                 .addAnnotation(GeneratedStamp.forGenerator(SpringDataGenerator.class))
                 .addModifiers(Modifier.PUBLIC, Modifier.FINAL)
                 .addJavadoc("""
-                        Generated Spring Data converters, per store.
+                        Generated Spring Data converters, per store and per domain-primitive.
                         <p>
                         {@code $L} registers them with each store's {@code CustomConversions} bean. With registration
-                        disabled, hand them to a {@code CustomConversions} bean of your own.
+                        disabled, hand them to a {@code CustomConversions} bean of your own: all of a store's converters
+                        at once, or the ones of single domain-primitives.
                         <p>
                         Generated by the Lazyval annotation processor. Do not modify.
                         """, CONFIGURATION_CLASS_NAME)
@@ -287,14 +309,17 @@ public class SpringDataGenerator implements Generator {
             }
         });
 
+        // EnumMap iterates in declaration order, so payload converters come before the Redis ones
+        converterSpecs.values().forEach(members -> members.forEach(member ->
+                convertersBuilder.addField(member.shared().field()).addMethod(member.shared().accessor())));
+
         if (converterSpecs.containsKey(ConverterKind.BINARY)) {
             RedisCodegen.addRedisPayloadConversions(convertersBuilder);
         }
 
-        // the public API first, then the private converters; EnumMap iterates in declaration order,
-        // so payload converters come before the Redis ones
+        // the public API first, then the private converters
         redisApi.forEach(convertersBuilder::addType);
-        converterSpecs.values().forEach(specs -> specs.forEach(convertersBuilder::addType));
+        converterSpecs.values().forEach(members -> members.forEach(member -> convertersBuilder.addType(member.implementation())));
 
         return convertersBuilder.build();
     }
@@ -348,7 +373,7 @@ public class SpringDataGenerator implements Generator {
         return beanMethod.build();
     }
 
-    private static MethodSpec buildConvertersMethod(SpringDataStore store, List<TypeSpec> generated,
+    private static MethodSpec buildConvertersMethod(SpringDataStore store, List<ConverterMember> generated,
                                                     List<String> userFqns) {
         String conversions = store.conversionsType().simpleName();
         String convertersCall = CONVERTERS_CLASS_NAME + "." + store.convertersMethod() + "()";
@@ -369,13 +394,13 @@ public class SpringDataGenerator implements Generator {
                 WildcardTypeName.subtypeOf(Object.class), WildcardTypeName.subtypeOf(Object.class));
     }
 
-    private static void addConverterListStatement(MethodSpec.Builder convertersMethod, List<TypeSpec> generated,
+    private static void addConverterListStatement(MethodSpec.Builder convertersMethod, List<ConverterMember> generated,
                                                   List<String> userFqns, String userOptionKey) {
         ClassName listClass = ClassName.get("java.util", "List");
 
         StringBuilder listInit = new StringBuilder("return $T.of(\n");
         for (int i = 0; i < generated.size(); i++) {
-            listInit.append("    new ").append(generated.get(i).name()).append("()");
+            listInit.append("    ").append(generated.get(i).shared().accessor().name()).append("()");
             boolean trailingComma = (i < generated.size() - 1) || !userFqns.isEmpty();
             if (trailingComma) {
                 listInit.append(",");
