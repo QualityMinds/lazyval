@@ -47,7 +47,7 @@ Defaults to `true`.
 
 A single `LazyvalJsonbAdapters` class is generated that contains one private `JsonbAdapter` inner class per
 domain-primitive, plus two static convenience methods: `adapters()` returning all adapter instances and `config()`
-returning a pre-populated `JsonbConfig`. A static method per domain-primitive, such as `isbnAdapter()`, returns a single
+returning a pre-populated `JsonbConfig`. A static field per domain-primitive, such as `ISBN_ADAPTER`, holds a single
 adapter (see xref:index.adoc#member-names[Member names]).
 
 [tabs]
@@ -57,26 +57,22 @@ Java::
 [source,java]
 ----
 public class LazyvalJsonbAdapters {
+  public static final JsonbAdapter<Quantity, Integer> QUANTITY_ADAPTER = new QuantityAdapter();
+
+  // ... one field per domain-primitive
+
   public static JsonbAdapter[] adapters() {
     return new JsonbAdapter[]{
-            eMailAdapter(),
-            isbnAdapter(),
-            orderDateAdapter(),
-            quantityAdapter()
+            E_MAIL_ADAPTER,
+            ISBN_ADAPTER,
+            ORDER_DATE_ADAPTER,
+            QUANTITY_ADAPTER
         };
   }
 
   public static JsonbConfig config() {
     return new JsonbConfig().withAdapters(adapters());
   }
-
-  private static final JsonbAdapter<Quantity, Integer> QUANTITY_ADAPTER = new QuantityAdapter();
-
-  public static JsonbAdapter<Quantity, Integer> quantityAdapter() {
-    return QUANTITY_ADAPTER;
-  }
-
-  // ... one method per domain-primitive
 
   private static final class QuantityAdapter implements JsonbAdapter<Quantity, Integer> {
     @Override
@@ -112,23 +108,21 @@ Kotlin::
 ----
 public class LazyvalJsonbAdapters {
   public companion object {
+    @JvmField
+    public val QUANTITY_ADAPTER: JsonbAdapter<Quantity, Int> = QuantityAdapter()
+
+    // ... one property per domain-primitive
+
     @JvmStatic
     public fun adapters(): Array<JsonbAdapter<*, *>> = arrayOf(
-      eMailAdapter(),
-      isbnAdapter(),
-      orderDateAdapter(),
-      quantityAdapter()
+      E_MAIL_ADAPTER,
+      ISBN_ADAPTER,
+      ORDER_DATE_ADAPTER,
+      QUANTITY_ADAPTER
     )
 
     @JvmStatic
     public fun config(): JsonbConfig = JsonbConfig().withAdapters(*adapters())
-
-    private val QUANTITY_ADAPTER: JsonbAdapter<Quantity, Int> = QuantityAdapter()
-
-    @JvmStatic
-    public fun quantityAdapter(): JsonbAdapter<Quantity, Int> = QUANTITY_ADAPTER
-
-    // ... one function per domain-primitive
   }
 
   private class QuantityAdapter : JsonbAdapter<Quantity, Int> {
@@ -251,6 +245,6 @@ To leave out or replace single adapters, pass the per-type ones instead, e.g. wi
 ----
 Jsonb jsonb = JsonbBuilder.create(new JsonbConfig().withAdapters(
         new LenientIsbnAdapter(),
-        LazyvalJsonbAdapters.orderDateAdapter(),
-        LazyvalJsonbAdapters.quantityAdapter()));
+        LazyvalJsonbAdapters.ORDER_DATE_ADAPTER,
+        LazyvalJsonbAdapters.QUANTITY_ADAPTER));
 ----

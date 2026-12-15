@@ -57,13 +57,13 @@ public class RedisOrderRepository implements OrderRepository {
     @Override
     public void save(Order order) {
         Map<String, byte[]> fields = new LinkedHashMap<>();
-        fields.put("isbn", bytes(LazyvalLettuceCodecs.isbnCodec().encodeValue(order.isbn())));
-        fields.put("quantity", bytes(LazyvalLettuceCodecs.quantityCodec().encodeValue(order.quantity())));
-        fields.put("email", bytes(LazyvalLettuceCodecs.eMailCodec().encodeValue(order.email())));
+        fields.put("isbn", bytes(LazyvalLettuceCodecs.ISBN_CODEC.encodeValue(order.isbn())));
+        fields.put("quantity", bytes(LazyvalLettuceCodecs.QUANTITY_CODEC.encodeValue(order.quantity())));
+        fields.put("email", bytes(LazyvalLettuceCodecs.E_MAIL_CODEC.encodeValue(order.email())));
         fields.put("currency", order.currency().getCurrencyCode().getBytes(StandardCharsets.UTF_8));
-        fields.put("orderDate", bytes(LazyvalLettuceCodecs.orderDateCodec().encodeValue(order.orderDate())));
+        fields.put("orderDate", bytes(LazyvalLettuceCodecs.ORDER_DATE_CODEC.encodeValue(order.orderDate())));
         if (order.couponCode() != null) {
-            fields.put("couponCode", bytes(LazyvalLettuceCodecs.couponCodeCodec().encodeValue(order.couponCode())));
+            fields.put("couponCode", bytes(LazyvalLettuceCodecs.COUPON_CODE_CODEC.encodeValue(order.couponCode())));
         }
         String id = order.id().toString();
         hashes.sync().hset(orderKey(id), fields);
@@ -100,12 +100,12 @@ public class RedisOrderRepository implements OrderRepository {
         byte[] couponCode = fields.get("couponCode");
         return new Order(
                 UUID.fromString(id),
-                LazyvalLettuceCodecs.isbnCodec().decodeValue(ByteBuffer.wrap(fields.get("isbn"))),
-                LazyvalLettuceCodecs.quantityCodec().decodeValue(ByteBuffer.wrap(fields.get("quantity"))),
-                LazyvalLettuceCodecs.eMailCodec().decodeValue(ByteBuffer.wrap(fields.get("email"))),
+                LazyvalLettuceCodecs.ISBN_CODEC.decodeValue(ByteBuffer.wrap(fields.get("isbn"))),
+                LazyvalLettuceCodecs.QUANTITY_CODEC.decodeValue(ByteBuffer.wrap(fields.get("quantity"))),
+                LazyvalLettuceCodecs.E_MAIL_CODEC.decodeValue(ByteBuffer.wrap(fields.get("email"))),
                 Currency.getInstance(new String(fields.get("currency"), StandardCharsets.UTF_8)),
-                LazyvalLettuceCodecs.orderDateCodec().decodeValue(ByteBuffer.wrap(fields.get("orderDate"))),
-                couponCode == null ? null : LazyvalLettuceCodecs.couponCodeCodec().decodeValue(ByteBuffer.wrap(couponCode)));
+                LazyvalLettuceCodecs.ORDER_DATE_CODEC.decodeValue(ByteBuffer.wrap(fields.get("orderDate"))),
+                couponCode == null ? null : LazyvalLettuceCodecs.COUPON_CODE_CODEC.decodeValue(ByteBuffer.wrap(couponCode)));
     }
 
     private static byte[] bytes(ByteBuffer buffer) {

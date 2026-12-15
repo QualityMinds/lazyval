@@ -190,7 +190,7 @@ class KspCassandraCodecIT extends Specification {
 
         and: 'the user codec comes first, as the driver keeps the first codec registered for a type'
         def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/boundary/persistence/cassandra/$GENERATED_FILE_NAME").toFile().text
-        generated =~ /scenarios\.cassandracodecs\.ValidCassandraCodec\(\),\s+quantityCodec\(\)/
+        generated =~ /scenarios\.cassandracodecs\.ValidCassandraCodec\(\),\s+QUANTITY_CODEC\b/
     }
 
     void "multiple valid user codecs keep their declared order"() {
@@ -314,7 +314,7 @@ class KspCassandraCodecIT extends Specification {
         }
     }
 
-    void "an internal domain-primitive gets internal per-type functions"() {
+    void "an internal domain-primitive gets internal per-type members"() {
         given: 'an internal domain-primitive, which a public function could not expose'
         def scenario = Scenario.Kotlin.ofSingle("scenarios/edge/InternalDomainPrimitive.kt")
                 .withDependencies(dependencyDriverCore)
@@ -327,6 +327,6 @@ class KspCassandraCodecIT extends Specification {
 
         and:
         def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/boundary/persistence/cassandra/$GENERATED_FILE_NAME").toFile().text
-        generated.contains("internal fun internalDomainPrimitiveCodec(")
+        generated.contains("internal val INTERNAL_DOMAIN_PRIMITIVE_CODEC:")
     }
 }

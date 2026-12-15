@@ -5,6 +5,7 @@ import java.time.LocalDate
 import kotlin.Int
 import kotlin.String
 import kotlin.collections.List
+import kotlin.jvm.JvmField
 import kotlin.jvm.JvmStatic
 import org.springframework.`data`.convert.ReadingConverter
 import org.springframework.`data`.convert.WritingConverter
@@ -26,77 +27,56 @@ import scenarios.kotlin.Quantity
  */
 @Generated("com.qualityminds.lazyval.ksp.internal.codegen.springdata.SpringDataGenerator")
 public object LazyvalSpringDataConverters {
-  private val IDS_PRODUCT_ID_READ_CONVERTER: Converter<String, Ids.ProductId> =
+  @JvmField
+  public val IDS_PRODUCT_ID_READ_CONVERTER: Converter<String, Ids.ProductId> =
       IdsProductIdReadConverter()
 
-  private val IDS_PRODUCT_ID_WRITE_CONVERTER: Converter<Ids.ProductId, String> =
+  @JvmField
+  public val IDS_PRODUCT_ID_WRITE_CONVERTER: Converter<Ids.ProductId, String> =
       IdsProductIdWriteConverter()
 
-  private val ISBN_READ_CONVERTER: Converter<String, Isbn> = IsbnReadConverter()
+  @JvmField
+  public val ISBN_READ_CONVERTER: Converter<String, Isbn> = IsbnReadConverter()
 
-  private val ISBN_WRITE_CONVERTER: Converter<Isbn, String> = IsbnWriteConverter()
+  @JvmField
+  public val ISBN_WRITE_CONVERTER: Converter<Isbn, String> = IsbnWriteConverter()
 
-  private val NULLABLE_QUANTITY_READ_CONVERTER: Converter<Int, NullableQuantity?> =
+  @JvmField
+  public val NULLABLE_QUANTITY_READ_CONVERTER: Converter<Int, NullableQuantity?> =
       NullableQuantityReadConverter()
 
-  private val NULLABLE_QUANTITY_WRITE_CONVERTER: Converter<NullableQuantity, Int> =
+  @JvmField
+  public val NULLABLE_QUANTITY_WRITE_CONVERTER: Converter<NullableQuantity, Int> =
       NullableQuantityWriteConverter()
 
-  private val ORDER_DATE_READ_CONVERTER: Converter<LocalDate, OrderDate> = OrderDateReadConverter()
+  @JvmField
+  public val ORDER_DATE_READ_CONVERTER: Converter<LocalDate, OrderDate> = OrderDateReadConverter()
 
-  private val ORDER_DATE_WRITE_CONVERTER: Converter<OrderDate, LocalDate> =
-      OrderDateWriteConverter()
+  @JvmField
+  public val ORDER_DATE_WRITE_CONVERTER: Converter<OrderDate, LocalDate> = OrderDateWriteConverter()
 
-  private val QUANTITY_READ_CONVERTER: Converter<Int, Quantity> = QuantityReadConverter()
+  @JvmField
+  public val QUANTITY_READ_CONVERTER: Converter<Int, Quantity> = QuantityReadConverter()
 
-  private val QUANTITY_WRITE_CONVERTER: Converter<Quantity, Int> = QuantityWriteConverter()
+  @JvmField
+  public val QUANTITY_WRITE_CONVERTER: Converter<Quantity, Int> = QuantityWriteConverter()
 
   /**
    * The converters for `R2dbcCustomConversions`, e.g. `R2dbcCustomConversions.of(dialect, LazyvalSpringDataConverters.forR2dbc())`.
    */
   @JvmStatic
   public fun forR2dbc(): List<Converter<*, *>> = listOf(
-      idsProductIdReadConverter(),
-      idsProductIdWriteConverter(),
-      isbnReadConverter(),
-      isbnWriteConverter(),
-      nullableQuantityReadConverter(),
-      nullableQuantityWriteConverter(),
-      orderDateReadConverter(),
-      orderDateWriteConverter(),
-      quantityReadConverter(),
-      quantityWriteConverter()
+      IDS_PRODUCT_ID_READ_CONVERTER,
+      IDS_PRODUCT_ID_WRITE_CONVERTER,
+      ISBN_READ_CONVERTER,
+      ISBN_WRITE_CONVERTER,
+      NULLABLE_QUANTITY_READ_CONVERTER,
+      NULLABLE_QUANTITY_WRITE_CONVERTER,
+      ORDER_DATE_READ_CONVERTER,
+      ORDER_DATE_WRITE_CONVERTER,
+      QUANTITY_READ_CONVERTER,
+      QUANTITY_WRITE_CONVERTER
   )
-
-  @JvmStatic
-  public fun idsProductIdReadConverter(): Converter<String, Ids.ProductId> = IDS_PRODUCT_ID_READ_CONVERTER
-
-  @JvmStatic
-  public fun idsProductIdWriteConverter(): Converter<Ids.ProductId, String> = IDS_PRODUCT_ID_WRITE_CONVERTER
-
-  @JvmStatic
-  public fun isbnReadConverter(): Converter<String, Isbn> = ISBN_READ_CONVERTER
-
-  @JvmStatic
-  public fun isbnWriteConverter(): Converter<Isbn, String> = ISBN_WRITE_CONVERTER
-
-  @JvmStatic
-  public fun nullableQuantityReadConverter(): Converter<Int, NullableQuantity?> = NULLABLE_QUANTITY_READ_CONVERTER
-
-  @JvmStatic
-  public fun nullableQuantityWriteConverter(): Converter<NullableQuantity, Int> = NULLABLE_QUANTITY_WRITE_CONVERTER
-
-  @JvmStatic
-  public fun orderDateReadConverter(): Converter<LocalDate, OrderDate> = ORDER_DATE_READ_CONVERTER
-
-  @JvmStatic
-  public fun orderDateWriteConverter(): Converter<OrderDate, LocalDate> = ORDER_DATE_WRITE_CONVERTER
-
-  @JvmStatic
-  public fun quantityReadConverter(): Converter<Int, Quantity> = QUANTITY_READ_CONVERTER
-
-  @JvmStatic
-  public fun quantityWriteConverter(): Converter<Quantity, Int> = QUANTITY_WRITE_CONVERTER
 }
 
 @ReadingConverter

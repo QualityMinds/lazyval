@@ -108,8 +108,8 @@ JVM name, which was never the objection.
 +
 This applies to the property, not to the type: an `internal` class is fine, because a caller outside the
 module cannot name it in the first place, so the generated API around it leaks nothing that was hidden.
-Each generated declaration that would expose such a type is `internal` too: a per-type accessor such as
-`isbnCodec()`, a Bean Validation extractor, a JPA converter. Frameworks still find them, since `internal`
+Each generated declaration that would expose such a type is `internal` too: a per-type member such as
+`ISBN_CODEC`, a Bean Validation extractor, a JPA converter. Frameworks still find them, since `internal`
 is public in the bytecode.
 +
 If you would rather not widen the property, expose a `public` accessor function instead. Lazyval calls

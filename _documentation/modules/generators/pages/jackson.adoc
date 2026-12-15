@@ -77,6 +77,14 @@ Java (Jackson 2.x)::
 ----
 @Generated(...)
 public class LazyvalJacksonModule extends SimpleModule {
+  public static final JsonSerializer<Quantity> QUANTITY_SERIALIZER = new QuantitySerializer();
+
+  // The shared instance of a delegating one has no delegate; Jackson calls createContextual on it before the
+  // first value, which returns a new instance with one.
+  public static final JsonDeserializer<Isbn> ISBN_DESERIALIZER = new IsbnDeserializer(null);
+
+  // ... one serializer and one deserializer field per domain-primitive
+
   public LazyvalJacksonModule() {
     super("LazyvalJacksonModule", Version.unknownVersion());
   }
@@ -86,31 +94,15 @@ public class LazyvalJacksonModule extends SimpleModule {
     super.setupModule(context);
     SimpleSerializers sers = new SimpleSerializers();
     SimpleDeserializers desers = new SimpleDeserializers();
-    sers.addSerializer(OrderDate.class, orderDateSerializer());
-    sers.addSerializer(Quantity.class, quantitySerializer());
-    sers.addSerializer(Isbn.class, isbnSerializer());
-    desers.addDeserializer(OrderDate.class, orderDateDeserializer());
-    desers.addDeserializer(Quantity.class, quantityDeserializer());
-    desers.addDeserializer(Isbn.class, isbnDeserializer());
+    sers.addSerializer(OrderDate.class, ORDER_DATE_SERIALIZER);
+    sers.addSerializer(Quantity.class, QUANTITY_SERIALIZER);
+    sers.addSerializer(Isbn.class, ISBN_SERIALIZER);
+    desers.addDeserializer(OrderDate.class, ORDER_DATE_DESERIALIZER);
+    desers.addDeserializer(Quantity.class, QUANTITY_DESERIALIZER);
+    desers.addDeserializer(Isbn.class, ISBN_DESERIALIZER);
     context.addSerializers(sers);
     context.addDeserializers(desers);
   }
-
-  private static final JsonSerializer<Quantity> QUANTITY_SERIALIZER = new QuantitySerializer();
-
-  // The shared instance of a delegating one has no delegate; Jackson calls createContextual on it before the
-  // first value, which returns a new instance with one.
-  private static final JsonDeserializer<Isbn> ISBN_DESERIALIZER = new IsbnDeserializer(null);
-
-  public static JsonSerializer<Quantity> quantitySerializer() {
-    return QUANTITY_SERIALIZER;
-  }
-
-  public static JsonDeserializer<Isbn> isbnDeserializer() {
-    return ISBN_DESERIALIZER;
-  }
-
-  // ... one serializer and one deserializer method per domain-primitive
 
   // Primitive wrapper: direct write through the generator.
   private static final class QuantitySerializer extends StdSerializer<Quantity> {
@@ -217,28 +209,24 @@ public class LazyvalJacksonModule : SimpleModule("LazyvalJacksonModule", Version
     super.setupModule(context)
     val sers = SimpleSerializers()
     val desers = SimpleDeserializers()
-    sers.addSerializer(OrderDate::class.java, orderDateSerializer())
-    sers.addSerializer(Quantity::class.java, quantitySerializer())
-    sers.addSerializer(Isbn::class.java, isbnSerializer())
-    desers.addDeserializer(OrderDate::class.java, orderDateDeserializer())
-    desers.addDeserializer(Quantity::class.java, quantityDeserializer())
-    desers.addDeserializer(Isbn::class.java, isbnDeserializer())
+    sers.addSerializer(OrderDate::class.java, ORDER_DATE_SERIALIZER)
+    sers.addSerializer(Quantity::class.java, QUANTITY_SERIALIZER)
+    sers.addSerializer(Isbn::class.java, ISBN_SERIALIZER)
+    desers.addDeserializer(OrderDate::class.java, ORDER_DATE_DESERIALIZER)
+    desers.addDeserializer(Quantity::class.java, QUANTITY_DESERIALIZER)
+    desers.addDeserializer(Isbn::class.java, ISBN_DESERIALIZER)
     context.addSerializers(sers)
     context.addDeserializers(desers)
   }
 
   public companion object {
-    private val QUANTITY_SERIALIZER: ValueSerializer<Quantity> = QuantitySerializer()
+    @JvmField
+    public val QUANTITY_SERIALIZER: ValueSerializer<Quantity> = QuantitySerializer()
 
-    private val ISBN_DESERIALIZER: ValueDeserializer<Isbn?> = IsbnDeserializer()
+    @JvmField
+    public val ISBN_DESERIALIZER: ValueDeserializer<Isbn?> = IsbnDeserializer()
 
-    @JvmStatic
-    public fun quantitySerializer(): ValueSerializer<Quantity> = QUANTITY_SERIALIZER
-
-    @JvmStatic
-    public fun isbnDeserializer(): ValueDeserializer<Isbn?> = ISBN_DESERIALIZER
-
-    // ... one serializer and one deserializer function per domain-primitive
+    // ... one serializer and one deserializer property per domain-primitive
   }
 
   // Primitive wrapper: direct write through the generator.
@@ -361,12 +349,12 @@ instead, e.g. with a deserializer of your own for `Isbn`:
 [source,java]
 ----
 SimpleModule module = new SimpleModule()
-        .addSerializer(Isbn.class, LazyvalJacksonModule.isbnSerializer())
+        .addSerializer(Isbn.class, LazyvalJacksonModule.ISBN_SERIALIZER)
         .addDeserializer(Isbn.class, new LenientIsbnDeserializer())
-        .addSerializer(Quantity.class, LazyvalJacksonModule.quantitySerializer())
-        .addDeserializer(Quantity.class, LazyvalJacksonModule.quantityDeserializer());
+        .addSerializer(Quantity.class, LazyvalJacksonModule.QUANTITY_SERIALIZER)
+        .addDeserializer(Quantity.class, LazyvalJacksonModule.QUANTITY_DESERIALIZER);
 JsonMapper mapper = JsonMapper.builder().addModule(module).build();
 ----
 
-The methods return Jackson's `ValueSerializer`/`ValueDeserializer` (Jackson 3) or `JsonSerializer`/`JsonDeserializer`
-(Jackson 2), see xref:index.adoc#member-names[Member names].
+The fields are typed with Jackson's `ValueSerializer`/`ValueDeserializer` (Jackson 3) or
+`JsonSerializer`/`JsonDeserializer` (Jackson 2), see xref:index.adoc#member-names[Member names].

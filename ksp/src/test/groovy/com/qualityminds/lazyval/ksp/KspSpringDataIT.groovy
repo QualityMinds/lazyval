@@ -203,11 +203,11 @@ class KspSpringDataIT extends Specification {
 
         expect:
         testkitKotlin.run(projectDir, scenario) == new Testresult.Kotlin.Failure("Lazyval: [spring-data] types " +
-                "[scenarios.edge.IsbnRedis, scenarios.kotlin.Isbn] would share the name 'isbnRedisReadConverter' " +
+                "[scenarios.edge.IsbnRedis, scenarios.kotlin.Isbn] would share the name 'ISBN_REDIS_READ_CONVERTER' " +
                 "in the generated code; rename one of them")
     }
 
-    void "an internal domain-primitive gets internal per-type functions"() {
+    void "an internal domain-primitive gets internal per-type members"() {
         given: 'an internal domain-primitive, with a payload store next to Redis'
         def scenario = Scenario.Kotlin.ofSingle("scenarios/edge/InternalDomainPrimitive.kt")
                 .withDependencies(((classpathFor(MONGO) as List) + (classpathFor(REDIS) as List)).unique())
@@ -220,9 +220,9 @@ class KspSpringDataIT extends Specification {
 
         and:
         def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, CONVERTERS_AT_DEFAULT).toFile().text
-        generated.contains("internal fun internalDomainPrimitiveReadConverter(")
-        generated.contains("internal fun internalDomainPrimitiveRedisReadConverter(")
-        generated.contains("internal fun internalDomainPrimitiveSerializer(")
-        generated.contains("internal fun internalDomainPrimitiveKeyConverter(")
+        generated.contains("internal val INTERNAL_DOMAIN_PRIMITIVE_READ_CONVERTER:")
+        generated.contains("internal val INTERNAL_DOMAIN_PRIMITIVE_REDIS_READ_CONVERTER:")
+        generated.contains("internal val INTERNAL_DOMAIN_PRIMITIVE_SERIALIZER:")
+        generated.contains("internal val INTERNAL_DOMAIN_PRIMITIVE_KEY_CONVERTER:")
     }
 }

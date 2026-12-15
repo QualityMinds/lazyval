@@ -2,63 +2,61 @@ package com.qualityminds.lazyval.processor.internal.codegen;
 
 import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.FieldSpec;
-import com.palantir.javapoet.MethodSpec;
 import com.palantir.javapoet.TypeName;
 import com.qualityminds.lazyval.processor.spi.Generator;
 import com.qualityminds.lazyval.processor.spi.ValidatedGeneratorElement;
 
 import javax.lang.model.element.Modifier;
 import java.util.*;
+import java.util.function.BiFunction;
 import java.util.regex.Pattern;
 
 /**
- * Names for the public per-type members of a generated class, such as {@code LazyvalCassandraCodecs.isbnCodec()}:
- * the domain-primitive's flat name in lower camel case, followed by the member's role, e.g. {@code Codec}.
+ * Names for the public per-type members of a generated class, such as {@code LazyvalCassandraCodecs.ISBN_CODEC}.
  * <p>
- * The role keeps a name clear of keywords and of the class's other members, e.g. {@code all()} or an inherited
- * {@code hashCode()}, so only the members of different types can clash; {@link #unique} reports that.
+ * Most of these members are a {@link #shared shared instance} in a public field, named in upper snake case like the
+ * frameworks' own, e.g. {@code TypeCodecs.TEXT}: the domain-primitive's flat name followed by the member's role, e.g.
+ * {@code Codec}, see {@link #field}. The instance is of a private nested class named after the
+ * {@link #className flat name}: {@code IsbnCodec}. MongoDB's are methods instead, in lower camel case, see
+ * {@link #method}.
  * <p>
- * Most of these members hand out a {@link #shared shared instance} held in a private field, named in upper snake case:
- * {@code ISBN_CODEC}, of a private nested class named after the {@link #className flat name}: {@code IsbnCodec}.
+ * The role keeps a name clear of keywords and of the class's other members, so only the members of different types
+ * can clash; {@link #unique} and {@link #uniqueMethods} report that.
  */
 public final class MemberNames {
 
-    private static final Pattern WORD_BOUNDARY = Pattern.compile("(?<=[a-z0-9])(?=[A-Z])");
+    // before a capital following a lower-case letter or digit, and before the capital starting a word after an acronym
+    private static final Pattern WORD_BOUNDARY = Pattern.compile("(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])");
 
     private MemberNames() {
     }
 
     /**
-     * A shared instance in a private static field, e.g. {@code ISBN_CODEC}, and the public static method handing it
-     * out, e.g. {@code isbnCodec()}.
-     *
-     * @param field    the field, to be added to the same class as the accessor
-     * @param accessor the method
-     */
-    public record SharedInstance(FieldSpec field, MethodSpec accessor) {}
-
-    /**
-     * A shared instance in a private static field, e.g. {@code ISBN_CODEC}, and the public static method handing it
-     * out, e.g. {@code isbnCodec()}.
+     * A shared instance in a public static field, e.g. {@code ISBN_CODEC}.
      *
      * @param element     the domain-primitive
-     * @param role        what the member hands out, in upper camel case, e.g. {@code Codec}
-     * @param type        the type both field and accessor are declared with, the framework's interface
+     * @param role        what the field holds, in upper camel case, e.g. {@code Codec}
+     * @param type        the type the field is declared with, the framework's interface
      * @param initializer creates the instance
-     * @return the field and its accessor
+     * @return the field
      */
-    public static SharedInstance shared(ValidatedGeneratorElement element, String role, TypeName type,
-                                        CodeBlock initializer) {
-        String name = of(element, role);
-        FieldSpec field = FieldSpec.builder(type, constantCase(name), Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL)
+    public static FieldSpec shared(ValidatedGeneratorElement element, String role, TypeName type,
+                                   CodeBlock initializer) {
+        return FieldSpec.builder(type, field(element, role), Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL)
                 .initializer(initializer)
                 .build();
-        MethodSpec accessor = MethodSpec.methodBuilder(name)
-                .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
-                .returns(type)
-                .addStatement("return $N", field)
-                .build();
-        return new SharedInstance(field, accessor);
+    }
+
+    /**
+     * {@code IdsProductId} → {@code IDS_PRODUCT_ID_CODEC}, {@code URLValue} → {@code URL_VALUE_CODEC},
+     * {@code OrderID} → {@code ORDER_ID_CODEC}, {@code EMail} → {@code E_MAIL_CODEC}.
+     *
+     * @param element the domain-primitive
+     * @param role    what the field holds, in upper camel case, e.g. {@code Codec}
+     * @return the field name
+     */
+    public static String field(ValidatedGeneratorElement element, String role) {
+        return WORD_BOUNDARY.matcher(className(element, role)).replaceAll("_").toUpperCase(Locale.ROOT);
     }
 
     /**
@@ -66,10 +64,10 @@ public final class MemberNames {
      * {@code EMail} → {@code eMailCodec}.
      *
      * @param element the domain-primitive
-     * @param role    what the member hands out, in upper camel case, e.g. {@code Codec}
-     * @return the member name
+     * @param role    what the method hands out, in upper camel case, e.g. {@code Codec}
+     * @return the method name
      */
-    public static String of(ValidatedGeneratorElement element, String role) {
+    public static String method(ValidatedGeneratorElement element, String role) {
         return baseName(element) + role;
     }
 
@@ -85,11 +83,11 @@ public final class MemberNames {
     }
 
     /**
-     * Reports every name the members of two or more types would share, for members with a {@link #shared shared
-     * instance} of a {@link #className nested class}: a class with duplicate members does not compile. Each of the
-     * three names is checked, as each can clash on its own: {@code Isbn} and {@code Isbn_} share only the field
-     * {@code ISBN_CODEC}, and {@code IsbnRedis} with {@code ReadConverter} shares all three names with {@code Isbn}
-     * and {@code RedisReadConverter}.
+     * Reports every name the {@link #shared fields} of two or more types would share, and returns whether all are
+     * unique: a class with duplicate members does not compile. The field and its {@link #className nested class} are
+     * checked on their own, as each can clash alone: {@code Isbn_} and {@code ISBN} share only the field
+     * {@code ISBN_CODEC} with {@code Isbn}, and {@code IsbnRedis} with {@code ReadConverter} shares both names with
+     * {@code Isbn} and {@code RedisReadConverter}.
      *
      * @param elements  the domain-primitives getting members
      * @param roles     the roles of the members, of all classes the generator writes them to; checked together, they
@@ -100,12 +98,12 @@ public final class MemberNames {
      */
     public static boolean unique(Iterable<ValidatedGeneratorElement> elements, Collection<String> roles,
                                  Generator.Context context, Generator generator) {
-        return report(elements, roles, true, context, generator);
+        return report(elements, roles, MemberNames::field, context, generator);
     }
 
     /**
-     * Like {@link #unique}, for accessors building a new instance of a {@link #className nested class} per call,
-     * without a field.
+     * Like {@link #unique}, for {@link #method methods} instead of fields: {@code ISBN} and {@code Isbn} share only
+     * the method {@code isbnCodec}.
      *
      * @param elements  the domain-primitives getting members
      * @param roles     the roles of the members
@@ -113,41 +111,33 @@ public final class MemberNames {
      * @param generator the generator reporting them
      * @return {@code true} if every name is unique
      */
-    public static boolean uniqueWithoutFields(Iterable<ValidatedGeneratorElement> elements, Collection<String> roles,
-                                              Generator.Context context, Generator generator) {
-        return report(elements, roles, false, context, generator);
+    public static boolean uniqueMethods(Iterable<ValidatedGeneratorElement> elements, Collection<String> roles,
+                                        Generator.Context context, Generator generator) {
+        return report(elements, roles, MemberNames::method, context, generator);
     }
 
     private static boolean report(Iterable<ValidatedGeneratorElement> elements, Collection<String> roles,
-                                  boolean withFields, Generator.Context context, Generator generator) {
+                                  BiFunction<ValidatedGeneratorElement, String, String> member,
+                                  Generator.Context context, Generator generator) {
         // each name to the types whose members would get it, one map per namespace
-        Map<String, SortedSet<String>> accessors = new TreeMap<>();
+        Map<String, SortedSet<String>> members = new TreeMap<>();
         Map<String, SortedSet<String>> classes = new TreeMap<>();
-        Map<String, SortedSet<String>> fields = new TreeMap<>();
         for (ValidatedGeneratorElement element : elements) {
             String type = element.name().canonicalName();
             for (String role : roles) {
-                accessors.computeIfAbsent(of(element, role), k -> new TreeSet<>()).add(type);
+                members.computeIfAbsent(member.apply(element, role), k -> new TreeSet<>()).add(type);
                 classes.computeIfAbsent(className(element, role), k -> new TreeSet<>()).add(type);
-                if (withFields) {
-                    fields.computeIfAbsent(constantCase(of(element, role)), k -> new TreeSet<>()).add(type);
-                }
             }
         }
         Set<Set<String>> reported = new HashSet<>();
-        // accessors first: a clash is reported by the name users call
-        List.of(accessors, classes, fields).forEach(names -> names.forEach((name, types) -> {
+        // members first: a clash is reported by the name users refer to
+        List.of(members, classes).forEach(names -> names.forEach((name, types) -> {
             if (types.size() > 1 && reported.add(types)) {
                 context.logError(generator, "types " + types + " would share the name '" + name
                         + "' in the generated code; rename one of them");
             }
         }));
         return reported.isEmpty();
-    }
-
-    /** {@code isbnCodec} → {@code ISBN_CODEC}, {@code eMailCodec} → {@code E_MAIL_CODEC}. */
-    private static String constantCase(String name) {
-        return WORD_BOUNDARY.matcher(name).replaceAll("_").toUpperCase(Locale.ROOT);
     }
 
     /**

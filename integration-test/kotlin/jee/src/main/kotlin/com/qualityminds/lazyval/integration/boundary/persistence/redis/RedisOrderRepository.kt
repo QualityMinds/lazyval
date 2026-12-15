@@ -40,13 +40,13 @@ internal class RedisOrderRepository @Inject constructor(client: RedisClient) : O
 
     override fun save(order: Order) {
         val fields = linkedMapOf(
-            "isbn" to LazyvalLettuceCodecs.isbnCodec().encodeValue(order.isbn).toBytes(),
-            "quantity" to LazyvalLettuceCodecs.quantityCodec().encodeValue(order.quantity).toBytes(),
-            "email" to LazyvalLettuceCodecs.eMailCodec().encodeValue(order.email).toBytes(),
+            "isbn" to LazyvalLettuceCodecs.ISBN_CODEC.encodeValue(order.isbn).toBytes(),
+            "quantity" to LazyvalLettuceCodecs.QUANTITY_CODEC.encodeValue(order.quantity).toBytes(),
+            "email" to LazyvalLettuceCodecs.E_MAIL_CODEC.encodeValue(order.email).toBytes(),
             "currency" to order.currency.currencyCode.encodeToByteArray(),
-            "orderDate" to LazyvalLettuceCodecs.orderDateCodec().encodeValue(order.orderDate).toBytes(),
+            "orderDate" to LazyvalLettuceCodecs.ORDER_DATE_CODEC.encodeValue(order.orderDate).toBytes(),
         )
-        order.couponCode?.let { fields["couponCode"] = LazyvalLettuceCodecs.couponCodeCodec().encodeValue(it).toBytes() }
+        order.couponCode?.let { fields["couponCode"] = LazyvalLettuceCodecs.COUPON_CODE_CODEC.encodeValue(it).toBytes() }
         val id = order.id.toString()
         hashes.sync().hset(orderKey(id), fields)
         index.sync().sadd(ALL, id)
@@ -66,12 +66,12 @@ internal class RedisOrderRepository @Inject constructor(client: RedisClient) : O
         if (fields.isEmpty()) return null
         return Order(
             id = UUID.fromString(id),
-            isbn = LazyvalLettuceCodecs.isbnCodec().decodeValue(fields.getValue("isbn").buffer()),
-            quantity = LazyvalLettuceCodecs.quantityCodec().decodeValue(fields.getValue("quantity").buffer()),
-            email = LazyvalLettuceCodecs.eMailCodec().decodeValue(fields.getValue("email").buffer()),
+            isbn = LazyvalLettuceCodecs.ISBN_CODEC.decodeValue(fields.getValue("isbn").buffer()),
+            quantity = LazyvalLettuceCodecs.QUANTITY_CODEC.decodeValue(fields.getValue("quantity").buffer()),
+            email = LazyvalLettuceCodecs.E_MAIL_CODEC.decodeValue(fields.getValue("email").buffer()),
             currency = Currency.getInstance(fields.getValue("currency").decodeToString()),
-            orderDate = LazyvalLettuceCodecs.orderDateCodec().decodeValue(fields.getValue("orderDate").buffer()),
-            couponCode = fields["couponCode"]?.let { LazyvalLettuceCodecs.couponCodeCodec().decodeValue(it.buffer()) },
+            orderDate = LazyvalLettuceCodecs.ORDER_DATE_CODEC.decodeValue(fields.getValue("orderDate").buffer()),
+            couponCode = fields["couponCode"]?.let { LazyvalLettuceCodecs.COUPON_CODE_CODEC.decodeValue(it.buffer()) },
         )
     }
 

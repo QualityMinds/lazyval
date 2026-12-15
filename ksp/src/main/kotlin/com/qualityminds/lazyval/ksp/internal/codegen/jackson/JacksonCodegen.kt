@@ -2,7 +2,6 @@ package com.qualityminds.lazyval.ksp.internal.codegen.jackson
 
 import com.qualityminds.lazyval.ksp.internal.codegen.kotlinPoet
 import com.qualityminds.lazyval.ksp.internal.codegen.GeneratedStamp.addGeneratedAnnotation
-import com.qualityminds.lazyval.ksp.internal.codegen.SharedInstance
 import com.qualityminds.lazyval.ksp.internal.codegen.memberClassName
 import com.qualityminds.lazyval.ksp.internal.codegen.sharedInstance
 import com.qualityminds.lazyval.ksp.spi.Generator
@@ -60,8 +59,8 @@ private fun member(element: ValidatedKspGeneratorElement, role: String, type: Ty
 
 internal class JacksonCodegen(private val generatorConfig: GeneratorConfig) {
 
-    /** A (de)serializer's private class and its shared instance, handed out by e.g. `isbnSerializer()`. */
-    class Member(val implementation: TypeSpec, val shared: SharedInstance)
+    /** A (de)serializer's private class and its shared instance, e.g. `ISBN_SERIALIZER`. */
+    class Member(val implementation: TypeSpec, val shared: PropertySpec)
 
     fun generateSerializer(element: ValidatedKspGeneratorElement): Member {
         val elementClassName = element.element.toClassName()
@@ -270,18 +269,16 @@ internal class JacksonCodegen(private val generatorConfig: GeneratorConfig) {
         deserializers: List<Member>,
     ): TypeSpec {
         val companionBuilder = TypeSpec.companionObjectBuilder()
-            .addProperties(serializers.map { it.shared.property })
-            .addProperties(deserializers.map { it.shared.property })
-            .addFunctions(serializers.map { it.shared.accessor })
-            .addFunctions(deserializers.map { it.shared.accessor })
+            .addProperties(serializers.map { it.shared })
+            .addProperties(deserializers.map { it.shared })
 
         val moduleBuilder = TypeSpec.classBuilder(generatorConfig.lazyvalJacksonModuleName)
             .addKdoc("""
                 Jackson module with a serializer and a deserializer per domain-primitive.
 
-                The ones of a single domain-primitive are also available on their own, e.g. `%N()` and
-                `%N()`, to be registered with a module of your own.
-            """.trimIndent(), serializers.first().shared.accessor, deserializers.first().shared.accessor)
+                The ones of a single domain-primitive are also available on their own, e.g. `%N` and
+                `%N`, to be registered with a module of your own.
+            """.trimIndent(), serializers.first().shared, deserializers.first().shared)
             .superclass(generatorConfig.simpleModule())
             .addSuperclassConstructorParameter("%S, %T.unknownVersion()",
                 generatorConfig.lazyvalJacksonModuleName,
@@ -309,10 +306,10 @@ internal class JacksonCodegen(private val generatorConfig: GeneratorConfig) {
             .addStatement("val desers = %T()", generatorConfig.simpleDeserializers())
 
         for (i in serializers.indices) {
-            builder.addStatement("sers.addSerializer(%T::class.java, %N())", elementTypes[i], serializers[i].shared.accessor)
+            builder.addStatement("sers.addSerializer(%T::class.java, %N)", elementTypes[i], serializers[i].shared)
         }
         for (i in deserializers.indices) {
-            builder.addStatement("desers.addDeserializer(%T::class.java, %N())", elementTypes[i], deserializers[i].shared.accessor)
+            builder.addStatement("desers.addDeserializer(%T::class.java, %N)", elementTypes[i], deserializers[i].shared)
         }
 
         return builder

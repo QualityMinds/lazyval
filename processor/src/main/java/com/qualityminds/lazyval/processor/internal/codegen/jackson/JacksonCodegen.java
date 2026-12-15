@@ -47,9 +47,9 @@ final class JacksonCodegen {
     }
 
     /**
-     * A (de)serializer's private class and its shared instance, handed out by e.g. {@code isbnSerializer()}.
+     * A (de)serializer's private class and its shared instance, e.g. {@code ISBN_SERIALIZER}.
      */
-    record Member(TypeSpec implementation, MemberNames.SharedInstance shared) {}
+    record Member(TypeSpec implementation, FieldSpec shared) {}
 
     Member generateSerializer(ValidatedGeneratorElement element) {
         var elementType = TypeName.get(element.element().asType());
@@ -264,17 +264,17 @@ final class JacksonCodegen {
                 .addJavadoc("""
                         Jackson module with a serializer and a deserializer per domain-primitive.
                         <p>
-                        The ones of a single domain-primitive are also available on their own, e.g. {@code $N()} and
-                        {@code $N()}, to be registered with a module of your own.
-                        """, serializers.get(0).shared().accessor(), deserializers.get(0).shared().accessor())
+                        The ones of a single domain-primitive are also available on their own, e.g. {@code $N} and
+                        {@code $N}, to be registered with a module of your own.
+                        """, serializers.get(0).shared(), deserializers.get(0).shared())
                 .addAnnotation(GeneratedStamp.forGenerator(generatorConfig.executingGenerator()))
                 .addModifiers(Modifier.PUBLIC)
                 .superclass(generatorConfig.simpleModule())
                 .addMethod(buildModuleConstructor())
                 .addMethod(buildSetupModule(elementTypes, serializers, deserializers));
 
-        serializers.forEach(s -> moduleBuilder.addField(s.shared().field()).addMethod(s.shared().accessor()));
-        deserializers.forEach(d -> moduleBuilder.addField(d.shared().field()).addMethod(d.shared().accessor()));
+        serializers.forEach(s -> moduleBuilder.addField(s.shared()));
+        deserializers.forEach(d -> moduleBuilder.addField(d.shared()));
         serializers.forEach(s -> moduleBuilder.addType(s.implementation()));
         deserializers.forEach(d -> moduleBuilder.addType(d.implementation()));
 
@@ -320,12 +320,11 @@ final class JacksonCodegen {
                 .addStatement("$T desers = new $T()", generatorConfig.simpleDeserializers(), generatorConfig.simpleDeserializers());
 
         for (int i = 0; i < serializers.size(); i++) {
-            builder.addStatement("sers.addSerializer($T.class, $N())",
-                    elementTypes.get(i), serializers.get(i).shared().accessor());
+            builder.addStatement("sers.addSerializer($T.class, $N)", elementTypes.get(i), serializers.get(i).shared());
         }
         for (int i = 0; i < deserializers.size(); i++) {
-            builder.addStatement("desers.addDeserializer($T.class, $N())",
-                    elementTypes.get(i), deserializers.get(i).shared().accessor());
+            builder.addStatement("desers.addDeserializer($T.class, $N)", elementTypes.get(i),
+                    deserializers.get(i).shared());
         }
 
         return builder

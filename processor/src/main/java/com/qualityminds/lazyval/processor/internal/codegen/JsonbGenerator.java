@@ -63,7 +63,7 @@ public class JsonbGenerator implements Generator {
         }
 
         List<TypeSpec> adapters = new ArrayList<>(elements.size());
-        List<MemberNames.SharedInstance> shared = new ArrayList<>(elements.size());
+        List<FieldSpec> shared = new ArrayList<>(elements.size());
         elements.forEach(element -> {
             TypeSpec adapter = generateAdapter(element);
             adapters.add(adapter);
@@ -170,7 +170,7 @@ public class JsonbGenerator implements Generator {
                 .build();
     }
 
-    private static TypeSpec generateProvider(List<TypeSpec> adapters, List<MemberNames.SharedInstance> shared) {
+    private static TypeSpec generateProvider(List<TypeSpec> adapters, List<FieldSpec> shared) {
         var configType = ClassName.get(JSONB_CONFIG_PACKAGE, "JsonbConfig");
         var adapterArrayType = ArrayTypeName.of(JSONB_ADAPTER);
 
@@ -180,7 +180,7 @@ public class JsonbGenerator implements Generator {
 
         var codeBuilder = CodeBlock.builder().add("return new $T{\n", adapterArrayType);
         for (int i = 0; i < shared.size(); i++) {
-            codeBuilder.add("    $N()", shared.get(i).accessor());
+            codeBuilder.add("    $N", shared.get(i));
             if (i < shared.size() - 1) {
                 codeBuilder.add(",");
             }
@@ -198,12 +198,12 @@ public class JsonbGenerator implements Generator {
         var providerBuilder = TypeSpec.classBuilder("LazyvalJsonbAdapters")
                 .addJavadoc("""
                         JSON-B adapters for the domain-primitives: all of them via {@link #adapters()} or {@link #config()},
-                        or the one of a single domain-primitive, e.g. {@code $N()}.
-                        """, shared.get(0).accessor())
+                        or the one of a single domain-primitive, e.g. {@code $N}.
+                        """, shared.get(0))
                 .addModifiers(Modifier.PUBLIC)
                 .addMethod(adaptersMethod.build())
                 .addMethod(configMethod);
-        shared.forEach(adapter -> providerBuilder.addField(adapter.field()).addMethod(adapter.accessor()));
+        shared.forEach(providerBuilder::addField);
 
         adapters.forEach(providerBuilder::addType);
 

@@ -115,7 +115,7 @@ public class MongoCodecGenerator implements Generator {
 
         context.getSetting(OPTION_REPLACED_QUARKUS_REGISTER).ifPresent(ignored -> context.logError(this,
                 "Option '%s' was replaced by '%s'.".formatted(OPTION_REPLACED_QUARKUS_REGISTER, OPTION_REGISTER)));
-        if (!MemberNames.uniqueWithoutFields(elements, List.of(CODEC_ROLE), context, this)) {
+        if (!MemberNames.uniqueMethods(elements, List.of(CODEC_ROLE), context, this)) {
             return Stream.empty();
         }
 
@@ -324,7 +324,7 @@ public class MongoCodecGenerator implements Generator {
     private static MethodSpec buildAccessor(ValidatedGeneratorElement element, TypeSpec codecSpec) {
         TypeName elementTypeName = TypeName.get(element.element().asType());
         TypeName payloadTypeName = TypeName.get(element.payloadType()).box();
-        return MethodSpec.methodBuilder(MemberNames.of(element, CODEC_ROLE))
+        return MethodSpec.methodBuilder(MemberNames.method(element, CODEC_ROLE))
                 .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
                 .returns(ParameterizedTypeName.get(CODEC, elementTypeName))
                 .addParameter(CODEC_REGISTRY, "registry")

@@ -4,28 +4,23 @@ import com.qualityminds.lazyval.ksp.spi.Generator
 import com.qualityminds.lazyval.ksp.spi.ValidatedKspGeneratorElement
 import com.squareup.kotlinpoet.*
 
-// Names for the public per-type members of a generated class, such as LazyvalCassandraCodecs.isbnCodec():
-// the domain-primitive's flat name in lower camel case, followed by the member's role, e.g. Codec.
-// The role keeps a name clear of keywords and of the class's other members, e.g. all() or an inherited
-// hashCode(), so only the members of different types can clash; uniqueMemberNames reports that.
-// Most of these members hand out a shared instance held in a private property, named in upper snake case:
-// ISBN_CODEC, of a private nested class named after the flat name: IsbnCodec.
-// An accessor is internal for an internal domain-primitive, as a public one can't expose its type: see visibleAs.
+// Names for the public per-type members of a generated class, such as LazyvalCassandraCodecs.ISBN_CODEC.
+// Most of these members are a shared instance in a public property, named in upper snake case like the frameworks'
+// own, e.g. TypeCodecs.TEXT: the domain-primitive's flat name followed by the member's role, e.g. Codec. The instance
+// is of a private nested class named after the flat name: IsbnCodec. MongoDB's are functions instead, in lower camel
+// case. The role keeps a name clear of keywords and of the class's other members, so only the members of different
+// types can clash; uniqueMemberNames and uniqueMemberFunctionNames report that.
+// A member is internal for an internal domain-primitive, as a public one can't expose its type: see visibleAs.
 
-private val WORD_BOUNDARY = Regex("(?<=[a-z0-9])(?=[A-Z])")
-
-/**
- * A shared instance in a private property, e.g. `ISBN_CODEC`, and the public `@JvmStatic` function handing it
- * out, e.g. `isbnCodec()`. Both belong to the same object.
- */
-internal class SharedInstance(val property: PropertySpec, val accessor: FunSpec)
+// before a capital following a lower-case letter or digit, and before the capital starting a word after an acronym
+private val WORD_BOUNDARY = Regex("(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 
 /**
- * A shared instance in a private static field, e.g. `ISBN_CODEC`, and the public static method handing it
- * out, e.g. `isbnCodec()`.
+ * A shared instance in a public `@JvmField` property, e.g. `ISBN_CODEC`, so that Java sees a static field of the
+ * same name. To be added to an object, or a companion object.
  *
- * @param role what the member hands out, in upper camel case, e.g. `Codec`
- * @param type the type both property and accessor are declared with, the framework's interface
+ * @param role what the property holds, in upper camel case, e.g. `Codec`
+ * @param type the type the property is declared with, the framework's interface
  * @param initializer creates the instance
  */
 internal fun sharedInstance(
@@ -33,25 +28,26 @@ internal fun sharedInstance(
     role: String,
     type: TypeName,
     initializer: CodeBlock,
-): SharedInstance {
-    val name = memberName(element, role)
-    val property = PropertySpec.builder(constantCase(name), type, KModifier.PRIVATE)
-        .initializer(initializer)
-        .build()
-    val accessor = FunSpec.builder(name)
-        .addAnnotation(JvmStatic::class)
-        .visibleAs(element)
-        .returns(type)
-        .addStatement("return %N", property)
-        .build()
-    return SharedInstance(property, accessor)
-}
+): PropertySpec = PropertySpec.builder(memberPropertyName(element, role), type)
+    .addAnnotation(JvmField::class)
+    .visibleAs(element)
+    .initializer(initializer)
+    .build()
+
+/**
+ * `IdsProductId` → `IDS_PRODUCT_ID_CODEC`, `URLValue` → `URL_VALUE_CODEC`, `OrderID` → `ORDER_ID_CODEC`,
+ * `EMail` → `E_MAIL_CODEC`.
+ * @param role what the property holds, in upper camel case, e.g. `Codec`
+ */
+internal fun memberPropertyName(element: ValidatedKspGeneratorElement, role: String): String =
+    memberClassName(element, role).replace(WORD_BOUNDARY, "_").uppercase()
 
 /**
  * `IdsProductId` → `idsProductIdCodec`, `URLValue` → `urlValueCodec`, `EMail` → `eMailCodec`.
- * @param role what the member hands out, in upper camel case, e.g. `Codec`
+ * @param role what the function hands out, in upper camel case, e.g. `Codec`
  */
-internal fun memberName(element: ValidatedKspGeneratorElement, role: String): String = baseName(element) + role
+internal fun memberFunctionName(element: ValidatedKspGeneratorElement, role: String): String =
+    baseName(element) + role
 
 /**
  * The private nested class implementing a member: `Ids.ProductId` → `IdsProductIdCodec`.
@@ -61,10 +57,10 @@ internal fun memberClassName(element: ValidatedKspGeneratorElement, role: String
     element.name.flatName() + role
 
 /**
- * Reports every name the members of two or more types would share, for members with a shared instance of a nested
- * class, and returns whether all are unique: a class with duplicate members does not compile. Each of the three
- * names is checked, as each can clash on its own: `Isbn` and `Isbn_` share only the property `ISBN_CODEC`, and
- * `IsbnRedis` with `ReadConverter` shares all three names with `Isbn` and `RedisReadConverter`.
+ * Reports every name the [properties][sharedInstance] of two or more types would share, and returns whether all are
+ * unique: a class with duplicate members does not compile. The property and its [nested class][memberClassName] are
+ * checked on their own, as each can clash alone: `Isbn_` and `ISBN` share only the property `ISBN_CODEC` with `Isbn`,
+ * and `IsbnRedis` with `ReadConverter` shares both names with `Isbn` and `RedisReadConverter`.
  *
  * @param roles the roles of the members, of all classes the generator writes them to; checked together, they would
  * only report a clash across two classes for a role ending in one of the other class
@@ -74,40 +70,39 @@ internal fun uniqueMemberNames(
     roles: Collection<String>,
     context: Generator.Context,
     generator: Generator,
-): Boolean = reportClashes(elements, roles, withProperties = true, context, generator)
+): Boolean = reportClashes(elements, roles, ::memberPropertyName, context, generator)
 
 /**
- * Like [uniqueMemberNames], for accessors building a new instance of a nested class per call, without a property.
+ * Like [uniqueMemberNames], for [functions][memberFunctionName] instead of properties: `ISBN` and `Isbn` share only
+ * the function `isbnCodec`.
  */
-internal fun uniqueMemberNamesWithoutProperties(
+internal fun uniqueMemberFunctionNames(
     elements: Iterable<ValidatedKspGeneratorElement>,
     roles: Collection<String>,
     context: Generator.Context,
     generator: Generator,
-): Boolean = reportClashes(elements, roles, withProperties = false, context, generator)
+): Boolean = reportClashes(elements, roles, ::memberFunctionName, context, generator)
 
 private fun reportClashes(
     elements: Iterable<ValidatedKspGeneratorElement>,
     roles: Collection<String>,
-    withProperties: Boolean,
+    member: (ValidatedKspGeneratorElement, String) -> String,
     context: Generator.Context,
     generator: Generator,
 ): Boolean {
     // each name to the types whose members would get it, one map per namespace
-    val accessors = sortedMapOf<String, MutableSet<String>>()
+    val members = sortedMapOf<String, MutableSet<String>>()
     val classes = sortedMapOf<String, MutableSet<String>>()
-    val properties = sortedMapOf<String, MutableSet<String>>()
     for (element in elements) {
         val type = element.name.canonicalName()
         for (role in roles) {
-            accessors.getOrPut(memberName(element, role)) { sortedSetOf() } += type
+            members.getOrPut(member(element, role)) { sortedSetOf() } += type
             classes.getOrPut(memberClassName(element, role)) { sortedSetOf() } += type
-            if (withProperties) properties.getOrPut(constantCase(memberName(element, role))) { sortedSetOf() } += type
         }
     }
     val reported = mutableSetOf<Set<String>>()
-    // accessors first: a clash is reported by the name users call
-    listOf(accessors, classes, properties).forEach { names ->
+    // members first: a clash is reported by the name users refer to
+    listOf(members, classes).forEach { names ->
         names.forEach { (name, types) ->
             if (types.size > 1 && reported.add(types)) {
                 context.logError(
@@ -119,9 +114,6 @@ private fun reportClashes(
     }
     return reported.isEmpty()
 }
-
-/** `isbnCodec` → `ISBN_CODEC`, `eMailCodec` → `E_MAIL_CODEC`. */
-private fun constantCase(name: String): String = name.replace(WORD_BOUNDARY, "_").uppercase()
 
 /**
  * The flat name with its leading capitals lowered, except for the one starting the next word:

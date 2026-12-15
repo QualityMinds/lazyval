@@ -28,21 +28,21 @@ import scenarios.java.Quantity;
  */
 @Generated("com.qualityminds.lazyval.processor.internal.codegen.springdata.SpringDataGenerator")
 public final class LazyvalSpringDataConverters {
-  private static final Converter<byte[], Ids.ProductId> IDS_PRODUCT_ID_REDIS_READ_CONVERTER = new IdsProductIdRedisReadConverter();
+  public static final Converter<byte[], Ids.ProductId> IDS_PRODUCT_ID_REDIS_READ_CONVERTER = new IdsProductIdRedisReadConverter();
 
-  private static final Converter<Ids.ProductId, byte[]> IDS_PRODUCT_ID_REDIS_WRITE_CONVERTER = new IdsProductIdRedisWriteConverter();
+  public static final Converter<Ids.ProductId, byte[]> IDS_PRODUCT_ID_REDIS_WRITE_CONVERTER = new IdsProductIdRedisWriteConverter();
 
-  private static final Converter<byte[], Isbn> ISBN_REDIS_READ_CONVERTER = new IsbnRedisReadConverter();
+  public static final Converter<byte[], Isbn> ISBN_REDIS_READ_CONVERTER = new IsbnRedisReadConverter();
 
-  private static final Converter<Isbn, byte[]> ISBN_REDIS_WRITE_CONVERTER = new IsbnRedisWriteConverter();
+  public static final Converter<Isbn, byte[]> ISBN_REDIS_WRITE_CONVERTER = new IsbnRedisWriteConverter();
 
-  private static final Converter<byte[], OrderDate> ORDER_DATE_REDIS_READ_CONVERTER = new OrderDateRedisReadConverter();
+  public static final Converter<byte[], OrderDate> ORDER_DATE_REDIS_READ_CONVERTER = new OrderDateRedisReadConverter();
 
-  private static final Converter<OrderDate, byte[]> ORDER_DATE_REDIS_WRITE_CONVERTER = new OrderDateRedisWriteConverter();
+  public static final Converter<OrderDate, byte[]> ORDER_DATE_REDIS_WRITE_CONVERTER = new OrderDateRedisWriteConverter();
 
-  private static final Converter<byte[], Quantity> QUANTITY_REDIS_READ_CONVERTER = new QuantityRedisReadConverter();
+  public static final Converter<byte[], Quantity> QUANTITY_REDIS_READ_CONVERTER = new QuantityRedisReadConverter();
 
-  private static final Converter<Quantity, byte[]> QUANTITY_REDIS_WRITE_CONVERTER = new QuantityRedisWriteConverter();
+  public static final Converter<Quantity, byte[]> QUANTITY_REDIS_WRITE_CONVERTER = new QuantityRedisWriteConverter();
 
   private static final ConversionService REDIS_PAYLOAD = redisPayloadConversions();
 
@@ -54,47 +54,15 @@ public final class LazyvalSpringDataConverters {
    */
   public static List<Converter<?, ?>> forRedis() {
     return List.of(
-            idsProductIdRedisReadConverter(),
-            idsProductIdRedisWriteConverter(),
-            isbnRedisReadConverter(),
-            isbnRedisWriteConverter(),
-            orderDateRedisReadConverter(),
-            orderDateRedisWriteConverter(),
-            quantityRedisReadConverter(),
-            quantityRedisWriteConverter()
+            IDS_PRODUCT_ID_REDIS_READ_CONVERTER,
+            IDS_PRODUCT_ID_REDIS_WRITE_CONVERTER,
+            ISBN_REDIS_READ_CONVERTER,
+            ISBN_REDIS_WRITE_CONVERTER,
+            ORDER_DATE_REDIS_READ_CONVERTER,
+            ORDER_DATE_REDIS_WRITE_CONVERTER,
+            QUANTITY_REDIS_READ_CONVERTER,
+            QUANTITY_REDIS_WRITE_CONVERTER
         );
-  }
-
-  public static Converter<byte[], Ids.ProductId> idsProductIdRedisReadConverter() {
-    return IDS_PRODUCT_ID_REDIS_READ_CONVERTER;
-  }
-
-  public static Converter<Ids.ProductId, byte[]> idsProductIdRedisWriteConverter() {
-    return IDS_PRODUCT_ID_REDIS_WRITE_CONVERTER;
-  }
-
-  public static Converter<byte[], Isbn> isbnRedisReadConverter() {
-    return ISBN_REDIS_READ_CONVERTER;
-  }
-
-  public static Converter<Isbn, byte[]> isbnRedisWriteConverter() {
-    return ISBN_REDIS_WRITE_CONVERTER;
-  }
-
-  public static Converter<byte[], OrderDate> orderDateRedisReadConverter() {
-    return ORDER_DATE_REDIS_READ_CONVERTER;
-  }
-
-  public static Converter<OrderDate, byte[]> orderDateRedisWriteConverter() {
-    return ORDER_DATE_REDIS_WRITE_CONVERTER;
-  }
-
-  public static Converter<byte[], Quantity> quantityRedisReadConverter() {
-    return QUANTITY_REDIS_READ_CONVERTER;
-  }
-
-  public static Converter<Quantity, byte[]> quantityRedisWriteConverter() {
-    return QUANTITY_REDIS_WRITE_CONVERTER;
   }
 
   private static ConversionService redisPayloadConversions() {
@@ -112,7 +80,7 @@ public final class LazyvalSpringDataConverters {
    * store converters — the same bytes the repositories write.
    */
   public static final class RedisSerializers {
-    private static final RedisSerializer<Ids.ProductId> IDS_PRODUCT_ID_SERIALIZER = new RedisSerializer<Ids.ProductId>() {
+    public static final RedisSerializer<Ids.ProductId> IDS_PRODUCT_ID_SERIALIZER = new RedisSerializer<Ids.ProductId>() {
       @Override
       public byte[] serialize(Ids.ProductId value) {
         return value == null ? new byte[0] : REDIS_PAYLOAD.convert(value.value(), byte[].class);
@@ -129,7 +97,7 @@ public final class LazyvalSpringDataConverters {
       }
     };
 
-    private static final RedisSerializer<Isbn> ISBN_SERIALIZER = new RedisSerializer<Isbn>() {
+    public static final RedisSerializer<Isbn> ISBN_SERIALIZER = new RedisSerializer<Isbn>() {
       @Override
       public byte[] serialize(Isbn value) {
         return value == null ? new byte[0] : REDIS_PAYLOAD.convert(value.getValue(), byte[].class);
@@ -146,7 +114,7 @@ public final class LazyvalSpringDataConverters {
       }
     };
 
-    private static final RedisSerializer<OrderDate> ORDER_DATE_SERIALIZER = new RedisSerializer<OrderDate>() {
+    public static final RedisSerializer<OrderDate> ORDER_DATE_SERIALIZER = new RedisSerializer<OrderDate>() {
       @Override
       public byte[] serialize(OrderDate value) {
         return value == null ? new byte[0] : REDIS_PAYLOAD.convert(value.value(), byte[].class);
@@ -163,7 +131,7 @@ public final class LazyvalSpringDataConverters {
       }
     };
 
-    private static final RedisSerializer<Quantity> QUANTITY_SERIALIZER = new RedisSerializer<Quantity>() {
+    public static final RedisSerializer<Quantity> QUANTITY_SERIALIZER = new RedisSerializer<Quantity>() {
       @Override
       public byte[] serialize(Quantity value) {
         return value == null ? new byte[0] : REDIS_PAYLOAD.convert(value.value(), byte[].class);
@@ -182,22 +150,6 @@ public final class LazyvalSpringDataConverters {
 
     private RedisSerializers() {
     }
-
-    public static RedisSerializer<Ids.ProductId> idsProductIdSerializer() {
-      return IDS_PRODUCT_ID_SERIALIZER;
-    }
-
-    public static RedisSerializer<Isbn> isbnSerializer() {
-      return ISBN_SERIALIZER;
-    }
-
-    public static RedisSerializer<OrderDate> orderDateSerializer() {
-      return ORDER_DATE_SERIALIZER;
-    }
-
-    public static RedisSerializer<Quantity> quantitySerializer() {
-      return QUANTITY_SERIALIZER;
-    }
   }
 
   /**
@@ -206,51 +158,35 @@ public final class LazyvalSpringDataConverters {
    * A domain-primitive used as cache key is rendered as its wrapped value instead of its {@code toString()}.
    */
   public static final class RedisCacheKeys {
-    private static final Converter<Ids.ProductId, String> IDS_PRODUCT_ID_KEY_CONVERTER = new Converter<Ids.ProductId, String>() {
+    public static final Converter<Ids.ProductId, String> IDS_PRODUCT_ID_KEY_CONVERTER = new Converter<Ids.ProductId, String>() {
       @Override
       public String convert(Ids.ProductId source) {
-        return new String(RedisSerializers.idsProductIdSerializer().serialize(source), StandardCharsets.UTF_8);
+        return new String(RedisSerializers.IDS_PRODUCT_ID_SERIALIZER.serialize(source), StandardCharsets.UTF_8);
       }
     };
 
-    private static final Converter<Isbn, String> ISBN_KEY_CONVERTER = new Converter<Isbn, String>() {
+    public static final Converter<Isbn, String> ISBN_KEY_CONVERTER = new Converter<Isbn, String>() {
       @Override
       public String convert(Isbn source) {
-        return new String(RedisSerializers.isbnSerializer().serialize(source), StandardCharsets.UTF_8);
+        return new String(RedisSerializers.ISBN_SERIALIZER.serialize(source), StandardCharsets.UTF_8);
       }
     };
 
-    private static final Converter<OrderDate, String> ORDER_DATE_KEY_CONVERTER = new Converter<OrderDate, String>() {
+    public static final Converter<OrderDate, String> ORDER_DATE_KEY_CONVERTER = new Converter<OrderDate, String>() {
       @Override
       public String convert(OrderDate source) {
-        return new String(RedisSerializers.orderDateSerializer().serialize(source), StandardCharsets.UTF_8);
+        return new String(RedisSerializers.ORDER_DATE_SERIALIZER.serialize(source), StandardCharsets.UTF_8);
       }
     };
 
-    private static final Converter<Quantity, String> QUANTITY_KEY_CONVERTER = new Converter<Quantity, String>() {
+    public static final Converter<Quantity, String> QUANTITY_KEY_CONVERTER = new Converter<Quantity, String>() {
       @Override
       public String convert(Quantity source) {
-        return new String(RedisSerializers.quantitySerializer().serialize(source), StandardCharsets.UTF_8);
+        return new String(RedisSerializers.QUANTITY_SERIALIZER.serialize(source), StandardCharsets.UTF_8);
       }
     };
 
     private RedisCacheKeys() {
-    }
-
-    public static Converter<Ids.ProductId, String> idsProductIdKeyConverter() {
-      return IDS_PRODUCT_ID_KEY_CONVERTER;
-    }
-
-    public static Converter<Isbn, String> isbnKeyConverter() {
-      return ISBN_KEY_CONVERTER;
-    }
-
-    public static Converter<OrderDate, String> orderDateKeyConverter() {
-      return ORDER_DATE_KEY_CONVERTER;
-    }
-
-    public static Converter<Quantity, String> quantityKeyConverter() {
-      return QUANTITY_KEY_CONVERTER;
     }
 
     /**
@@ -260,10 +196,10 @@ public final class LazyvalSpringDataConverters {
      * A converter is only consulted for keys of its type, so registering all of them is harmless.
      */
     public static void registerAll(ConverterRegistry registry) {
-      registry.addConverter(idsProductIdKeyConverter());
-      registry.addConverter(isbnKeyConverter());
-      registry.addConverter(orderDateKeyConverter());
-      registry.addConverter(quantityKeyConverter());
+      registry.addConverter(IDS_PRODUCT_ID_KEY_CONVERTER);
+      registry.addConverter(ISBN_KEY_CONVERTER);
+      registry.addConverter(ORDER_DATE_KEY_CONVERTER);
+      registry.addConverter(QUANTITY_KEY_CONVERTER);
     }
   }
 
@@ -271,7 +207,7 @@ public final class LazyvalSpringDataConverters {
   private static final class IdsProductIdRedisReadConverter implements Converter<byte[], Ids.ProductId> {
     @Override
     public Ids.ProductId convert(byte[] source) {
-      return RedisSerializers.idsProductIdSerializer().deserialize(source);
+      return RedisSerializers.IDS_PRODUCT_ID_SERIALIZER.deserialize(source);
     }
   }
 
@@ -279,7 +215,7 @@ public final class LazyvalSpringDataConverters {
   private static final class IdsProductIdRedisWriteConverter implements Converter<Ids.ProductId, byte[]> {
     @Override
     public byte[] convert(Ids.ProductId source) {
-      return RedisSerializers.idsProductIdSerializer().serialize(source);
+      return RedisSerializers.IDS_PRODUCT_ID_SERIALIZER.serialize(source);
     }
   }
 
@@ -287,7 +223,7 @@ public final class LazyvalSpringDataConverters {
   private static final class IsbnRedisReadConverter implements Converter<byte[], Isbn> {
     @Override
     public Isbn convert(byte[] source) {
-      return RedisSerializers.isbnSerializer().deserialize(source);
+      return RedisSerializers.ISBN_SERIALIZER.deserialize(source);
     }
   }
 
@@ -295,7 +231,7 @@ public final class LazyvalSpringDataConverters {
   private static final class IsbnRedisWriteConverter implements Converter<Isbn, byte[]> {
     @Override
     public byte[] convert(Isbn source) {
-      return RedisSerializers.isbnSerializer().serialize(source);
+      return RedisSerializers.ISBN_SERIALIZER.serialize(source);
     }
   }
 
@@ -303,7 +239,7 @@ public final class LazyvalSpringDataConverters {
   private static final class OrderDateRedisReadConverter implements Converter<byte[], OrderDate> {
     @Override
     public OrderDate convert(byte[] source) {
-      return RedisSerializers.orderDateSerializer().deserialize(source);
+      return RedisSerializers.ORDER_DATE_SERIALIZER.deserialize(source);
     }
   }
 
@@ -311,7 +247,7 @@ public final class LazyvalSpringDataConverters {
   private static final class OrderDateRedisWriteConverter implements Converter<OrderDate, byte[]> {
     @Override
     public byte[] convert(OrderDate source) {
-      return RedisSerializers.orderDateSerializer().serialize(source);
+      return RedisSerializers.ORDER_DATE_SERIALIZER.serialize(source);
     }
   }
 
@@ -319,7 +255,7 @@ public final class LazyvalSpringDataConverters {
   private static final class QuantityRedisReadConverter implements Converter<byte[], Quantity> {
     @Override
     public Quantity convert(byte[] source) {
-      return RedisSerializers.quantitySerializer().deserialize(source);
+      return RedisSerializers.QUANTITY_SERIALIZER.deserialize(source);
     }
   }
 
@@ -327,7 +263,7 @@ public final class LazyvalSpringDataConverters {
   private static final class QuantityRedisWriteConverter implements Converter<Quantity, byte[]> {
     @Override
     public byte[] convert(Quantity source) {
-      return RedisSerializers.quantitySerializer().serialize(source);
+      return RedisSerializers.QUANTITY_SERIALIZER.serialize(source);
     }
   }
 }

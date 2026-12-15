@@ -9,6 +9,7 @@ import java.time.LocalDate
 import kotlin.Array
 import kotlin.Int
 import kotlin.String
+import kotlin.jvm.JvmField
 import kotlin.jvm.JvmStatic
 import scenarios.kotlin.Ids
 import scenarios.kotlin.Isbn
@@ -18,19 +19,24 @@ import scenarios.kotlin.Quantity
 
 /**
  * DataStax [TypeCodec]s for the domain-primitives: all of them via [all], or the one of a single
- * domain-primitive, e.g. `idsProductIdCodec()`.
+ * domain-primitive, e.g. `IDS_PRODUCT_ID_CODEC`.
  */
 @Generated("com.qualityminds.lazyval.ksp.internal.codegen.cassandra.CassandraCodecGenerator")
 public object LazyvalCassandraCodecs {
-  private val IDS_PRODUCT_ID_CODEC: TypeCodec<Ids.ProductId?> = IdsProductIdCodec()
+  @JvmField
+  public val IDS_PRODUCT_ID_CODEC: TypeCodec<Ids.ProductId?> = IdsProductIdCodec()
 
-  private val ISBN_CODEC: TypeCodec<Isbn?> = IsbnCodec()
+  @JvmField
+  public val ISBN_CODEC: TypeCodec<Isbn?> = IsbnCodec()
 
-  private val NULLABLE_QUANTITY_CODEC: TypeCodec<NullableQuantity?> = NullableQuantityCodec()
+  @JvmField
+  public val NULLABLE_QUANTITY_CODEC: TypeCodec<NullableQuantity?> = NullableQuantityCodec()
 
-  private val ORDER_DATE_CODEC: TypeCodec<OrderDate?> = OrderDateCodec()
+  @JvmField
+  public val ORDER_DATE_CODEC: TypeCodec<OrderDate?> = OrderDateCodec()
 
-  private val QUANTITY_CODEC: TypeCodec<Quantity?> = QuantityCodec()
+  @JvmField
+  public val QUANTITY_CODEC: TypeCodec<Quantity?> = QuantityCodec()
 
   /**
    * Returns an array of all generated [TypeCodec]s for lazyval wrapper types.
@@ -46,27 +52,12 @@ public object LazyvalCassandraCodecs {
    */
   @JvmStatic
   public fun all(): Array<TypeCodec<*>> = arrayOf(
-      idsProductIdCodec(),
-      isbnCodec(),
-      nullableQuantityCodec(),
-      orderDateCodec(),
-      quantityCodec()
+      IDS_PRODUCT_ID_CODEC,
+      ISBN_CODEC,
+      NULLABLE_QUANTITY_CODEC,
+      ORDER_DATE_CODEC,
+      QUANTITY_CODEC
   )
-
-  @JvmStatic
-  public fun idsProductIdCodec(): TypeCodec<Ids.ProductId?> = IDS_PRODUCT_ID_CODEC
-
-  @JvmStatic
-  public fun isbnCodec(): TypeCodec<Isbn?> = ISBN_CODEC
-
-  @JvmStatic
-  public fun nullableQuantityCodec(): TypeCodec<NullableQuantity?> = NULLABLE_QUANTITY_CODEC
-
-  @JvmStatic
-  public fun orderDateCodec(): TypeCodec<OrderDate?> = ORDER_DATE_CODEC
-
-  @JvmStatic
-  public fun quantityCodec(): TypeCodec<Quantity?> = QUANTITY_CODEC
 
   private class IdsProductIdCodec : MappingCodec<String, Ids.ProductId?>(TypeCodecs.TEXT, object : GenericType<Ids.ProductId?>() {}) {
     override fun innerToOuter(`value`: String?): Ids.ProductId? = value?.let { Ids.ProductId.of(it) }

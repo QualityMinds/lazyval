@@ -12,44 +12,28 @@ import java.time.LocalDate;
 
 /**
  * JSON-B adapters for the domain-primitives: all of them via {@link #adapters()} or {@link #config()},
- * or the one of a single domain-primitive, e.g. {@code idsProductIdAdapter()}.
+ * or the one of a single domain-primitive, e.g. {@code IDS_PRODUCT_ID_ADAPTER}.
  */
 public class LazyvalJsonbAdapters {
-  private static final JsonbAdapter<Ids.ProductId, String> IDS_PRODUCT_ID_ADAPTER = new IdsProductIdAdapter();
+  public static final JsonbAdapter<Ids.ProductId, String> IDS_PRODUCT_ID_ADAPTER = new IdsProductIdAdapter();
 
-  private static final JsonbAdapter<Isbn, String> ISBN_ADAPTER = new IsbnAdapter();
+  public static final JsonbAdapter<Isbn, String> ISBN_ADAPTER = new IsbnAdapter();
 
-  private static final JsonbAdapter<OrderDate, LocalDate> ORDER_DATE_ADAPTER = new OrderDateAdapter();
+  public static final JsonbAdapter<OrderDate, LocalDate> ORDER_DATE_ADAPTER = new OrderDateAdapter();
 
-  private static final JsonbAdapter<Quantity, Integer> QUANTITY_ADAPTER = new QuantityAdapter();
+  public static final JsonbAdapter<Quantity, Integer> QUANTITY_ADAPTER = new QuantityAdapter();
 
   public static JsonbAdapter[] adapters() {
     return new JsonbAdapter[]{
-            idsProductIdAdapter(),
-            isbnAdapter(),
-            orderDateAdapter(),
-            quantityAdapter()
+            IDS_PRODUCT_ID_ADAPTER,
+            ISBN_ADAPTER,
+            ORDER_DATE_ADAPTER,
+            QUANTITY_ADAPTER
         };
   }
 
   public static JsonbConfig config() {
     return new JsonbConfig().withAdapters(adapters());
-  }
-
-  public static JsonbAdapter<Ids.ProductId, String> idsProductIdAdapter() {
-    return IDS_PRODUCT_ID_ADAPTER;
-  }
-
-  public static JsonbAdapter<Isbn, String> isbnAdapter() {
-    return ISBN_ADAPTER;
-  }
-
-  public static JsonbAdapter<OrderDate, LocalDate> orderDateAdapter() {
-    return ORDER_DATE_ADAPTER;
-  }
-
-  public static JsonbAdapter<Quantity, Integer> quantityAdapter() {
-    return QUANTITY_ADAPTER;
   }
 
   @Generated("com.qualityminds.lazyval.processor.internal.codegen.JsonbGenerator")
