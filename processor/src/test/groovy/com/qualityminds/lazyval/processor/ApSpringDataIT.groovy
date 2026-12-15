@@ -192,7 +192,7 @@ class ApSpringDataIT extends Specification {
 
         expect:
         testkitJava.run(projectDir, scenario) == new Testresult.Java.Failure("Lazyval: [spring-data] types " +
-                "[scenarios.edge.IsbnRedis, scenarios.java.Isbn] would share the name 'isbnRedisReadConverter' " +
+                "[scenarios.edge.IsbnRedis, scenarios.java.Isbn] would share the name 'ISBN_REDIS_READ_CONVERTER' " +
                 "in the generated code; rename one of them")
     }
 }

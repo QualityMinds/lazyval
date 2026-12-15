@@ -215,7 +215,7 @@ class CassandraCodecGenerator : Generator {
         } else {
             "    // user-supplied via $OPTION_USER_CODECS:\n"
         }
-        val codecEntries = (userCodecFqns.map { "    $it()" } + codecs.map { "    ${it.accessor.name}()" })
+        val codecEntries = (userCodecFqns.map { "    $it()" } + codecs.map { "    ${it.name}" })
             .joinToString(",\n")
 
         val allFun = FunSpec.builder("all")
@@ -251,13 +251,12 @@ class CassandraCodecGenerator : Generator {
         val builder = TypeSpec.objectBuilder(CODECS_CLASS_NAME)
             .addKdoc(
                 "DataStax [%T]s for the domain-primitives: all of them via [all], or the one of a single\n" +
-                "domain-primitive, e.g. `%L()`.\n",
-                TYPE_CODEC, codecs.first().accessor.name
+                "domain-primitive, e.g. `%N`.\n",
+                TYPE_CODEC, codecs.first()
             )
             .addGeneratedAnnotation(CassandraCodecGenerator::class, context)
-            .addProperties(codecs.map { it.property })
+            .addProperties(codecs)
             .addFunction(allFun)
-            .addFunctions(codecs.map { it.accessor })
 
         codecSpecs.forEach { builder.addType(it) }
 

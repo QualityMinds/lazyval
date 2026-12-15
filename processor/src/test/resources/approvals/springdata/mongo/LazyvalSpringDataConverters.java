@@ -22,21 +22,21 @@ import scenarios.java.Quantity;
  */
 @Generated("com.qualityminds.lazyval.processor.internal.codegen.springdata.SpringDataGenerator")
 public final class LazyvalSpringDataConverters {
-  private static final Converter<String, Ids.ProductId> IDS_PRODUCT_ID_READ_CONVERTER = new IdsProductIdReadConverter();
+  public static final Converter<String, Ids.ProductId> IDS_PRODUCT_ID_READ_CONVERTER = new IdsProductIdReadConverter();
 
-  private static final Converter<Ids.ProductId, String> IDS_PRODUCT_ID_WRITE_CONVERTER = new IdsProductIdWriteConverter();
+  public static final Converter<Ids.ProductId, String> IDS_PRODUCT_ID_WRITE_CONVERTER = new IdsProductIdWriteConverter();
 
-  private static final Converter<String, Isbn> ISBN_READ_CONVERTER = new IsbnReadConverter();
+  public static final Converter<String, Isbn> ISBN_READ_CONVERTER = new IsbnReadConverter();
 
-  private static final Converter<Isbn, String> ISBN_WRITE_CONVERTER = new IsbnWriteConverter();
+  public static final Converter<Isbn, String> ISBN_WRITE_CONVERTER = new IsbnWriteConverter();
 
-  private static final Converter<LocalDate, OrderDate> ORDER_DATE_READ_CONVERTER = new OrderDateReadConverter();
+  public static final Converter<LocalDate, OrderDate> ORDER_DATE_READ_CONVERTER = new OrderDateReadConverter();
 
-  private static final Converter<OrderDate, LocalDate> ORDER_DATE_WRITE_CONVERTER = new OrderDateWriteConverter();
+  public static final Converter<OrderDate, LocalDate> ORDER_DATE_WRITE_CONVERTER = new OrderDateWriteConverter();
 
-  private static final Converter<Integer, Quantity> QUANTITY_READ_CONVERTER = new QuantityReadConverter();
+  public static final Converter<Integer, Quantity> QUANTITY_READ_CONVERTER = new QuantityReadConverter();
 
-  private static final Converter<Quantity, Integer> QUANTITY_WRITE_CONVERTER = new QuantityWriteConverter();
+  public static final Converter<Quantity, Integer> QUANTITY_WRITE_CONVERTER = new QuantityWriteConverter();
 
   private LazyvalSpringDataConverters() {
   }
@@ -46,47 +46,15 @@ public final class LazyvalSpringDataConverters {
    */
   public static List<Converter<?, ?>> forMongo() {
     return List.of(
-            idsProductIdReadConverter(),
-            idsProductIdWriteConverter(),
-            isbnReadConverter(),
-            isbnWriteConverter(),
-            orderDateReadConverter(),
-            orderDateWriteConverter(),
-            quantityReadConverter(),
-            quantityWriteConverter()
+            IDS_PRODUCT_ID_READ_CONVERTER,
+            IDS_PRODUCT_ID_WRITE_CONVERTER,
+            ISBN_READ_CONVERTER,
+            ISBN_WRITE_CONVERTER,
+            ORDER_DATE_READ_CONVERTER,
+            ORDER_DATE_WRITE_CONVERTER,
+            QUANTITY_READ_CONVERTER,
+            QUANTITY_WRITE_CONVERTER
         );
-  }
-
-  public static Converter<String, Ids.ProductId> idsProductIdReadConverter() {
-    return IDS_PRODUCT_ID_READ_CONVERTER;
-  }
-
-  public static Converter<Ids.ProductId, String> idsProductIdWriteConverter() {
-    return IDS_PRODUCT_ID_WRITE_CONVERTER;
-  }
-
-  public static Converter<String, Isbn> isbnReadConverter() {
-    return ISBN_READ_CONVERTER;
-  }
-
-  public static Converter<Isbn, String> isbnWriteConverter() {
-    return ISBN_WRITE_CONVERTER;
-  }
-
-  public static Converter<LocalDate, OrderDate> orderDateReadConverter() {
-    return ORDER_DATE_READ_CONVERTER;
-  }
-
-  public static Converter<OrderDate, LocalDate> orderDateWriteConverter() {
-    return ORDER_DATE_WRITE_CONVERTER;
-  }
-
-  public static Converter<Integer, Quantity> quantityReadConverter() {
-    return QUANTITY_READ_CONVERTER;
-  }
-
-  public static Converter<Quantity, Integer> quantityWriteConverter() {
-    return QUANTITY_WRITE_CONVERTER;
   }
 
   @ReadingConverter

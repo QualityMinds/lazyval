@@ -57,7 +57,7 @@ class KspSpringDataConverterRulesIT extends Specification {
         convertersAtDefaultLocation().contains("// user-supplied via $store.optionKey:")
 
         and: 'it comes first, as CustomConversions lets the first converter for a type pair win'
-        convertersAtDefaultLocation() =~ /scenarios\.converters\.ValidConverter\(\),\s+quantity\w*Converter\(\)/
+        convertersAtDefaultLocation() =~ /scenarios\.converters\.ValidConverter\(\),\s+QUANTITY_\w*CONVERTER\b/
 
         where:
         store << ALL

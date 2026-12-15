@@ -24,26 +24,26 @@ import tools.jackson.databind.ser.std.StdSerializer;
 /**
  * Jackson module with a serializer and a deserializer per domain-primitive.
  * <p>
- * The ones of a single domain-primitive are also available on their own, e.g. {@code idsProductIdSerializer()} and
- * {@code idsProductIdDeserializer()}, to be registered with a module of your own.
+ * The ones of a single domain-primitive are also available on their own, e.g. {@code IDS_PRODUCT_ID_SERIALIZER} and
+ * {@code IDS_PRODUCT_ID_DESERIALIZER}, to be registered with a module of your own.
  */
 @Generated("com.qualityminds.lazyval.processor.internal.codegen.jackson.Jackson3Generator")
 public class LazyvalJacksonModule extends SimpleModule {
-  private static final ValueSerializer<Ids.ProductId> IDS_PRODUCT_ID_SERIALIZER = new IdsProductIdSerializer(null);
+  public static final ValueSerializer<Ids.ProductId> IDS_PRODUCT_ID_SERIALIZER = new IdsProductIdSerializer(null);
 
-  private static final ValueSerializer<Isbn> ISBN_SERIALIZER = new IsbnSerializer(null);
+  public static final ValueSerializer<Isbn> ISBN_SERIALIZER = new IsbnSerializer(null);
 
-  private static final ValueSerializer<OrderDate> ORDER_DATE_SERIALIZER = new OrderDateSerializer(null);
+  public static final ValueSerializer<OrderDate> ORDER_DATE_SERIALIZER = new OrderDateSerializer(null);
 
-  private static final ValueSerializer<Quantity> QUANTITY_SERIALIZER = new QuantitySerializer();
+  public static final ValueSerializer<Quantity> QUANTITY_SERIALIZER = new QuantitySerializer();
 
-  private static final ValueDeserializer<Ids.ProductId> IDS_PRODUCT_ID_DESERIALIZER = new IdsProductIdDeserializer(null);
+  public static final ValueDeserializer<Ids.ProductId> IDS_PRODUCT_ID_DESERIALIZER = new IdsProductIdDeserializer(null);
 
-  private static final ValueDeserializer<Isbn> ISBN_DESERIALIZER = new IsbnDeserializer(null);
+  public static final ValueDeserializer<Isbn> ISBN_DESERIALIZER = new IsbnDeserializer(null);
 
-  private static final ValueDeserializer<OrderDate> ORDER_DATE_DESERIALIZER = new OrderDateDeserializer(null);
+  public static final ValueDeserializer<OrderDate> ORDER_DATE_DESERIALIZER = new OrderDateDeserializer(null);
 
-  private static final ValueDeserializer<Quantity> QUANTITY_DESERIALIZER = new QuantityDeserializer(null);
+  public static final ValueDeserializer<Quantity> QUANTITY_DESERIALIZER = new QuantityDeserializer(null);
 
   public LazyvalJacksonModule() {
     super("LazyvalJacksonModule", Version.unknownVersion());
@@ -54,48 +54,16 @@ public class LazyvalJacksonModule extends SimpleModule {
     super.setupModule(context);
     SimpleSerializers sers = new SimpleSerializers();
     SimpleDeserializers desers = new SimpleDeserializers();
-    sers.addSerializer(Ids.ProductId.class, idsProductIdSerializer());
-    sers.addSerializer(Isbn.class, isbnSerializer());
-    sers.addSerializer(OrderDate.class, orderDateSerializer());
-    sers.addSerializer(Quantity.class, quantitySerializer());
-    desers.addDeserializer(Ids.ProductId.class, idsProductIdDeserializer());
-    desers.addDeserializer(Isbn.class, isbnDeserializer());
-    desers.addDeserializer(OrderDate.class, orderDateDeserializer());
-    desers.addDeserializer(Quantity.class, quantityDeserializer());
+    sers.addSerializer(Ids.ProductId.class, IDS_PRODUCT_ID_SERIALIZER);
+    sers.addSerializer(Isbn.class, ISBN_SERIALIZER);
+    sers.addSerializer(OrderDate.class, ORDER_DATE_SERIALIZER);
+    sers.addSerializer(Quantity.class, QUANTITY_SERIALIZER);
+    desers.addDeserializer(Ids.ProductId.class, IDS_PRODUCT_ID_DESERIALIZER);
+    desers.addDeserializer(Isbn.class, ISBN_DESERIALIZER);
+    desers.addDeserializer(OrderDate.class, ORDER_DATE_DESERIALIZER);
+    desers.addDeserializer(Quantity.class, QUANTITY_DESERIALIZER);
     context.addSerializers(sers);
     context.addDeserializers(desers);
-  }
-
-  public static ValueSerializer<Ids.ProductId> idsProductIdSerializer() {
-    return IDS_PRODUCT_ID_SERIALIZER;
-  }
-
-  public static ValueSerializer<Isbn> isbnSerializer() {
-    return ISBN_SERIALIZER;
-  }
-
-  public static ValueSerializer<OrderDate> orderDateSerializer() {
-    return ORDER_DATE_SERIALIZER;
-  }
-
-  public static ValueSerializer<Quantity> quantitySerializer() {
-    return QUANTITY_SERIALIZER;
-  }
-
-  public static ValueDeserializer<Ids.ProductId> idsProductIdDeserializer() {
-    return IDS_PRODUCT_ID_DESERIALIZER;
-  }
-
-  public static ValueDeserializer<Isbn> isbnDeserializer() {
-    return ISBN_DESERIALIZER;
-  }
-
-  public static ValueDeserializer<OrderDate> orderDateDeserializer() {
-    return ORDER_DATE_DESERIALIZER;
-  }
-
-  public static ValueDeserializer<Quantity> quantityDeserializer() {
-    return QUANTITY_DESERIALIZER;
   }
 
   private static final class IdsProductIdSerializer extends StdSerializer<Ids.ProductId> {

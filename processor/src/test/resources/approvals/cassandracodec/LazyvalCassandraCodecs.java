@@ -14,17 +14,17 @@ import java.time.LocalDate;
 
 /**
  * DataStax {@link TypeCodec}s for the domain-primitives: all of them via {@link #all()}, or the one
- * of a single domain-primitive, e.g. {@code idsProductIdCodec()}.
+ * of a single domain-primitive, e.g. {@code IDS_PRODUCT_ID_CODEC}.
  */
 @Generated("com.qualityminds.lazyval.processor.internal.codegen.cassandra.CassandraCodecGenerator")
 public final class LazyvalCassandraCodecs {
-  private static final TypeCodec<Ids.ProductId> IDS_PRODUCT_ID_CODEC = new IdsProductIdCodec();
+  public static final TypeCodec<Ids.ProductId> IDS_PRODUCT_ID_CODEC = new IdsProductIdCodec();
 
-  private static final TypeCodec<Isbn> ISBN_CODEC = new IsbnCodec();
+  public static final TypeCodec<Isbn> ISBN_CODEC = new IsbnCodec();
 
-  private static final TypeCodec<OrderDate> ORDER_DATE_CODEC = new OrderDateCodec();
+  public static final TypeCodec<OrderDate> ORDER_DATE_CODEC = new OrderDateCodec();
 
-  private static final TypeCodec<Quantity> QUANTITY_CODEC = new QuantityCodec();
+  public static final TypeCodec<Quantity> QUANTITY_CODEC = new QuantityCodec();
 
   private LazyvalCassandraCodecs() {
   }
@@ -43,27 +43,11 @@ public final class LazyvalCassandraCodecs {
    */
   public static TypeCodec<?>[] all() {
     return new TypeCodec[] {
-            idsProductIdCodec(),
-            isbnCodec(),
-            orderDateCodec(),
-            quantityCodec()
+            IDS_PRODUCT_ID_CODEC,
+            ISBN_CODEC,
+            ORDER_DATE_CODEC,
+            QUANTITY_CODEC
         };
-  }
-
-  public static TypeCodec<Ids.ProductId> idsProductIdCodec() {
-    return IDS_PRODUCT_ID_CODEC;
-  }
-
-  public static TypeCodec<Isbn> isbnCodec() {
-    return ISBN_CODEC;
-  }
-
-  public static TypeCodec<OrderDate> orderDateCodec() {
-    return ORDER_DATE_CODEC;
-  }
-
-  public static TypeCodec<Quantity> quantityCodec() {
-    return QUANTITY_CODEC;
   }
 
   private static final class IdsProductIdCodec extends MappingCodec<String, Ids.ProductId> {

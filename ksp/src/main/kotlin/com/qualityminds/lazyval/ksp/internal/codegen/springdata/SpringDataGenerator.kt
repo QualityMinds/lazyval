@@ -3,7 +3,6 @@ package com.qualityminds.lazyval.ksp.internal.codegen.springdata
 import com.qualityminds.lazyval.collections.NonEmptySet
 import com.qualityminds.lazyval.ksp.internal.codegen.GeneratedStamp.addGeneratedAnnotation
 import com.qualityminds.lazyval.ksp.internal.codegen.kotlinPoet
-import com.qualityminds.lazyval.ksp.internal.codegen.SharedInstance
 import com.qualityminds.lazyval.ksp.internal.codegen.memberClassName
 import com.qualityminds.lazyval.ksp.internal.codegen.sharedInstance
 import com.qualityminds.lazyval.ksp.internal.codegen.uniqueMemberNames
@@ -227,13 +226,12 @@ private fun buildConverters(
 }
 
 /**
- * A converter's private class, e.g. `IsbnReadConverter`, and its shared instance, handed out by e.g.
- * `isbnReadConverter()`.
+ * A converter's private class, e.g. `IsbnReadConverter`, and its shared instance, e.g. `ISBN_READ_CONVERTER`.
  */
-private class ConverterMember(val implementation: TypeSpec, val shared: SharedInstance)
+private class ConverterMember(val implementation: TypeSpec, val shared: PropertySpec)
 
 /**
- * @param role  what the converter does, e.g. `ReadConverter`; names class, property and function
+ * @param role  what the converter does, e.g. `ReadConverter`; names class and property
  * @param build builds the class from the element and the class name
  */
 private fun converterMember(
@@ -320,7 +318,7 @@ private fun buildSpringDataConverters(
         )
     }
     // payload converters before the Redis ones, as the map is sorted by kind
-    converterSpecs.values.flatten().forEach { convertersBuilder.addProperty(it.shared.property).addFunction(it.shared.accessor) }
+    converterSpecs.values.flatten().forEach { convertersBuilder.addProperty(it.shared) }
 
     if (redis) {
         convertersBuilder.addType(buildRedisSerializers(elements))
@@ -416,6 +414,6 @@ private fun buildConverterListInit(
     userOptionKey: String
 ): String {
     val userComment = if (userFqns.isEmpty()) "" else "    // user-supplied via $userOptionKey:\n"
-    val entries = userFqns.map { "    $it()" } + generated.map { "    ${it.shared.accessor.name}()" }
+    val entries = userFqns.map { "    $it()" } + generated.map { "    ${it.shared.name}" }
     return userComment + entries.joinToString(",\n")
 }

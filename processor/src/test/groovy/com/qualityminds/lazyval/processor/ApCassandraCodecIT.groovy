@@ -198,7 +198,7 @@ class ApCassandraCodecIT extends Specification {
 
         and: 'the user codec comes first, as the driver keeps the first codec registered for a type'
         def generated = testkitJava.generatedSourcePath(projectDir, "test/boundary/persistence/cassandra/$GENERATED_FILE_NAME").toFile().text
-        generated =~ /new scenarios\.cassandracodecs\.ValidCassandraCodec\(\),\s+quantityCodec\(\)/
+        generated =~ /new scenarios\.cassandracodecs\.ValidCassandraCodec\(\),\s+QUANTITY_CODEC\b/
     }
 
     void "multiple valid user codecs keep their declared order"() {

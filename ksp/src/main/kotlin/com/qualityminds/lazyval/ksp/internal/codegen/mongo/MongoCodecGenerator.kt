@@ -4,8 +4,8 @@ import com.qualityminds.lazyval.collections.NonEmptySet
 import com.qualityminds.lazyval.ksp.internal.codegen.kotlinPoet
 import com.qualityminds.lazyval.ksp.internal.codegen.GeneratedStamp.addGeneratedAnnotation
 import com.qualityminds.lazyval.ksp.internal.codegen.memberClassName
-import com.qualityminds.lazyval.ksp.internal.codegen.memberName
-import com.qualityminds.lazyval.ksp.internal.codegen.uniqueMemberNamesWithoutProperties
+import com.qualityminds.lazyval.ksp.internal.codegen.memberFunctionName
+import com.qualityminds.lazyval.ksp.internal.codegen.uniqueMemberFunctionNames
 import com.qualityminds.lazyval.ksp.internal.codegen.visibleAs
 import com.qualityminds.lazyval.ksp.spi.Generator
 import com.qualityminds.lazyval.ksp.spi.GeneratorResult
@@ -106,7 +106,7 @@ class MongoCodecGenerator : Generator {
         if (context.getSetting(OPTION_REPLACED_QUARKUS_REGISTER) != null) {
             context.logError(this, "Option '$OPTION_REPLACED_QUARKUS_REGISTER' was replaced by '$OPTION_REGISTER'.")
         }
-        if (!uniqueMemberNamesWithoutProperties(validatedElements, listOf(CODEC_ROLE), context, this)) {
+        if (!uniqueMemberFunctionNames(validatedElements, listOf(CODEC_ROLE), context, this)) {
             return Stream.empty()
         }
 
@@ -349,7 +349,7 @@ class MongoCodecGenerator : Generator {
     private fun buildAccessor(element: ValidatedKspGeneratorElement, codecSpec: TypeSpec): FunSpec {
         val outerType = element.element.toClassName().copy(nullable = element.kotlin.createIsNullable)
         val payloadTypeName = element.payloadType.toTypeName().copy(nullable = false)
-        return FunSpec.builder(memberName(element, CODEC_ROLE))
+        return FunSpec.builder(memberFunctionName(element, CODEC_ROLE))
             .addAnnotation(JvmStatic::class)
             .visibleAs(element)
             .addParameter("registry", CODEC_REGISTRY)

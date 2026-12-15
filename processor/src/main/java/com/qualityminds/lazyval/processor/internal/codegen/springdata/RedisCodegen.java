@@ -123,7 +123,7 @@ final class RedisCodegen {
     }
 
     /**
-     * Public {@code RedisSerializer} per domain-primitive, e.g. {@code isbnSerializer()}, for {@code RedisTemplate}
+     * Public {@code RedisSerializer} per domain-primitive, e.g. {@code ISBN_SERIALIZER}, for {@code RedisTemplate}
      * and cache values. They define the bytes: the repository converters delegate to them, so a value written
      * through a repository reads back through a template and vice versa.
      */
@@ -170,14 +170,13 @@ final class RedisCodegen {
                     .addMethod(deserialize)
                     .addMethod(targetType)
                     .build();
-            var shared = MemberNames.shared(element, SERIALIZER_ROLE, serializerType, CodeBlock.of("$L", serializer));
-            holder.addField(shared.field()).addMethod(shared.accessor());
+            holder.addField(MemberNames.shared(element, SERIALIZER_ROLE, serializerType, CodeBlock.of("$L", serializer)));
         }
         return holder.build();
     }
 
     /**
-     * Public cache-key converter per domain-primitive, e.g. {@code isbnKeyConverter()}, so a key reads {@code cache::978-…} rather than
+     * Public cache-key converter per domain-primitive, e.g. {@code ISBN_KEY_CONVERTER}, so a key reads {@code cache::978-…} rather than
      * whatever {@code toString()} returns. The text is the serializer's bytes as UTF-8, i.e. the same
      * representation Redis holds for the value.
      * <p>
@@ -206,8 +205,7 @@ final class RedisCodegen {
                     .addSuperinterface(converterType)
                     .addMethod(convert)
                     .build();
-            var shared = MemberNames.shared(element, KEY_CONVERTER_ROLE, converterType, CodeBlock.of("$L", converter));
-            holder.addField(shared.field()).addMethod(shared.accessor());
+            holder.addField(MemberNames.shared(element, KEY_CONVERTER_ROLE, converterType, CodeBlock.of("$L", converter)));
         }
         holder.addMethod(buildRegisterAll(elements));
         return holder.build();
@@ -269,14 +267,14 @@ final class RedisCodegen {
                 .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
                 .addParameter(CONVERTER_REGISTRY, "registry");
         for (ValidatedGeneratorElement element : elements) {
-            registerAll.addStatement("registry.addConverter($N())", MemberNames.of(element, KEY_CONVERTER_ROLE));
+            registerAll.addStatement("registry.addConverter($N)", MemberNames.field(element, KEY_CONVERTER_ROLE));
         }
         return registerAll.build();
     }
 
-    /** The shared serializer the converters delegate to, e.g. {@code RedisSerializers.isbnSerializer()}. */
+    /** The shared serializer the converters delegate to, e.g. {@code RedisSerializers.ISBN_SERIALIZER}. */
     private static CodeBlock serializer(ValidatedGeneratorElement element) {
-        return CodeBlock.of("$N.$N()", REDIS_SERIALIZERS, MemberNames.of(element, SERIALIZER_ROLE));
+        return CodeBlock.of("$N.$N", REDIS_SERIALIZERS, MemberNames.field(element, SERIALIZER_ROLE));
     }
 
     private static TypeSpec.Builder holder(String name, String javadoc) {

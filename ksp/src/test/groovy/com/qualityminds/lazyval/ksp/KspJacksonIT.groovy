@@ -244,8 +244,8 @@ class KspJacksonIT extends Specification {
                 serviceLoader(GENERATED_SERVICELOADER_JACKSON_2), serviceLoader(GENERATED_SERVICELOADER_JACKSON_3)).withWarnings(expectedWarning)
     }
 
-    @Unroll("an internal domain-primitive gets internal per-type functions in #file")
-    void "an internal domain-primitive gets internal per-type functions"() {
+    @Unroll("an internal domain-primitive gets internal per-type members in #file")
+    void "an internal domain-primitive gets internal per-type members"() {
         given: 'an internal domain-primitive, which a public function could not expose'
         def scenario = Scenario.Kotlin.ofSingle("scenarios/edge/InternalDomainPrimitive.kt")
                 .withDependencies(dependencies)
@@ -258,8 +258,8 @@ class KspJacksonIT extends Specification {
 
         and:
         def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/$file").toFile().text
-        generated.contains("internal fun internalDomainPrimitiveSerializer(")
-        generated.contains("internal fun internalDomainPrimitiveDeserializer(")
+        generated.contains("internal val INTERNAL_DOMAIN_PRIMITIVE_SERIALIZER:")
+        generated.contains("internal val INTERNAL_DOMAIN_PRIMITIVE_DESERIALIZER:")
 
         where:
         file                  | dependencies

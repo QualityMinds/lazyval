@@ -40,8 +40,8 @@ class JsonbGenerator : Generator {
 
     override fun registrationOption(): String = OPTION_REGISTER
 
-    /** An adapter's private class and its shared instance, handed out by e.g. `isbnAdapter()`. */
-    private class AdapterMember(val implementation: TypeSpec, val shared: SharedInstance)
+    /** An adapter's private class and its shared instance, e.g. `ISBN_ADAPTER`. */
+    private class AdapterMember(val implementation: TypeSpec, val shared: PropertySpec)
 
     override fun generate(
         validatedElements: NonEmptySet<ValidatedKspGeneratorElement>,
@@ -148,7 +148,7 @@ class JsonbGenerator : Generator {
             .add("return arrayOf(\n")
             .indent()
         for (i in adapters.indices) {
-            adaptersBody.add("%N()", adapters[i].shared.accessor)
+            adaptersBody.add("%N", adapters[i].shared)
             if (i < adapters.size - 1) {
                 adaptersBody.add(",")
             }
@@ -169,17 +169,16 @@ class JsonbGenerator : Generator {
             .build()
 
         val companionBuilder = TypeSpec.companionObjectBuilder()
-            .addProperties(adapters.map { it.shared.property })
+            .addProperties(adapters.map { it.shared })
             .addFunction(adaptersFun)
             .addFunction(configFun)
-            .addFunctions(adapters.map { it.shared.accessor })
             .build()
 
         val providerBuilder = TypeSpec.classBuilder("LazyvalJsonbAdapters")
             .addKdoc(
                 "JSON-B adapters for the domain-primitives: all of them via [adapters] or [config], or the one of\n" +
-                    "a single domain-primitive, e.g. `%N()`.\n",
-                adapters.first().shared.accessor
+                    "a single domain-primitive, e.g. `%N`.\n",
+                adapters.first().shared
             )
             .addType(companionBuilder)
 

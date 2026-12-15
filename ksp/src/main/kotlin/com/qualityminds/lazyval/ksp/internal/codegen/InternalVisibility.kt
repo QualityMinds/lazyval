@@ -6,6 +6,7 @@ import com.google.devtools.ksp.symbol.Visibility
 import com.qualityminds.lazyval.ksp.spi.ValidatedKspGeneratorElement
 import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
+import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.TypeSpec
 
 // Generated declarations exposing a domain-primitive are internal for an internal one, as a public declaration
@@ -17,6 +18,14 @@ import com.squareup.kotlinpoet.TypeSpec
  * expose an internal type.
  */
 internal fun FunSpec.Builder.visibleAs(element: ValidatedKspGeneratorElement): FunSpec.Builder = apply {
+    if (isInternal(element)) addModifiers(KModifier.INTERNAL)
+}
+
+/**
+ * Makes a property `internal` when the domain-primitive, or a class enclosing it, is: a public property can't expose
+ * an internal type.
+ */
+internal fun PropertySpec.Builder.visibleAs(element: ValidatedKspGeneratorElement): PropertySpec.Builder = apply {
     if (isInternal(element)) addModifiers(KModifier.INTERNAL)
 }
 

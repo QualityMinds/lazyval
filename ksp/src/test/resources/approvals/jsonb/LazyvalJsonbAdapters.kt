@@ -7,6 +7,7 @@ import java.time.LocalDate
 import kotlin.Array
 import kotlin.Int
 import kotlin.String
+import kotlin.jvm.JvmField
 import kotlin.jvm.JvmStatic
 import scenarios.kotlin.Ids
 import scenarios.kotlin.Isbn
@@ -16,47 +17,37 @@ import scenarios.kotlin.Quantity
 
 /**
  * JSON-B adapters for the domain-primitives: all of them via [adapters] or [config], or the one of
- * a single domain-primitive, e.g. `idsProductIdAdapter()`.
+ * a single domain-primitive, e.g. `IDS_PRODUCT_ID_ADAPTER`.
  */
 public class LazyvalJsonbAdapters {
   public companion object {
-    private val IDS_PRODUCT_ID_ADAPTER: JsonbAdapter<Ids.ProductId, String> = IdsProductIdAdapter()
+    @JvmField
+    public val IDS_PRODUCT_ID_ADAPTER: JsonbAdapter<Ids.ProductId, String> = IdsProductIdAdapter()
 
-    private val ISBN_ADAPTER: JsonbAdapter<Isbn, String> = IsbnAdapter()
+    @JvmField
+    public val ISBN_ADAPTER: JsonbAdapter<Isbn, String> = IsbnAdapter()
 
-    private val NULLABLE_QUANTITY_ADAPTER: JsonbAdapter<NullableQuantity, Int> =
+    @JvmField
+    public val NULLABLE_QUANTITY_ADAPTER: JsonbAdapter<NullableQuantity, Int> =
         NullableQuantityAdapter()
 
-    private val ORDER_DATE_ADAPTER: JsonbAdapter<OrderDate, LocalDate> = OrderDateAdapter()
+    @JvmField
+    public val ORDER_DATE_ADAPTER: JsonbAdapter<OrderDate, LocalDate> = OrderDateAdapter()
 
-    private val QUANTITY_ADAPTER: JsonbAdapter<Quantity, Int> = QuantityAdapter()
+    @JvmField
+    public val QUANTITY_ADAPTER: JsonbAdapter<Quantity, Int> = QuantityAdapter()
 
     @JvmStatic
     public fun adapters(): Array<JsonbAdapter<*, *>> = arrayOf(
-      idsProductIdAdapter(),
-      isbnAdapter(),
-      nullableQuantityAdapter(),
-      orderDateAdapter(),
-      quantityAdapter()
+      IDS_PRODUCT_ID_ADAPTER,
+      ISBN_ADAPTER,
+      NULLABLE_QUANTITY_ADAPTER,
+      ORDER_DATE_ADAPTER,
+      QUANTITY_ADAPTER
     )
 
     @JvmStatic
     public fun config(): JsonbConfig = JsonbConfig().withAdapters(*adapters())
-
-    @JvmStatic
-    public fun idsProductIdAdapter(): JsonbAdapter<Ids.ProductId, String> = IDS_PRODUCT_ID_ADAPTER
-
-    @JvmStatic
-    public fun isbnAdapter(): JsonbAdapter<Isbn, String> = ISBN_ADAPTER
-
-    @JvmStatic
-    public fun nullableQuantityAdapter(): JsonbAdapter<NullableQuantity, Int> = NULLABLE_QUANTITY_ADAPTER
-
-    @JvmStatic
-    public fun orderDateAdapter(): JsonbAdapter<OrderDate, LocalDate> = ORDER_DATE_ADAPTER
-
-    @JvmStatic
-    public fun quantityAdapter(): JsonbAdapter<Quantity, Int> = QUANTITY_ADAPTER
   }
 
   @Generated("com.qualityminds.lazyval.ksp.internal.codegen.JsonbGenerator")

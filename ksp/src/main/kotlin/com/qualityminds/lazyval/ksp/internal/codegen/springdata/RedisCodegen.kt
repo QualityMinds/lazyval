@@ -2,7 +2,7 @@ package com.qualityminds.lazyval.ksp.internal.codegen.springdata
 
 import com.qualityminds.lazyval.collections.NonEmptySet
 import com.qualityminds.lazyval.ksp.internal.codegen.kotlinPoet
-import com.qualityminds.lazyval.ksp.internal.codegen.memberName
+import com.qualityminds.lazyval.ksp.internal.codegen.memberPropertyName
 import com.qualityminds.lazyval.ksp.internal.codegen.sharedInstance
 import com.qualityminds.lazyval.ksp.spi.ValidatedKspGeneratorElement
 import com.squareup.kotlinpoet.*
@@ -107,8 +107,8 @@ internal fun buildRedisCompanion(): TypeSpec {
 }
 
 /**
- * Public `RedisSerializer` per domain-primitive, for `RedisTemplate` and cache values, e.g.
- * `isbnSerializer()`, handing out a shared instance. `@JvmStatic`, so Java calls them as plain static methods.
+ * Public `RedisSerializer` per domain-primitive, for `RedisTemplate` and cache values, e.g. `ISBN_SERIALIZER`, a
+ * shared instance. `@JvmField`, so Java sees plain static fields.
  *
  * Nullability follows Spring Data Redis: `serialize` takes a nullable value but never returns `null` —
  * an empty array stands for it, as in `StringRedisSerializer` — and `deserialize` may return `null`.
@@ -153,14 +153,13 @@ internal fun buildRedisSerializers(elements: NonEmptySet<ValidatedKspGeneratorEl
             .addFunction(deserialize)
             .addFunction(targetType)
             .build()
-        val shared = sharedInstance(element, SERIALIZER_ROLE, serializerType, CodeBlock.of("%L", serializer))
-        holder.addProperty(shared.property).addFunction(shared.accessor)
+        holder.addProperty(sharedInstance(element, SERIALIZER_ROLE, serializerType, CodeBlock.of("%L", serializer)))
     }
     return holder.build()
 }
 
 /**
- * Public cache-key converter per domain-primitive, e.g. `isbnKeyConverter()`, so a key reads `cache::978-…`
+ * Public cache-key converter per domain-primitive, e.g. `ISBN_KEY_CONVERTER`, so a key reads `cache::978-…`
  * rather than whatever `toString()` returns. The text is the serializer's bytes as UTF-8, i.e. the same
  * representation Redis holds for the value.
  *
@@ -202,8 +201,8 @@ internal fun buildRedisCacheKeys(
             .addFunction(convert)
             .build()
         val shared = sharedInstance(element, KEY_CONVERTER_ROLE, converterType, CodeBlock.of("%L", converter))
-        holder.addProperty(shared.property).addFunction(shared.accessor)
-        registerAll.addStatement("registry.addConverter(%N())", shared.accessor)
+        holder.addProperty(shared)
+        registerAll.addStatement("registry.addConverter(%N)", shared)
     }
     return holder.addFunction(registerAll.build()).build()
 }
@@ -256,9 +255,9 @@ internal fun buildRedisWriteConverter(
         .build()
 }
 
-/** The shared serializer the converters delegate to, e.g. `RedisSerializers.isbnSerializer()`. */
+/** The shared serializer the converters delegate to, e.g. `RedisSerializers.ISBN_SERIALIZER`. */
 private fun serializer(element: ValidatedKspGeneratorElement, serializers: ClassName): CodeBlock =
-    CodeBlock.of("%T.%N()", serializers, memberName(element, SERIALIZER_ROLE))
+    CodeBlock.of("%T.%N", serializers, memberPropertyName(element, SERIALIZER_ROLE))
 
 /** The nested holder classes, as seen from the file's top level. */
 internal fun redisSerializersOf(configuration: ClassName): ClassName = configuration.nestedClass(REDIS_SERIALIZERS)

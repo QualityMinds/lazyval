@@ -7,6 +7,7 @@ import kotlin.ByteArray
 import kotlin.Int
 import kotlin.String
 import kotlin.collections.List
+import kotlin.jvm.JvmField
 import kotlin.jvm.JvmStatic
 import org.springframework.`data`.convert.ReadingConverter
 import org.springframework.`data`.convert.WritingConverter
@@ -33,32 +34,42 @@ import scenarios.kotlin.Quantity
  */
 @Generated("com.qualityminds.lazyval.ksp.internal.codegen.springdata.SpringDataGenerator")
 public object LazyvalSpringDataConverters {
-  private val IDS_PRODUCT_ID_REDIS_READ_CONVERTER: Converter<ByteArray, Ids.ProductId?> =
+  @JvmField
+  public val IDS_PRODUCT_ID_REDIS_READ_CONVERTER: Converter<ByteArray, Ids.ProductId?> =
       IdsProductIdRedisReadConverter()
 
-  private val IDS_PRODUCT_ID_REDIS_WRITE_CONVERTER: Converter<Ids.ProductId, ByteArray> =
+  @JvmField
+  public val IDS_PRODUCT_ID_REDIS_WRITE_CONVERTER: Converter<Ids.ProductId, ByteArray> =
       IdsProductIdRedisWriteConverter()
 
-  private val ISBN_REDIS_READ_CONVERTER: Converter<ByteArray, Isbn?> = IsbnRedisReadConverter()
+  @JvmField
+  public val ISBN_REDIS_READ_CONVERTER: Converter<ByteArray, Isbn?> = IsbnRedisReadConverter()
 
-  private val ISBN_REDIS_WRITE_CONVERTER: Converter<Isbn, ByteArray> = IsbnRedisWriteConverter()
+  @JvmField
+  public val ISBN_REDIS_WRITE_CONVERTER: Converter<Isbn, ByteArray> = IsbnRedisWriteConverter()
 
-  private val NULLABLE_QUANTITY_REDIS_READ_CONVERTER: Converter<ByteArray, NullableQuantity?> =
+  @JvmField
+  public val NULLABLE_QUANTITY_REDIS_READ_CONVERTER: Converter<ByteArray, NullableQuantity?> =
       NullableQuantityRedisReadConverter()
 
-  private val NULLABLE_QUANTITY_REDIS_WRITE_CONVERTER: Converter<NullableQuantity, ByteArray> =
+  @JvmField
+  public val NULLABLE_QUANTITY_REDIS_WRITE_CONVERTER: Converter<NullableQuantity, ByteArray> =
       NullableQuantityRedisWriteConverter()
 
-  private val ORDER_DATE_REDIS_READ_CONVERTER: Converter<ByteArray, OrderDate?> =
+  @JvmField
+  public val ORDER_DATE_REDIS_READ_CONVERTER: Converter<ByteArray, OrderDate?> =
       OrderDateRedisReadConverter()
 
-  private val ORDER_DATE_REDIS_WRITE_CONVERTER: Converter<OrderDate, ByteArray> =
+  @JvmField
+  public val ORDER_DATE_REDIS_WRITE_CONVERTER: Converter<OrderDate, ByteArray> =
       OrderDateRedisWriteConverter()
 
-  private val QUANTITY_REDIS_READ_CONVERTER: Converter<ByteArray, Quantity?> =
+  @JvmField
+  public val QUANTITY_REDIS_READ_CONVERTER: Converter<ByteArray, Quantity?> =
       QuantityRedisReadConverter()
 
-  private val QUANTITY_REDIS_WRITE_CONVERTER: Converter<Quantity, ByteArray> =
+  @JvmField
+  public val QUANTITY_REDIS_WRITE_CONVERTER: Converter<Quantity, ByteArray> =
       QuantityRedisWriteConverter()
 
   /**
@@ -66,47 +77,17 @@ public object LazyvalSpringDataConverters {
    */
   @JvmStatic
   public fun forRedis(): List<Converter<*, *>> = listOf(
-      idsProductIdRedisReadConverter(),
-      idsProductIdRedisWriteConverter(),
-      isbnRedisReadConverter(),
-      isbnRedisWriteConverter(),
-      nullableQuantityRedisReadConverter(),
-      nullableQuantityRedisWriteConverter(),
-      orderDateRedisReadConverter(),
-      orderDateRedisWriteConverter(),
-      quantityRedisReadConverter(),
-      quantityRedisWriteConverter()
+      IDS_PRODUCT_ID_REDIS_READ_CONVERTER,
+      IDS_PRODUCT_ID_REDIS_WRITE_CONVERTER,
+      ISBN_REDIS_READ_CONVERTER,
+      ISBN_REDIS_WRITE_CONVERTER,
+      NULLABLE_QUANTITY_REDIS_READ_CONVERTER,
+      NULLABLE_QUANTITY_REDIS_WRITE_CONVERTER,
+      ORDER_DATE_REDIS_READ_CONVERTER,
+      ORDER_DATE_REDIS_WRITE_CONVERTER,
+      QUANTITY_REDIS_READ_CONVERTER,
+      QUANTITY_REDIS_WRITE_CONVERTER
   )
-
-  @JvmStatic
-  public fun idsProductIdRedisReadConverter(): Converter<ByteArray, Ids.ProductId?> = IDS_PRODUCT_ID_REDIS_READ_CONVERTER
-
-  @JvmStatic
-  public fun idsProductIdRedisWriteConverter(): Converter<Ids.ProductId, ByteArray> = IDS_PRODUCT_ID_REDIS_WRITE_CONVERTER
-
-  @JvmStatic
-  public fun isbnRedisReadConverter(): Converter<ByteArray, Isbn?> = ISBN_REDIS_READ_CONVERTER
-
-  @JvmStatic
-  public fun isbnRedisWriteConverter(): Converter<Isbn, ByteArray> = ISBN_REDIS_WRITE_CONVERTER
-
-  @JvmStatic
-  public fun nullableQuantityRedisReadConverter(): Converter<ByteArray, NullableQuantity?> = NULLABLE_QUANTITY_REDIS_READ_CONVERTER
-
-  @JvmStatic
-  public fun nullableQuantityRedisWriteConverter(): Converter<NullableQuantity, ByteArray> = NULLABLE_QUANTITY_REDIS_WRITE_CONVERTER
-
-  @JvmStatic
-  public fun orderDateRedisReadConverter(): Converter<ByteArray, OrderDate?> = ORDER_DATE_REDIS_READ_CONVERTER
-
-  @JvmStatic
-  public fun orderDateRedisWriteConverter(): Converter<OrderDate, ByteArray> = ORDER_DATE_REDIS_WRITE_CONVERTER
-
-  @JvmStatic
-  public fun quantityRedisReadConverter(): Converter<ByteArray, Quantity?> = QUANTITY_REDIS_READ_CONVERTER
-
-  @JvmStatic
-  public fun quantityRedisWriteConverter(): Converter<Quantity, ByteArray> = QUANTITY_REDIS_WRITE_CONVERTER
 
   /**
    * `RedisSerializer`s for `RedisTemplate`, `ReactiveRedisTemplate` and cache values.
@@ -115,7 +96,8 @@ public object LazyvalSpringDataConverters {
    * store converters — the same bytes the repositories write.
    */
   public object RedisSerializers {
-    private val IDS_PRODUCT_ID_SERIALIZER: RedisSerializer<Ids.ProductId> =
+    @JvmField
+    public val IDS_PRODUCT_ID_SERIALIZER: RedisSerializer<Ids.ProductId> =
         object : RedisSerializer<Ids.ProductId> {
       override fun serialize(`value`: Ids.ProductId?): ByteArray = REDIS_PAYLOAD.convert(value?.value, ByteArray::class.java) ?: ByteArray(0)
 
@@ -124,7 +106,8 @@ public object LazyvalSpringDataConverters {
       override fun getTargetType(): Class<*> = Ids.ProductId::class.java
     }
 
-    private val ISBN_SERIALIZER: RedisSerializer<Isbn> = object : RedisSerializer<Isbn> {
+    @JvmField
+    public val ISBN_SERIALIZER: RedisSerializer<Isbn> = object : RedisSerializer<Isbn> {
       override fun serialize(`value`: Isbn?): ByteArray = REDIS_PAYLOAD.convert(value?.value, ByteArray::class.java) ?: ByteArray(0)
 
       override fun deserialize(bytes: ByteArray?): Isbn? = REDIS_PAYLOAD.convert(bytes, String::class.java)?.let { Isbn.parse(it) }
@@ -132,7 +115,8 @@ public object LazyvalSpringDataConverters {
       override fun getTargetType(): Class<*> = Isbn::class.java
     }
 
-    private val NULLABLE_QUANTITY_SERIALIZER: RedisSerializer<NullableQuantity> =
+    @JvmField
+    public val NULLABLE_QUANTITY_SERIALIZER: RedisSerializer<NullableQuantity> =
         object : RedisSerializer<NullableQuantity> {
       override fun serialize(`value`: NullableQuantity?): ByteArray = REDIS_PAYLOAD.convert(value?.value, ByteArray::class.java) ?: ByteArray(0)
 
@@ -141,7 +125,8 @@ public object LazyvalSpringDataConverters {
       override fun getTargetType(): Class<*> = NullableQuantity::class.java
     }
 
-    private val ORDER_DATE_SERIALIZER: RedisSerializer<OrderDate> =
+    @JvmField
+    public val ORDER_DATE_SERIALIZER: RedisSerializer<OrderDate> =
         object : RedisSerializer<OrderDate> {
       override fun serialize(`value`: OrderDate?): ByteArray = REDIS_PAYLOAD.convert(value?.date, ByteArray::class.java) ?: ByteArray(0)
 
@@ -150,29 +135,14 @@ public object LazyvalSpringDataConverters {
       override fun getTargetType(): Class<*> = OrderDate::class.java
     }
 
-    private val QUANTITY_SERIALIZER: RedisSerializer<Quantity> =
-        object : RedisSerializer<Quantity> {
+    @JvmField
+    public val QUANTITY_SERIALIZER: RedisSerializer<Quantity> = object : RedisSerializer<Quantity> {
       override fun serialize(`value`: Quantity?): ByteArray = REDIS_PAYLOAD.convert(value?.value, ByteArray::class.java) ?: ByteArray(0)
 
       override fun deserialize(bytes: ByteArray?): Quantity? = REDIS_PAYLOAD.convert(bytes, Int::class.javaObjectType)?.let { Quantity.of(it) }
 
       override fun getTargetType(): Class<*> = Quantity::class.java
     }
-
-    @JvmStatic
-    public fun idsProductIdSerializer(): RedisSerializer<Ids.ProductId> = IDS_PRODUCT_ID_SERIALIZER
-
-    @JvmStatic
-    public fun isbnSerializer(): RedisSerializer<Isbn> = ISBN_SERIALIZER
-
-    @JvmStatic
-    public fun nullableQuantitySerializer(): RedisSerializer<NullableQuantity> = NULLABLE_QUANTITY_SERIALIZER
-
-    @JvmStatic
-    public fun orderDateSerializer(): RedisSerializer<OrderDate> = ORDER_DATE_SERIALIZER
-
-    @JvmStatic
-    public fun quantitySerializer(): RedisSerializer<Quantity> = QUANTITY_SERIALIZER
   }
 
   /**
@@ -181,44 +151,34 @@ public object LazyvalSpringDataConverters {
    * A domain-primitive used as cache key is rendered as its wrapped value instead of its `toString()`.
    */
   public object RedisCacheKeys {
-    private val IDS_PRODUCT_ID_KEY_CONVERTER: Converter<Ids.ProductId, String> =
+    @JvmField
+    public val IDS_PRODUCT_ID_KEY_CONVERTER: Converter<Ids.ProductId, String> =
         object : Converter<Ids.ProductId, String> {
-      override fun convert(source: Ids.ProductId): String = RedisSerializers.idsProductIdSerializer().serialize(source).decodeToString()
+      override fun convert(source: Ids.ProductId): String = RedisSerializers.IDS_PRODUCT_ID_SERIALIZER.serialize(source).decodeToString()
     }
 
-    private val ISBN_KEY_CONVERTER: Converter<Isbn, String> = object : Converter<Isbn, String> {
-      override fun convert(source: Isbn): String = RedisSerializers.isbnSerializer().serialize(source).decodeToString()
+    @JvmField
+    public val ISBN_KEY_CONVERTER: Converter<Isbn, String> = object : Converter<Isbn, String> {
+      override fun convert(source: Isbn): String = RedisSerializers.ISBN_SERIALIZER.serialize(source).decodeToString()
     }
 
-    private val NULLABLE_QUANTITY_KEY_CONVERTER: Converter<NullableQuantity, String> =
+    @JvmField
+    public val NULLABLE_QUANTITY_KEY_CONVERTER: Converter<NullableQuantity, String> =
         object : Converter<NullableQuantity, String> {
-      override fun convert(source: NullableQuantity): String = RedisSerializers.nullableQuantitySerializer().serialize(source).decodeToString()
+      override fun convert(source: NullableQuantity): String = RedisSerializers.NULLABLE_QUANTITY_SERIALIZER.serialize(source).decodeToString()
     }
 
-    private val ORDER_DATE_KEY_CONVERTER: Converter<OrderDate, String> =
+    @JvmField
+    public val ORDER_DATE_KEY_CONVERTER: Converter<OrderDate, String> =
         object : Converter<OrderDate, String> {
-      override fun convert(source: OrderDate): String = RedisSerializers.orderDateSerializer().serialize(source).decodeToString()
+      override fun convert(source: OrderDate): String = RedisSerializers.ORDER_DATE_SERIALIZER.serialize(source).decodeToString()
     }
 
-    private val QUANTITY_KEY_CONVERTER: Converter<Quantity, String> =
+    @JvmField
+    public val QUANTITY_KEY_CONVERTER: Converter<Quantity, String> =
         object : Converter<Quantity, String> {
-      override fun convert(source: Quantity): String = RedisSerializers.quantitySerializer().serialize(source).decodeToString()
+      override fun convert(source: Quantity): String = RedisSerializers.QUANTITY_SERIALIZER.serialize(source).decodeToString()
     }
-
-    @JvmStatic
-    public fun idsProductIdKeyConverter(): Converter<Ids.ProductId, String> = IDS_PRODUCT_ID_KEY_CONVERTER
-
-    @JvmStatic
-    public fun isbnKeyConverter(): Converter<Isbn, String> = ISBN_KEY_CONVERTER
-
-    @JvmStatic
-    public fun nullableQuantityKeyConverter(): Converter<NullableQuantity, String> = NULLABLE_QUANTITY_KEY_CONVERTER
-
-    @JvmStatic
-    public fun orderDateKeyConverter(): Converter<OrderDate, String> = ORDER_DATE_KEY_CONVERTER
-
-    @JvmStatic
-    public fun quantityKeyConverter(): Converter<Quantity, String> = QUANTITY_KEY_CONVERTER
 
     /**
      * Registers every cache-key converter, e.g.
@@ -228,11 +188,11 @@ public object LazyvalSpringDataConverters {
      */
     @JvmStatic
     public fun registerAll(registry: ConverterRegistry) {
-      registry.addConverter(idsProductIdKeyConverter())
-      registry.addConverter(isbnKeyConverter())
-      registry.addConverter(nullableQuantityKeyConverter())
-      registry.addConverter(orderDateKeyConverter())
-      registry.addConverter(quantityKeyConverter())
+      registry.addConverter(IDS_PRODUCT_ID_KEY_CONVERTER)
+      registry.addConverter(ISBN_KEY_CONVERTER)
+      registry.addConverter(NULLABLE_QUANTITY_KEY_CONVERTER)
+      registry.addConverter(ORDER_DATE_KEY_CONVERTER)
+      registry.addConverter(QUANTITY_KEY_CONVERTER)
     }
   }
 }
@@ -245,50 +205,50 @@ private val REDIS_PAYLOAD: ConversionService = GenericConversionService().also {
 
 @ReadingConverter
 private class IdsProductIdRedisReadConverter : Converter<ByteArray, Ids.ProductId?> {
-  override fun convert(source: ByteArray): Ids.ProductId? = LazyvalSpringDataConverters.RedisSerializers.idsProductIdSerializer().deserialize(source)
+  override fun convert(source: ByteArray): Ids.ProductId? = LazyvalSpringDataConverters.RedisSerializers.IDS_PRODUCT_ID_SERIALIZER.deserialize(source)
 }
 
 @WritingConverter
 private class IdsProductIdRedisWriteConverter : Converter<Ids.ProductId, ByteArray> {
-  override fun convert(source: Ids.ProductId): ByteArray = LazyvalSpringDataConverters.RedisSerializers.idsProductIdSerializer().serialize(source)
+  override fun convert(source: Ids.ProductId): ByteArray = LazyvalSpringDataConverters.RedisSerializers.IDS_PRODUCT_ID_SERIALIZER.serialize(source)
 }
 
 @ReadingConverter
 private class IsbnRedisReadConverter : Converter<ByteArray, Isbn?> {
-  override fun convert(source: ByteArray): Isbn? = LazyvalSpringDataConverters.RedisSerializers.isbnSerializer().deserialize(source)
+  override fun convert(source: ByteArray): Isbn? = LazyvalSpringDataConverters.RedisSerializers.ISBN_SERIALIZER.deserialize(source)
 }
 
 @WritingConverter
 private class IsbnRedisWriteConverter : Converter<Isbn, ByteArray> {
-  override fun convert(source: Isbn): ByteArray = LazyvalSpringDataConverters.RedisSerializers.isbnSerializer().serialize(source)
+  override fun convert(source: Isbn): ByteArray = LazyvalSpringDataConverters.RedisSerializers.ISBN_SERIALIZER.serialize(source)
 }
 
 @ReadingConverter
 private class NullableQuantityRedisReadConverter : Converter<ByteArray, NullableQuantity?> {
-  override fun convert(source: ByteArray): NullableQuantity? = LazyvalSpringDataConverters.RedisSerializers.nullableQuantitySerializer().deserialize(source)
+  override fun convert(source: ByteArray): NullableQuantity? = LazyvalSpringDataConverters.RedisSerializers.NULLABLE_QUANTITY_SERIALIZER.deserialize(source)
 }
 
 @WritingConverter
 private class NullableQuantityRedisWriteConverter : Converter<NullableQuantity, ByteArray> {
-  override fun convert(source: NullableQuantity): ByteArray = LazyvalSpringDataConverters.RedisSerializers.nullableQuantitySerializer().serialize(source)
+  override fun convert(source: NullableQuantity): ByteArray = LazyvalSpringDataConverters.RedisSerializers.NULLABLE_QUANTITY_SERIALIZER.serialize(source)
 }
 
 @ReadingConverter
 private class OrderDateRedisReadConverter : Converter<ByteArray, OrderDate?> {
-  override fun convert(source: ByteArray): OrderDate? = LazyvalSpringDataConverters.RedisSerializers.orderDateSerializer().deserialize(source)
+  override fun convert(source: ByteArray): OrderDate? = LazyvalSpringDataConverters.RedisSerializers.ORDER_DATE_SERIALIZER.deserialize(source)
 }
 
 @WritingConverter
 private class OrderDateRedisWriteConverter : Converter<OrderDate, ByteArray> {
-  override fun convert(source: OrderDate): ByteArray = LazyvalSpringDataConverters.RedisSerializers.orderDateSerializer().serialize(source)
+  override fun convert(source: OrderDate): ByteArray = LazyvalSpringDataConverters.RedisSerializers.ORDER_DATE_SERIALIZER.serialize(source)
 }
 
 @ReadingConverter
 private class QuantityRedisReadConverter : Converter<ByteArray, Quantity?> {
-  override fun convert(source: ByteArray): Quantity? = LazyvalSpringDataConverters.RedisSerializers.quantitySerializer().deserialize(source)
+  override fun convert(source: ByteArray): Quantity? = LazyvalSpringDataConverters.RedisSerializers.QUANTITY_SERIALIZER.deserialize(source)
 }
 
 @WritingConverter
 private class QuantityRedisWriteConverter : Converter<Quantity, ByteArray> {
-  override fun convert(source: Quantity): ByteArray = LazyvalSpringDataConverters.RedisSerializers.quantitySerializer().serialize(source)
+  override fun convert(source: Quantity): ByteArray = LazyvalSpringDataConverters.RedisSerializers.QUANTITY_SERIALIZER.serialize(source)
 }

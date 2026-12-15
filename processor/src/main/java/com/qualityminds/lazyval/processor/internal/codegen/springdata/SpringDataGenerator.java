@@ -235,13 +235,13 @@ public class SpringDataGenerator implements Generator {
     }
 
     /**
-     * A converter's private class, e.g. {@code IsbnReadConverter}, and its shared instance, handed out by e.g.
-     * {@code isbnReadConverter()}.
+     * A converter's private class, e.g. {@code IsbnReadConverter}, and its shared instance, e.g.
+     * {@code ISBN_READ_CONVERTER}.
      */
-    record ConverterMember(TypeSpec implementation, MemberNames.SharedInstance shared) {
+    record ConverterMember(TypeSpec implementation, FieldSpec shared) {
 
         /**
-         * @param role  what the converter does, e.g. {@code ReadConverter}; names class, field and method
+         * @param role  what the converter does, e.g. {@code ReadConverter}; names class and field
          * @param build builds the class from the element and the class name
          */
         static ConverterMember of(ValidatedGeneratorElement element, String role,
@@ -327,8 +327,7 @@ public class SpringDataGenerator implements Generator {
         });
 
         // EnumMap iterates in declaration order, so payload converters come before the Redis ones
-        converterSpecs.values().forEach(members -> members.forEach(member ->
-                convertersBuilder.addField(member.shared().field()).addMethod(member.shared().accessor())));
+        converterSpecs.values().forEach(members -> members.forEach(member -> convertersBuilder.addField(member.shared())));
 
         if (converterSpecs.containsKey(ConverterKind.BINARY)) {
             RedisCodegen.addRedisPayloadConversions(convertersBuilder);
@@ -417,7 +416,7 @@ public class SpringDataGenerator implements Generator {
         // CustomConversions registers the first converter for a type pair last, so it wins: the user's come first
         List<String> entries = new ArrayList<>();
         userFqns.forEach(fqn -> entries.add("new " + fqn + "()"));
-        generated.forEach(member -> entries.add(member.shared().accessor().name() + "()"));
+        generated.forEach(member -> entries.add(member.shared().name()));
         String userComment = userFqns.isEmpty() ? "" : "    // user-supplied via " + userOptionKey + ":\n";
         convertersMethod.addStatement("return $T.of(\n" + userComment + "    " + String.join(",\n    ", entries) + "\n)",
                 ClassName.get("java.util", "List"));

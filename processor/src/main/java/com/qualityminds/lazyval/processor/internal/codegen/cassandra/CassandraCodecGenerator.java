@@ -237,7 +237,7 @@ public class CassandraCodecGenerator implements Generator {
     private static TypeSpec buildCodecsUtility(List<ValidatedGeneratorElement> elements,
                                                List<TypeSpec> codecSpecs,
                                                List<String> userCodecFqns) {
-        List<MemberNames.SharedInstance> codecs = new ArrayList<>(elements.size());
+        List<FieldSpec> codecs = new ArrayList<>(elements.size());
         for (int i = 0; i < elements.size(); i++) {
             codecs.add(MemberNames.shared(elements.get(i), CODEC_ROLE,
                     ParameterizedTypeName.get(TYPE_CODEC, TypeName.get(elements.get(i).element().asType())),
@@ -272,7 +272,7 @@ public class CassandraCodecGenerator implements Generator {
 
         List<String> entries = new ArrayList<>();
         userCodecFqns.forEach(fqn -> entries.add("new " + fqn + "()"));
-        codecs.forEach(codec -> entries.add(codec.accessor().name() + "()"));
+        codecs.forEach(codec -> entries.add(codec.name()));
         String userComment = userCodecFqns.isEmpty()
                 ? ""
                 : "    // user-supplied via " + OPTION_USER_CODECS + ":\n";
@@ -282,15 +282,15 @@ public class CassandraCodecGenerator implements Generator {
         var builder = TypeSpec.classBuilder(CODECS_CLASS_NAME)
                 .addJavadoc("""
                         DataStax {@link $T}s for the domain-primitives: all of them via {@link #all()}, or the one
-                        of a single domain-primitive, e.g. {@code $L()}.
-                        """, TYPE_CODEC, codecs.get(0).accessor().name())
+                        of a single domain-primitive, e.g. {@code $N}.
+                        """, TYPE_CODEC, codecs.get(0))
                 .addAnnotation(GeneratedStamp.forGenerator(CassandraCodecGenerator.class))
                 .addModifiers(Modifier.PUBLIC, Modifier.FINAL)
                 .addMethod(MethodSpec.constructorBuilder()
                         .addModifiers(Modifier.PRIVATE)
                         .build())
                 .addMethod(allMethod.build());
-        codecs.forEach(codec -> builder.addField(codec.field()).addMethod(codec.accessor()));
+        codecs.forEach(builder::addField);
 
         codecSpecs.forEach(builder::addType);
 
