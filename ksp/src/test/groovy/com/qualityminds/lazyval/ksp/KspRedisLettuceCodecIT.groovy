@@ -91,6 +91,23 @@ class KspRedisLettuceCodecIT extends Specification {
         (result as Testresult.Kotlin.Success).generatedFiles().contains(kotlinSource(GENERATED_AT_DEFAULT))
     }
 
+    void "per-type property names split acronyms like any other word"() {
+        given: 'an acronym at the end of one name and in the middle of the other'
+        def scenario = Scenario.Kotlin.of("acronyms", "scenarios/redis/OrderID.kt", "scenarios/redis/MyURLValue.kt")
+                .withDependencies(dependencyLettuce)
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario)
+
+        then:
+        result == new Testresult.Kotlin.Success(kotlinSource(GENERATED_AT_DEFAULT))
+
+        and:
+        def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, GENERATED_AT_DEFAULT).toFile().text
+        generated.contains("val ORDER_ID_CODEC:")
+        generated.contains("val MY_URL_VALUE_CODEC:")
+    }
+
     void "a payload without text encoding is skipped with a warning"() {
         given: 'a Locale payload next to a supported one'
         def scenario = Scenario.Kotlin.of("Locale next to Quantity",
@@ -108,7 +125,7 @@ class KspRedisLettuceCodecIT extends Specification {
 
         and:
         def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, GENERATED_AT_DEFAULT).toFile().text
-        generated.contains("QUANTITY")
+        generated.contains("val QUANTITY_CODEC:")
         !generated.contains("LanguageTag")
     }
 
@@ -122,5 +139,21 @@ class KspRedisLettuceCodecIT extends Specification {
         then: 'nothing is generated, and the warning says why'
         result == new Testresult.Kotlin.NothingGenerated("Lazyval: [redis-lettuce] scenarios.lettuce.LanguageTag: no Lettuce codec is generated, " +
                 "its payload type java.util.Locale has no text encoding; write a RedisCodec for it yourself")
+    }
+
+    void "an internal domain-primitive gets internal per-type members"() {
+        given: 'an internal domain-primitive, which a public function could not expose'
+        def scenario = Scenario.Kotlin.ofSingle("scenarios/edge/InternalDomainPrimitive.kt")
+                .withDependencies(dependencyLettuce)
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario)
+
+        then:
+        result instanceof Testresult.Kotlin.Success
+
+        and:
+        def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, GENERATED_AT_DEFAULT).toFile().text
+        generated.contains("internal val INTERNAL_DOMAIN_PRIMITIVE_CODEC:")
     }
 }

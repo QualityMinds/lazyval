@@ -22,6 +22,10 @@ This generator will create a single JPA AttributeConverter class for each define
 |Specifies the package where the `AttributeConverter` classes are generated to.
 Overrides default value based on `lazyval.generators.basePackage`.
 
+|_lazyval.jpa.register_
+|Set to `false` to apply the converters by hand: they are generated without `autoApply = true`, see
+<<manual-registration>>. Overrides `lazyval.generators.register`. Defaults to `true`.
+
 |===
 
 == Generated Files
@@ -83,3 +87,21 @@ public class QuantityAttributeConverter : AttributeConverter<Quantity?, Int?> {
 ----
 
 ====
+
+[#manual-registration]
+== Manual Registration
+
+With `lazyval.jpa.register=false` (or `lazyval.generators.register=false`), the converters are generated as plain
+`@Converter` classes without `autoApply = true`. The persistence provider then applies a converter only where an
+attribute names it:
+
+[source,java]
+----
+@Entity
+public class Book {
+    @Convert(converter = IsbnAttributeConverter.class)
+    private Isbn isbn;
+}
+----
+
+The converters stay public, since the entities reference them directly.

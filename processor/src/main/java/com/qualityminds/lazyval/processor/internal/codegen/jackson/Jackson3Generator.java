@@ -1,9 +1,10 @@
 package com.qualityminds.lazyval.processor.internal.codegen.jackson;
 
+import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.JavaFile;
 import com.palantir.javapoet.TypeName;
-import com.palantir.javapoet.TypeSpec;
 import com.qualityminds.lazyval.collections.NonEmptySet;
+import com.qualityminds.lazyval.processor.internal.codegen.MemberNames;
 import com.qualityminds.lazyval.processor.spi.Generator;
 import com.qualityminds.lazyval.processor.spi.GeneratorResult;
 import com.qualityminds.lazyval.processor.spi.StockGeneratorIds;
@@ -11,6 +12,7 @@ import com.qualityminds.lazyval.processor.spi.ValidatedGeneratorElement;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -19,6 +21,7 @@ import static com.qualityminds.lazyval.processor.spi.GeneratorResult.Metadata;
 public class Jackson3Generator implements Generator {
 
     private static final String OPTION_GENERATED_PACKAGE = "lazyval.jackson.package";
+    private static final String OPTION_REGISTER = "lazyval.jackson.register";
 
     private static final GeneratorConfig VERSION = GeneratorConfig.JACKSON_3;
     private final JacksonCodegen codegen = new JacksonCodegen(VERSION);
@@ -38,19 +41,28 @@ public class Jackson3Generator implements Generator {
         return Set.of(OPTION_GENERATED_PACKAGE);
     }
 
+    @Override
+    public Optional<String> registrationOption() {
+        return Optional.of(OPTION_REGISTER);
+    }
+
     @SuppressWarnings("DuplicatedCode")
     @Override
     public Stream<GeneratorResult> generate(NonEmptySet<ValidatedGeneratorElement> elements, Context context) {
-        List<TypeSpec> serializers = new ArrayList<>(elements.size());
-        List<TypeSpec> deserializers = new ArrayList<>(elements.size());
+        if (!MemberNames.unique(elements, JacksonCodegen.ROLES, context, this)) {
+            return Stream.empty();
+        }
+
         List<TypeName> elementTypes = new ArrayList<>(elements.size());
+        List<JacksonCodegen.Member> serializers = new ArrayList<>(elements.size());
+        List<JacksonCodegen.Member> deserializers = new ArrayList<>(elements.size());
         elements.forEach(element -> {
+            elementTypes.add(TypeName.get(element.element().asType()));
             serializers.add(codegen.generateSerializer(element));
             deserializers.add(codegen.generateDeserializer(element));
-            elementTypes.add(TypeName.get(element.element().asType()));
         });
 
-        var typeSpec = codegen.generateModule(serializers, deserializers, elementTypes, context);
+        var typeSpec = codegen.generateModule(elementTypes, serializers, deserializers);
 
         final String packageName = context.generatorPackage(OPTION_GENERATED_PACKAGE, null);
 
@@ -58,11 +70,18 @@ public class Jackson3Generator implements Generator {
                 .skipJavaLangImports(true)
                 .build();
         var fileMetadata = new Metadata(javaFile.packageName(), javaFile.typeSpec().name());
-        return Stream.of(
-                new GeneratorResult.ServiceLoader(
-                        new Metadata(VERSION.spiPackage(), VERSION.spiClass()),
-                        fileMetadata),
-                new GeneratorResult.Java(fileMetadata, javaFile.toString())
-        );
+        var results = Stream.<GeneratorResult>builder()
+                .add(new GeneratorResult.Java(fileMetadata, javaFile.toString()));
+        if (context.isRegistrationEnabled()) {
+            results.add(new GeneratorResult.ServiceLoader(
+                    new Metadata(VERSION.spiPackage(), VERSION.spiClass()),
+                    fileMetadata));
+            codegen.generateQuarkusCustomizer(ClassName.get(packageName, typeSpec.name()), context)
+                    .map(customizer -> JavaFile.builder(packageName, customizer).skipJavaLangImports(true).build())
+                    .ifPresent(customizerFile -> results.add(new GeneratorResult.Java(
+                            new Metadata(customizerFile.packageName(), customizerFile.typeSpec().name()),
+                            customizerFile.toString())));
+        }
+        return results.build();
     }
 }

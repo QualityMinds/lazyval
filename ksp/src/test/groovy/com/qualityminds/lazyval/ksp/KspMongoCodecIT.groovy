@@ -13,7 +13,7 @@ import spock.lang.Title
 import java.nio.file.Files
 import java.nio.file.Path
 
-import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+import static com.qualityminds.lazyval.testkit.GeneratedFile.kotlinSource
 
 @Title("KSP Generator Integration - MongoDB Codec")
 class KspMongoCodecIT extends Specification {
@@ -88,26 +88,49 @@ class KspMongoCodecIT extends Specification {
         result == new Testresult.Kotlin.Success(kotlinSource("test/boundary/persistence/mongodb/$GENERATED_FILE_NAME"))
     }
 
-    void "Quarkus Registrar can be disabled via option"() {
-        given:
-        def scenario = Scenario.Kotlin.orderDate()
+    void "MongoDB on Quarkus skips auto-registration with #option=false"() {
+        given: 'the Quarkus mongo client on the classpath, so there is a registrar to leave out'
+        def scenario = Scenario.Kotlin.combined()
                 .withDependencies(
                         dependencyBson,
+                        dependencyJakartaAnnotations,
                         dependencyMongoDriverCore,
                         dependencyQuarkusMongo,
                         dependencyCdi,
                         dependencyInject,
                         dependencyQuarkusArc)
+                .withOption(option, "false")
+
+        and: 'only the codecs, the same as with registration'
+        List<Approval.ForKotlin> approvals = [
+                Approval.KotlinSource.at("test/boundary/persistence/mongodb/$GENERATED_FILE_NAME",
+                        "approvals/mongocodec/$GENERATED_FILE_NAME")
+        ]
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario, approvals)
+
+        then:
+        result == Testresult.Kotlin.Approved.of(approvals)
+
+        where:
+        option << ["lazyval.generators.register", "lazyval.mongodb.register"]
+    }
+
+    void "the replaced option lazyval.mongodb.quarkus.register is reported instead of ignored"() {
+        given:
+        def scenario = Scenario.Kotlin.quantity().withDependencies(dependencyBson)
         scenario.withOption("lazyval.mongodb.quarkus.register", "false")
 
         when:
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(kotlinSource("test/boundary/persistence/mongodb/$GENERATED_FILE_NAME"))
+        result == new Testresult.Kotlin.Failure(
+                "Lazyval: [mongodb] Option 'lazyval.mongodb.quarkus.register' was replaced by 'lazyval.mongodb.register'.")
     }
 
-    void "single valid user codec is added to userCodecs"() {
+    void "a user codec takes precedence over the generated ones"() {
         given:
         def scenario = Scenario.Kotlin.of(
                 "valid-codec",
@@ -125,6 +148,9 @@ class KspMongoCodecIT extends Specification {
         and: 'generated file references the user codec'
         def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/boundary/persistence/mongodb/LazyvalMongoCodecs.kt").toFile().text
         generated.contains("scenarios.mongocodecs.ValidMongoCodec()")
+
+        and: 'get() looks at the user codecs before the generated ones'
+        generated =~ /(?s)for \(userCodec in userCodecs\).*if \(clazz == Quantity::class\.java\)/
     }
 
     void "multiple valid user codecs are all included in declared order"() {
@@ -311,5 +337,21 @@ class KspMongoCodecIT extends Specification {
 
         and: 'doesnt contain @Generated'
         !Files.readString(testkitKotlin.generatedKotlinSourcePath(projectDir, "test/boundary/persistence/mongodb/$GENERATED_FILE_NAME")).contains("@Generated")
+    }
+
+    void "an internal domain-primitive gets internal per-type functions"() {
+        given: 'an internal domain-primitive, which a public function could not expose'
+        def scenario = Scenario.Kotlin.ofSingle("scenarios/edge/InternalDomainPrimitive.kt")
+                .withDependencies(dependencyBson)
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario)
+
+        then:
+        result instanceof Testresult.Kotlin.Success
+
+        and:
+        def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/boundary/persistence/mongodb/$GENERATED_FILE_NAME").toFile().text
+        generated.contains("internal fun internalDomainPrimitiveCodec(")
     }
 }

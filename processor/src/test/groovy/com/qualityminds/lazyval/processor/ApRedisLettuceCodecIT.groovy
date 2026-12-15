@@ -79,6 +79,23 @@ class ApRedisLettuceCodecIT extends Specification {
         result == new Testresult.Java.Success(javaSource(GENERATED_AT_DEFAULT))
     }
 
+    void "per-type field names split acronyms like any other word"() {
+        given: 'an acronym at the end of one name and in the middle of the other'
+        def scenario = Scenario.Java.of("acronyms", "scenarios/redis/OrderID.java", "scenarios/redis/MyURLValue.java")
+                .withDependencies(dependencyLettuce)
+
+        when:
+        def result = testkitJava.run(projectDir, scenario)
+
+        then:
+        result == new Testresult.Java.Success(javaSource(GENERATED_AT_DEFAULT))
+
+        and:
+        def generated = testkitJava.generatedSourcePath(projectDir, GENERATED_AT_DEFAULT).toFile().text
+        generated.contains("ORDER_ID_CODEC = ")
+        generated.contains("MY_URL_VALUE_CODEC = ")
+    }
+
     void "a payload without text encoding is skipped with a warning"() {
         given: 'a Locale payload next to a supported one'
         def scenario = Scenario.Java.of("Locale next to Quantity",
@@ -96,7 +113,7 @@ class ApRedisLettuceCodecIT extends Specification {
 
         and:
         def generated = testkitJava.generatedSourcePath(projectDir, GENERATED_AT_DEFAULT).toFile().text
-        generated.contains("QUANTITY")
+        generated.contains("QUANTITY_CODEC = ")
         !generated.contains("LanguageTag")
     }
 

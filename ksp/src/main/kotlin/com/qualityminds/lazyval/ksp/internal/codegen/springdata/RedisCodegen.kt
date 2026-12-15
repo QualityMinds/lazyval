@@ -1,8 +1,9 @@
 package com.qualityminds.lazyval.ksp.internal.codegen.springdata
 
 import com.qualityminds.lazyval.collections.NonEmptySet
-import com.qualityminds.lazyval.ksp.internal.codegen.constantName
 import com.qualityminds.lazyval.ksp.internal.codegen.kotlinPoet
+import com.qualityminds.lazyval.ksp.internal.codegen.memberPropertyName
+import com.qualityminds.lazyval.ksp.internal.codegen.sharedInstance
 import com.qualityminds.lazyval.ksp.spi.ValidatedKspGeneratorElement
 import com.squareup.kotlinpoet.*
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
@@ -17,6 +18,11 @@ import com.squareup.kotlinpoet.ksp.toTypeName
 private const val REDIS_PAYLOAD = "REDIS_PAYLOAD"
 private const val REDIS_SERIALIZERS = "RedisSerializers"
 private const val REDIS_CACHE_KEYS = "RedisCacheKeys"
+private const val SERIALIZER_ROLE = "Serializer"
+private const val KEY_CONVERTER_ROLE = "KeyConverter"
+
+/** The roles of the per-type members of `RedisSerializers` and `RedisCacheKeys`. */
+internal val REDIS_API_ROLES = listOf(SERIALIZER_ROLE, KEY_CONVERTER_ROLE)
 
 /**
  * Stands in for the payload while the factory call is built, then gets replaced by the conversion.
@@ -101,8 +107,8 @@ internal fun buildRedisCompanion(): TypeSpec {
 }
 
 /**
- * Public `RedisSerializer` per domain-primitive, for `RedisTemplate` and cache values. `@JvmField`, so
- * Java reads them as plain static fields.
+ * Public `RedisSerializer` per domain-primitive, for `RedisTemplate` and cache values, e.g. `ISBN_SERIALIZER`, a
+ * shared instance. `@JvmField`, so Java sees plain static fields.
  *
  * Nullability follows Spring Data Redis: `serialize` takes a nullable value but never returns `null` —
  * an empty array stands for it, as in `StringRedisSerializer` — and `deserialize` may return `null`.
@@ -147,20 +153,15 @@ internal fun buildRedisSerializers(elements: NonEmptySet<ValidatedKspGeneratorEl
             .addFunction(deserialize)
             .addFunction(targetType)
             .build()
-        holder.addProperty(
-            PropertySpec.builder(constantName(element), serializerType)
-                .addAnnotation(JvmField::class)
-                .initializer("%L", serializer)
-                .build()
-        )
+        holder.addProperty(sharedInstance(element, SERIALIZER_ROLE, serializerType, CodeBlock.of("%L", serializer)))
     }
     return holder.build()
 }
 
 /**
- * Public cache-key converter per domain-primitive, so a key reads `cache::978-…` rather than whatever
- * `toString()` returns. The text is the serializer's bytes as UTF-8, i.e. the same representation Redis
- * holds for the value.
+ * Public cache-key converter per domain-primitive, e.g. `ISBN_KEY_CONVERTER`, so a key reads `cache::978-…`
+ * rather than whatever `toString()` returns. The text is the serializer's bytes as UTF-8, i.e. the same
+ * representation Redis holds for the value.
  *
  * `object` expressions rather than lambdas: `addConverter` resolves source and target type from the
  * converter's class, which a SAM-converted lambda does not carry.
@@ -193,31 +194,30 @@ internal fun buildRedisCacheKeys(
             .addModifiers(KModifier.OVERRIDE)
             .addParameter("source", elementType)
             .returns(STRING)
-            .addStatement("return %T.%N.serialize(source).decodeToString()", serializers, constantName(element))
+            .addStatement("return %L.serialize(source).decodeToString()", serializer(element, serializers))
             .build()
         val converter = TypeSpec.anonymousClassBuilder()
             .addSuperinterface(converterType)
             .addFunction(convert)
             .build()
-        holder.addProperty(
-            PropertySpec.builder(constantName(element), converterType)
-                .addAnnotation(JvmField::class)
-                .initializer("%L", converter)
-                .build()
-        )
-        registerAll.addStatement("registry.addConverter(%N)", constantName(element))
+        val shared = sharedInstance(element, KEY_CONVERTER_ROLE, converterType, CodeBlock.of("%L", converter))
+        holder.addProperty(shared)
+        registerAll.addStatement("registry.addConverter(%N)", shared)
     }
     return holder.addFunction(registerAll.build()).build()
 }
 
 /** The `ByteArray` read converter; delegates to the serializer, so both read the same bytes. */
-internal fun buildRedisReadConverter(element: ValidatedKspGeneratorElement, serializers: ClassName): TypeSpec {
+internal fun buildRedisReadConverter(
+    element: ValidatedKspGeneratorElement,
+    className: String,
+    serializers: ClassName,
+): TypeSpec {
     // nullable whatever the factory: the serializer yields null for bytes the store converters cannot
     // read (empty ones), and Spring 7 carries Converter's nullness in the type argument
     val elementType = element.element.toClassName().copy(nullable = true)
 
-    // the "Redis" infix keeps them apart from the payload converters other stores share
-    return TypeSpec.classBuilder("${element.name.flatName()}RedisReadConverter")
+    return TypeSpec.classBuilder(className)
         .addModifiers(KModifier.PRIVATE)
         .addAnnotation(ClassName("org.springframework.data.convert", "ReadingConverter"))
         .addSuperinterface(CONVERTER.parameterizedBy(BYTE_ARRAY, elementType))
@@ -226,17 +226,21 @@ internal fun buildRedisReadConverter(element: ValidatedKspGeneratorElement, seri
                 .addModifiers(KModifier.OVERRIDE)
                 .addParameter("source", BYTE_ARRAY)
                 .returns(elementType)
-                .addStatement("return %T.%N.deserialize(source)", serializers, constantName(element))
+                .addStatement("return %L.deserialize(source)", serializer(element, serializers))
                 .build()
         )
         .build()
 }
 
 /** The `ByteArray` write converter; delegates to the serializer, so both write the same bytes. */
-internal fun buildRedisWriteConverter(element: ValidatedKspGeneratorElement, serializers: ClassName): TypeSpec {
+internal fun buildRedisWriteConverter(
+    element: ValidatedKspGeneratorElement,
+    className: String,
+    serializers: ClassName,
+): TypeSpec {
     val elementType = element.element.toClassName()
 
-    return TypeSpec.classBuilder("${element.name.flatName()}RedisWriteConverter")
+    return TypeSpec.classBuilder(className)
         .addModifiers(KModifier.PRIVATE)
         .addAnnotation(ClassName("org.springframework.data.convert", "WritingConverter"))
         .addSuperinterface(CONVERTER.parameterizedBy(elementType, BYTE_ARRAY))
@@ -245,11 +249,15 @@ internal fun buildRedisWriteConverter(element: ValidatedKspGeneratorElement, ser
                 .addModifiers(KModifier.OVERRIDE)
                 .addParameter("source", elementType)
                 .returns(BYTE_ARRAY)
-                .addStatement("return %T.%N.serialize(source)", serializers, constantName(element))
+                .addStatement("return %L.serialize(source)", serializer(element, serializers))
                 .build()
         )
         .build()
 }
+
+/** The shared serializer the converters delegate to, e.g. `RedisSerializers.ISBN_SERIALIZER`. */
+private fun serializer(element: ValidatedKspGeneratorElement, serializers: ClassName): CodeBlock =
+    CodeBlock.of("%T.%N", serializers, memberPropertyName(element, SERIALIZER_ROLE))
 
 /** The nested holder classes, as seen from the file's top level. */
 internal fun redisSerializersOf(configuration: ClassName): ClassName = configuration.nestedClass(REDIS_SERIALIZERS)

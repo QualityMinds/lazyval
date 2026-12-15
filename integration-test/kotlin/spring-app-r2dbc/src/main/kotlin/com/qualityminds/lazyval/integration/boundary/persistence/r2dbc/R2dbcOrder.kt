@@ -13,7 +13,8 @@ import java.util.*
 
 /**
  * The value-typed properties are written and read through the converters KSP generates into
- * `LazyvalSpringDataConfiguration`, so every column is a plain scalar — see `schema.sql`. Column
+ * `LazyvalSpringDataConverters` and registers in `LazyvalSpringDataConfiguration`, so every column is a
+ * plain scalar — see `schema.sql`. Column
  * names come from Spring Data's default naming strategy, so `orderDate` maps to `order_date`.
  *
  * [Persistable] is implemented because the domain assigns its own UUIDs. Spring Data Relational

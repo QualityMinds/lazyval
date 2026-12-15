@@ -14,7 +14,7 @@ import java.time.LocalDate;
 /**
  * Lettuce {@code RedisCodec}s, one per domain-primitive, usable as key and as value codec:
  * <pre>{@code
- * RedisClient.create(uri).connect(RedisCodec.of(StringCodec.UTF8, LazyvalLettuceCodecs.IDS_PRODUCT_ID));
+ * RedisClient.create(uri).connect(RedisCodec.of(StringCodec.UTF8, LazyvalLettuceCodecs.IDS_PRODUCT_ID_CODEC));
  * }</pre>
  * A domain-primitive is stored as its wrapped value in UTF-8 text — the same bytes Spring Data Redis
  * writes for that value.
@@ -23,7 +23,7 @@ import java.time.LocalDate;
  */
 @Generated("com.qualityminds.lazyval.processor.internal.codegen.redis.LettuceCodecGenerator")
 public final class LazyvalLettuceCodecs {
-  public static final RedisCodec<Ids.ProductId, Ids.ProductId> IDS_PRODUCT_ID = new TextCodec<Ids.ProductId>() {
+  public static final RedisCodec<Ids.ProductId, Ids.ProductId> IDS_PRODUCT_ID_CODEC = new TextCodec<Ids.ProductId>() {
     @Override
     String format(Ids.ProductId value) {
       return value.value();
@@ -35,7 +35,7 @@ public final class LazyvalLettuceCodecs {
     }
   };
 
-  public static final RedisCodec<Isbn, Isbn> ISBN = new TextCodec<Isbn>() {
+  public static final RedisCodec<Isbn, Isbn> ISBN_CODEC = new TextCodec<Isbn>() {
     @Override
     String format(Isbn value) {
       return value.getValue();
@@ -47,7 +47,7 @@ public final class LazyvalLettuceCodecs {
     }
   };
 
-  public static final RedisCodec<OrderDate, OrderDate> ORDER_DATE = new TextCodec<OrderDate>() {
+  public static final RedisCodec<OrderDate, OrderDate> ORDER_DATE_CODEC = new TextCodec<OrderDate>() {
     @Override
     String format(OrderDate value) {
       return value.value().toString();
@@ -59,7 +59,7 @@ public final class LazyvalLettuceCodecs {
     }
   };
 
-  public static final RedisCodec<Quantity, Quantity> QUANTITY = new TextCodec<Quantity>() {
+  public static final RedisCodec<Quantity, Quantity> QUANTITY_CODEC = new TextCodec<Quantity>() {
     @Override
     String format(Quantity value) {
       return String.valueOf(value.value());

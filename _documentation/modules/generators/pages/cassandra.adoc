@@ -34,15 +34,21 @@ in that case. See xref:spi:index.adoc#superseding-other-generators[Superseding o
 Overrides default value based on `lazyval.generators.basePackage`.
 
 |_lazyval.cassandra.codecs_
-|Comma-separated list of fully qualified `TypeCodec` class names appended to the generated codec set.
-Only needed when the defaults don't fit — see <<custom-codecs>>.
+|Comma-separated list of fully qualified `TypeCodec` class names put before the generated codecs in `all()`, so they
+take precedence. Only needed when the defaults don't fit — see <<custom-codecs>>.
+
+|_lazyval.cassandra.register_
+|Set to `false` to register the codecs by hand on Quarkus too: the `LazyvalCassandraCodecProvider` is not generated,
+see <<manual-registration>>. Overrides `lazyval.generators.register`. Defaults to `true`.
 
 |===
 
 == Generated Files
 
-A single `LazyvalCassandraCodecs` utility class is generated that contains one(package-private) `MappingCodec` inner class
-per domain-primitive. It also exposes an `all()` method which is intended to be used for registration.
+A single `LazyvalCassandraCodecs` utility class is generated that contains one private `MappingCodec` inner class
+per domain-primitive. Its `all()` method returns all of them and is intended to be used for registration; a static field per
+domain-primitive, such as `ISBN_CODEC`, holds a single one, typed as `TypeCodec`
+(see xref:index.adoc#member-names[Member names]).
 
 [tabs]
 ====
@@ -51,18 +57,22 @@ Java::
 [source,java]
 ----
 public final class LazyvalCassandraCodecs {
+  public static final TypeCodec<Quantity> QUANTITY_CODEC = new QuantityCodec();
+
+  // ... one field per domain-primitive
+
   private LazyvalCassandraCodecs() {
   }
 
   public static TypeCodec<?>[] all() {
     return new TypeCodec[] {
-            new OrderDateCodec(),
-            new QuantityCodec(),
-            new IsbnCodec()
+            ISBN_CODEC,
+            ORDER_DATE_CODEC,
+            QUANTITY_CODEC
         };
   }
 
-  static class QuantityCodec extends MappingCodec<Integer, Quantity> {
+  private static final class QuantityCodec extends MappingCodec<Integer, Quantity> {
     public QuantityCodec() {
       super(TypeCodecs.INT, GenericType.of(Quantity.class));
     }
@@ -93,13 +103,19 @@ Kotlin::
 [source,kotlin]
 ----
 public object LazyvalCassandraCodecs {
+  @JvmField
+  public val QUANTITY_CODEC: TypeCodec<Quantity?> = QuantityCodec()
+
+  // ... one property per domain-primitive
+
+  @JvmStatic
   public fun all(): Array<TypeCodec<*>> = arrayOf(
-      OrderDateCodec(),
-      QuantityCodec(),
-      IsbnCodec()
+      ISBN_CODEC,
+      ORDER_DATE_CODEC,
+      QUANTITY_CODEC
   )
 
-  internal class QuantityCodec : MappingCodec<Int, Quantity>(TypeCodecs.INT, GenericType.of(Quantity::class.java)) {
+  private class QuantityCodec : MappingCodec<Int, Quantity>(TypeCodecs.INT, GenericType.of(Quantity::class.java)) {
     override fun innerToOuter(`value`: Int?): Quantity? = value?.let { Quantity(it) }
 
     override fun outerToInner(`value`: Quantity?): Int? = value?.value
@@ -149,8 +165,9 @@ Domain-primitives wrapping types not listed above will be skipped by this genera
 === Quarkus
 
 When the https://github.com/datastax/cassandra-quarkus[Cassandra-Quarkus extension] is detected on the classpath,
-the utility method `all` will be enhanced with `@CassandraCodecProvider` which is used by Cassandra-Quarkus to find
-the codecs during built-time and register them automatically.
+an additional `LazyvalCassandraCodecProvider` is generated. Its `@CassandraCodecProvider` method hands
+`LazyvalCassandraCodecs.all()` to Cassandra-Quarkus, which finds it during build-time and registers the codecs
+automatically. `LazyvalCassandraCodecs` itself is the same as without Quarkus.
 
 [tabs]
 ====
@@ -158,13 +175,14 @@ Java::
 +
 [source,java]
 ----
-@CassandraCodecProvider
-public static TypeCodec<?>[] all() {
-return new TypeCodec[] {
-        new OrderDateCodec(),
-        new QuantityCodec(),
-        new IsbnCodec()
-    };
+public final class LazyvalCassandraCodecProvider {
+  private LazyvalCassandraCodecProvider() {
+  }
+
+  @CassandraCodecProvider
+  public static TypeCodec<?>[] codecs() {
+    return LazyvalCassandraCodecs.all();
+  }
 }
 ----
 
@@ -172,17 +190,36 @@ Kotlin::
 +
 [source,kotlin]
 ----
-@JvmStatic
-@CassandraCodecProvider
-public fun all(): Array<TypeCodec<*>> = arrayOf(
-  OrderDateCodec(),
-  QuantityCodec(),
-  IsbnCodec()
-)
+public object LazyvalCassandraCodecProvider {
+  @JvmStatic
+  @CassandraCodecProvider
+  public fun codecs(): Array<TypeCodec<*>> = LazyvalCassandraCodecs.all()
+}
 ----
 ====
 
 No manual registration is needed — the codecs are available as soon as the Cassandra session is injected.
+Cassandra-Quarkus 1.5.0 or later is required; an older version is reported as an error unless registration is
+disabled.
+
+[#manual-registration]
+=== Manual Registration
+
+Outside Quarkus, register the codecs with the session yourself, as shown in <<Generated Files>>. On Quarkus, set
+`lazyval.cassandra.register=false` (or `lazyval.generators.register=false`) to leave out the
+`LazyvalCassandraCodecProvider` and register `LazyvalCassandraCodecs.all()` with your own `@CassandraCodecProvider`
+method or session customization. To leave out or replace single codecs, register the per-type ones instead, e.g.
+with a codec of your own for `Isbn`:
+
+[source,java]
+----
+CqlSession session = CqlSession.builder()
+    .addTypeCodecs(new LenientIsbnCodec(), LazyvalCassandraCodecs.ORDER_DATE_CODEC, LazyvalCassandraCodecs.QUANTITY_CODEC)
+    .build();
+----
+
+To only override a codec, `lazyval.cassandra.codecs` puts your own before the generated ones in `all()`, see
+<<custom-codecs>>.
 
 [[custom-codecs]]
 [appendix]
@@ -200,8 +237,8 @@ Plug in a custom codec via `lazyval.cassandra.codecs` when:
   the default `DATE`, to keep cqlsh-rendered values human-readable or to dodge driver-version mismatches
   on `LocalDate` encoding.
 
-User-supplied codecs are appended to `LazyvalCassandraCodecs.all()` _after_ the generated codecs,
-so DataStax's last-registered-wins resolution picks them when both target the same Java type.
+User-supplied codecs come first in `LazyvalCassandraCodecs.all()`, so they take precedence over the generated ones, see
+<<override-semantics>>.
 
 === Example: store `LocalDate` as an ISO string
 
@@ -278,8 +315,13 @@ same package as the generated configuration. In Kotlin, `internal` is fine when 
 in the current compilation module; Java package-private follows the same-package rule. This lets users
 co-locate codecs with the generated configuration and keep them out of the module's public API.
 
-=== Override semantics — last-wins
+[#override-semantics]
+=== Override semantics
 
-DataStax resolves codecs by registration order: when two codecs target the same Java type, the one
-registered last wins. The generator emits user codecs after the generated ones in `LazyvalCassandraCodecs.all()`, so a user codec overrides the generated one for the same target type.
-At class-load time, an `INFO`-level message via `System.Logger` names the user codec and the generated codec it replaces.
+The driver keeps the first codec registered for a combination of CQL type and Java type, so user codecs come first in
+`LazyvalCassandraCodecs.all()`. A user codec mapping a domain-primitive to the same CQL type as the generated one
+replaces it: the driver ignores the generated codec and logs a warning naming both.
+
+A user codec mapping it to another CQL type, like `IsoStringOrderDateCodec` above (`TEXT` instead of `DATE`), collides
+with nothing. The driver keeps both and picks the one matching the column's CQL type. Only lookups by the Java type alone,
+such as the values of a `SimpleStatement`, take the first one, which is yours.

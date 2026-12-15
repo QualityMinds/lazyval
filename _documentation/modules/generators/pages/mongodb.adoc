@@ -38,21 +38,24 @@ in that case. See xref:spi:index.adoc#superseding-other-generators[Superseding o
 Overrides default value based on `lazyval.generators.basePackage`.
 
 |_lazyval.mongodb.codecs_
-|Comma-separated list of fully qualified `Codec` class names appended to the generated provider.
-Only needed when the defaults don't fit — see <<custom-codecs>>.
+|Comma-separated list of fully qualified `Codec` class names the generated provider consults before its own codecs,
+so they take precedence. Only needed when the defaults don't fit — see <<custom-codecs>>.
 
-|_lazyval.mongodb.quarkus.register_
-|Controls whether the Quarkus codec registrar is generated when Quarkus is detected.
-Defaults to `true`. Set to `false` to disable automatic registration.
+|_lazyval.mongodb.register_
+|Set to `false` to register the codecs by hand: the Quarkus `LazyvalMongoCodecRegistrar` is not generated, see
+<<manual-registration>>. Overrides `lazyval.generators.register`. Defaults to `true`. +
+Replaces `lazyval.mongodb.quarkus.register`, which is reported as an error.
 
 |===
 
 == Generated Files
 
-A single `LazyvalMongoCodecs` class is generated that contains one `Codec` inner class per
+A single `LazyvalMongoCodecs` class is generated that contains one private `Codec` inner class per
 domain-primitive. The outer class implements `CodecProvider` so it can be added directly to any
 `CodecRegistry`. A convenience `asRegistry()` method composes the default Mongo registry with the
 generated provider for one-line setup (only emitted when `mongodb-driver-core` is on the classpath).
+A static method per domain-primitive, such as `isbnCodec(registry)`, returns a single codec, built on the payload's
+codec from the given registry (see xref:index.adoc#member-names[Member names]).
 
 [tabs]
 ====
@@ -61,23 +64,17 @@ Java::
 [source,java]
 ----
 public final class LazyvalMongoCodecs implements CodecProvider {
-  private final Codec<?>[] userCodecs;
-
-  public LazyvalMongoCodecs() {
-    this.userCodecs = new Codec<?>[0];
-  }
-
   @Override
   @SuppressWarnings("unchecked")
   public <T> Codec<T> get(Class<T> clazz, CodecRegistry registry) {
     if (clazz == OrderDate.class) {
-      return (Codec<T>) new OrderDateCodec(registry.get(LocalDate.class));
+      return (Codec<T>) orderDateCodec(registry);
     }
     if (clazz == Quantity.class) {
-      return (Codec<T>) new QuantityCodec(registry.get(Integer.class));
+      return (Codec<T>) quantityCodec(registry);
     }
     if (clazz == Isbn.class) {
-      return (Codec<T>) new IsbnCodec(registry.get(String.class));
+      return (Codec<T>) isbnCodec(registry);
     }
     return null;
   }
@@ -88,7 +85,13 @@ public final class LazyvalMongoCodecs implements CodecProvider {
         CodecRegistries.fromProviders(new LazyvalMongoCodecs()));
   }
 
-  static class OrderDateCodec implements Codec<OrderDate> {
+  public static Codec<OrderDate> orderDateCodec(CodecRegistry registry) {
+    return new OrderDateCodec(registry.get(LocalDate.class));
+  }
+
+  // ... one method per domain-primitive
+
+  private static final class OrderDateCodec implements Codec<OrderDate> {
     private final Codec<LocalDate> innerCodec;
 
     public OrderDateCodec(Codec<LocalDate> innerCodec) {
@@ -120,18 +123,16 @@ Kotlin::
 [source,kotlin]
 ----
 public class LazyvalMongoCodecs : CodecProvider {
-  private val userCodecs: Array<Codec<*>> = arrayOf()
-
   @Suppress("UNCHECKED_CAST")
   override fun <T : Any?> get(clazz: Class<T>, registry: CodecRegistry): Codec<T>? {
     if (clazz == OrderDate::class.java) {
-      return OrderDateCodec(registry.get(LocalDate::class.javaObjectType)) as Codec<T>
+      return orderDateCodec(registry) as Codec<T>
     }
     if (clazz == Quantity::class.java) {
-      return QuantityCodec(registry.get(Int::class.javaObjectType)) as Codec<T>
+      return quantityCodec(registry) as Codec<T>
     }
     if (clazz == Isbn::class.java) {
-      return IsbnCodec(registry.get(String::class.javaObjectType)) as Codec<T>
+      return isbnCodec(registry) as Codec<T>
     }
     return null
   }
@@ -142,9 +143,15 @@ public class LazyvalMongoCodecs : CodecProvider {
         MongoClientSettings.getDefaultCodecRegistry(),
         CodecRegistries.fromProviders(LazyvalMongoCodecs())
       )
+
+    @JvmStatic
+    public fun orderDateCodec(registry: CodecRegistry): Codec<OrderDate> =
+      OrderDateCodec(registry.get(LocalDate::class.javaObjectType))
+
+    // ... one function per domain-primitive
   }
 
-  internal class OrderDateCodec(private val innerCodec: Codec<LocalDate>) : Codec<OrderDate> {
+  private class OrderDateCodec(private val innerCodec: Codec<LocalDate>) : Codec<OrderDate> {
     override fun encode(writer: BsonWriter, value: OrderDate, encoderContext: EncoderContext) {
       innerCodec.encode(writer, value.value, encoderContext)
     }
@@ -192,7 +199,11 @@ correctly. The encode-side null guard on these codecs exists only because the pa
 is `Wrapper?`; it is not a deviation from the convention above.
 ====
 
+[#manual-registration]
 == Manual Registration
+
+Outside Quarkus, `LazyvalMongoCodecs` is always registered by hand. On Quarkus, set `lazyval.mongodb.register=false`
+(or `lazyval.generators.register=false`) to leave out the `LazyvalMongoCodecRegistrar` and do the same there.
 
 To manually register the codecs with a `MongoClient`:
 
@@ -217,6 +228,21 @@ CodecRegistry registry = CodecRegistries.fromRegistries(
                 .build())
 );
 ----
+
+To leave out or replace single codecs, compose the per-type ones instead, e.g. with a codec of your own for `Isbn`:
+
+[source,java]
+----
+CodecRegistry defaults = MongoClientSettings.getDefaultCodecRegistry();
+CodecRegistry registry = CodecRegistries.fromRegistries(
+        CodecRegistries.fromCodecs(
+                new LenientIsbnCodec(),
+                LazyvalMongoCodecs.orderDateCodec(defaults),
+                LazyvalMongoCodecs.quantityCodec(defaults)),
+        defaults);
+----
+
+To only override a codec, `lazyval.mongodb.codecs` puts your own before the generated ones, see <<custom-codecs>>.
 
 The generator does not maintain a fixed Java-to-BSON type map. Whatever the supplied `CodecRegistry`
 can encode for the wrapped type works automatically — including the JSR-310 types provided by the
@@ -272,7 +298,7 @@ public class LazyvalMongoCodecRegistrar : CodecProvider {
 ----
 ====
 
-This can be disabled by setting `lazyval.mongodb.quarkus.register=false`.
+This can be disabled by setting `lazyval.mongodb.register=false`, see <<manual-registration>>.
 
 [[custom-codecs]]
 [appendix]
@@ -389,12 +415,11 @@ module; Java package-private follows the same-package rule. This lets users
 co-locate codecs with the generated configuration and keep them out of the
 module's public API.
 
-=== Override semantics — last-wins
+=== Override semantics
 
 User codecs are consulted first in `LazyvalMongoCodecs.get(clazz, registry)`.
-A user codec whose `getEncoderClass()` matches the requested class supersedes
-the generated one; an `INFO`-level message via `System.Logger` names the user
-codec and the generated codec it replaces.
+A user codec whose `getEncoderClass()` matches the requested class replaces
+the generated one.
 
 [appendix]
 == Notes

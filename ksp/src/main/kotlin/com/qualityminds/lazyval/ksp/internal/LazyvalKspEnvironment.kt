@@ -21,10 +21,13 @@ internal class LazyvalKspEnvironment(
         const val DISABLED_GENERATORS: String = "lazyval.generators.disable"
         const val SUPERSEDE_ENABLED: String = "lazyval.generators.supersede"
         const val BASE_PACKAGE: String = "lazyval.generators.basePackage"
+        const val REGISTER: String = "lazyval.generators.register"
         private const val NO_GENERATION_WARNING = "None of the required classes are available on the classpath! Lazyval will not generate any sources."
     }
 
     private val logger: KSPLogger = environment.logger
+
+    private val registration = RegistrationSettings(environment.options) { error(it) }
 
     fun info(message: String) {
         logger.info("Lazyval: $message")
@@ -50,7 +53,8 @@ internal class LazyvalKspEnvironment(
         logger.error("Lazyval: $message", symbol)
     }
 
-    fun createContext(fallback: ValidatedKspGeneratorElement): Generator.Context {
+    fun createContext(generator: Generator, fallback: ValidatedKspGeneratorElement): Generator.Context {
+        val registrationEnabled = registration.isEnabled(generator)
         return object : Generator.Context {
             override fun isOnClasspath(fqcn: String): Boolean {
                 return isClassAvailable(fqcn)
@@ -81,6 +85,8 @@ internal class LazyvalKspEnvironment(
                         return@computePackage fallbackPackage
                     }
             }
+
+            override fun isRegistrationEnabled(): Boolean = registrationEnabled
 
             override fun logInfo(generator: Generator, message: String) {
                 info("[${generator.generatorId()}] $message")

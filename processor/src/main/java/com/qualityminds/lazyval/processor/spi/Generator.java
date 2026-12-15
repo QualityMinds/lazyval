@@ -56,6 +56,22 @@ public interface Generator {
     }
 
     /**
+     * The option that switches the generator's registration on or off, e.g. {@code "lazyval.jsonb.register"}.
+     * It overrides the global option {@code lazyval.generators.register} for this generator. Both accept
+     * {@code true}, the default, and {@code false}.
+     * <p>
+     * With registration off, the generator leaves out what registers its output with a framework, such as
+     * {@code META-INF/services} entries or a Spring {@code @Configuration}, and generates everything else as
+     * usual, so that users can register it by hand; see {@link Context#isRegistrationEnabled()}.
+     * <p>
+     * The processor supports the option on its own; it does not have to be listed in {@link #supportedOptions()}.
+     * @return the option key, or empty if the generator only follows the global option
+     */
+    default Optional<String> registrationOption() {
+        return Optional.empty();
+    }
+
+    /**
      * Called only once with a list of all domain primitives annotated with {@link LazyValue}.
      *
      * @param elements all elements annotated with {@link LazyValue}. Guaranteed to be non-empty.
@@ -101,6 +117,19 @@ public interface Generator {
          * @return the package name where this generator should place the generated files.
          */
         String generatorPackage(String overridePackageOptionKey, @Nullable String defaultLayer);
+
+        /**
+         * Whether the generator registers its output with the target framework: the generator's
+         * {@link Generator#registrationOption()} if set, else the global option {@code lazyval.generators.register},
+         * else {@code true}.
+         * <p>
+         * When false, the generator must not register its output: it leaves out {@code META-INF/services} entries
+         * and files that only register, e.g. a Spring {@code @Configuration} or a Quarkus customizer, as well as
+         * registration within a file generated either way, e.g. JPA's {@code autoApply}. The processor warns
+         * about {@code META-INF/services} entries a generator creates nonetheless.
+         * @return false if registration is disabled for the generator
+         */
+        boolean isRegistrationEnabled();
 
         /**
          * Prints an info message during the current generation process.

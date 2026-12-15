@@ -4,6 +4,7 @@ import com.palantir.javapoet.JavaFile
 import com.qualityminds.lazyval.collections.NonEmptySet
 import com.qualityminds.lazyval.ksp.internal.codegen.GeneratedStamp.addGeneratedAnnotation
 import com.qualityminds.lazyval.ksp.internal.codegen.toJavaPoet
+import com.qualityminds.lazyval.ksp.internal.codegen.visibleAs
 import com.qualityminds.lazyval.ksp.spi.Generator
 import com.qualityminds.lazyval.ksp.spi.GeneratorResult
 import com.qualityminds.lazyval.ksp.spi.StockGeneratorIds
@@ -41,8 +42,11 @@ class BeanValidationGenerator : Generator {
 
     companion object {
         private const val OPTION_GENERATED_PACKAGE = "lazyval.beanvalidation.package"
+        private const val OPTION_REGISTER = "lazyval.beanvalidation.register"
 
         private val J_VALUE_EXTRACTOR = JClassName.get("jakarta.validation.valueextraction", "ValueExtractor")
+        private val VALUE_EXTRACTOR_SPI =
+            GeneratorResult.Metadata(J_VALUE_EXTRACTOR.packageName(), J_VALUE_EXTRACTOR.simpleName())
         private val J_EXTRACTED_VALUE = JClassName.get("jakarta.validation.valueextraction", "ExtractedValue")
 
         private val K_VALUE_RECEIVER =
@@ -59,26 +63,47 @@ class BeanValidationGenerator : Generator {
 
     override fun supportedOptions(): Set<String> = setOf(OPTION_GENERATED_PACKAGE)
 
+    /**
+     * Registration is the `META-INF/services` entry per extractor. The extractors stay public either way:
+     * users who register them by hand name each class, in a services file of their own or in
+     * `Configuration.addValueExtractor`.
+     */
+    override fun registrationOption(): String = OPTION_REGISTER
+
     override fun generate(
         validatedElements: NonEmptySet<ValidatedKspGeneratorElement>,
         context: Generator.Context
     ): Stream<GeneratorResult> {
         val packageName = context.generatorPackage(OPTION_GENERATED_PACKAGE, "domain")
-        return validatedElements.stream().flatMap { buildValueExtractor(context, it, packageName) }
+        val results = mutableListOf<GeneratorResult>()
+        for (element in validatedElements) {
+            val extractor = GeneratorResult.Metadata(packageName, "${element.name.flatName()}ValueExtractor")
+            results += buildValueExtractor(context, element, extractor)
+            if (context.isRegistrationEnabled()) {
+                results += GeneratorResult.ServiceLoader(VALUE_EXTRACTOR_SPI, extractor)
+            }
+        }
+        return results.stream()
     }
 
+    /**
+     * The extractor's two files: the Java base class and the Kotlin implementation.
+     */
     private fun buildValueExtractor(
         context: Generator.Context,
         element: ValidatedKspGeneratorElement,
-        packageName: String
-    ): Stream<GeneratorResult> {
-        val baseClassName = "${element.name.flatName()}ValueExtractorBase"
-        val implClassName = "${element.name.flatName()}ValueExtractor"
+        extractor: GeneratorResult.Metadata
+    ): List<GeneratorResult> {
+        val packageName = extractor.packageName
+        val baseClassName = "${extractor.className}Base"
 
-        val javaFile = buildAbstractBase(element, packageName, baseClassName, implClassName, context)
-        val fileSpec = buildKotlinImpl(element, packageName, implClassName, baseClassName, context)
+        val javaFile = buildAbstractBase(element, packageName, baseClassName, extractor.className, context)
+        val fileSpec = buildKotlinImpl(element, packageName, extractor.className, baseClassName, context)
 
-        return toResultStream(javaFile, baseClassName, fileSpec, implClassName, packageName)
+        return listOf(
+            GeneratorResult.Java(GeneratorResult.Metadata(packageName, baseClassName), javaFile.toString()),
+            GeneratorResult.Kotlin(extractor, fileSpec.toString())
+        )
     }
 
     /**
@@ -156,7 +181,9 @@ class BeanValidationGenerator : Generator {
             .addStatement("receiver.value(null, %L)", element.kotlin.read("originalValue"))
             .build()
 
+        // the Java base class stays public: Java sees an internal type as public
         val typeSpec = TypeSpec.classBuilder(implClassName)
+            .visibleAs(element)
             .addGeneratedAnnotation(BeanValidationGenerator::class, context)
             .addAnnotation(UNWRAP_ANNOTATION)
             .superclass(baseClassTypeName)
@@ -164,24 +191,5 @@ class BeanValidationGenerator : Generator {
             .build()
 
         return FileSpec.builder(packageName, implClassName).addType(typeSpec).build()
-    }
-
-    fun toResultStream(
-        javaFile: JavaFile,
-        baseClassName: String,
-        fileSpec: FileSpec,
-        implClassName: String,
-        packageName: String
-    ): Stream<GeneratorResult> {
-        val baseMetadata = GeneratorResult.Metadata(packageName, baseClassName)
-        val implMetadata = GeneratorResult.Metadata(packageName, implClassName)
-        return Stream.of(
-            GeneratorResult.Java(baseMetadata, javaFile.toString()),
-            GeneratorResult.Kotlin(implMetadata, fileSpec.toString()),
-            GeneratorResult.ServiceLoader(
-                GeneratorResult.Metadata("jakarta.validation.valueextraction", "ValueExtractor"),
-                implMetadata
-            )
-        )
     }
 }

@@ -37,16 +37,18 @@ instead of (or in addition to) JSON-B, see xref:jackson.adoc[Jackson].
 is generated to. Overrides default value based on `lazyval.generators.basePackage`.
 
 |_lazyval.jsonb.register_
-|Controls whether the JAX-RS `LazyvalJsonbContextResolver` is generated when `jakarta.ws.rs.ext.ContextResolver` is
-detected on the classpath. Defaults to `true`. Set to `false` to disable automatic registration.
+|Set to `false` to register the adapters by hand: neither the JAX-RS `LazyvalJsonbContextResolver` nor the Quarkus
+`LazyvalJsonbConfigCustomizer` is generated, see <<manual-registration>>. Overrides `lazyval.generators.register`.
+Defaults to `true`.
 
 |===
 
 == Generated Files
 
-A single `LazyvalJsonbAdapters` class is generated that contains one `JsonbAdapter` inner class per domain-primitive,
-plus two static convenience methods: `adapters()` returning all adapter instances and `config()` returning a
-pre-populated `JsonbConfig`.
+A single `LazyvalJsonbAdapters` class is generated that contains one private `JsonbAdapter` inner class per
+domain-primitive, plus two static convenience methods: `adapters()` returning all adapter instances and `config()`
+returning a pre-populated `JsonbConfig`. A static field per domain-primitive, such as `ISBN_ADAPTER`, holds a single
+adapter (see xref:index.adoc#member-names[Member names]).
 
 [tabs]
 ====
@@ -55,12 +57,16 @@ Java::
 [source,java]
 ----
 public class LazyvalJsonbAdapters {
+  public static final JsonbAdapter<Quantity, Integer> QUANTITY_ADAPTER = new QuantityAdapter();
+
+  // ... one field per domain-primitive
+
   public static JsonbAdapter[] adapters() {
     return new JsonbAdapter[]{
-            new QuantityAdapter(),
-            new OrderDateAdapter(),
-            new EMailAdapter(),
-            new IsbnAdapter()
+            E_MAIL_ADAPTER,
+            ISBN_ADAPTER,
+            ORDER_DATE_ADAPTER,
+            QUANTITY_ADAPTER
         };
   }
 
@@ -68,7 +74,7 @@ public class LazyvalJsonbAdapters {
     return new JsonbConfig().withAdapters(adapters());
   }
 
-  static class QuantityAdapter implements JsonbAdapter<Quantity, Integer> {
+  private static final class QuantityAdapter implements JsonbAdapter<Quantity, Integer> {
     @Override
     public Integer adaptToJson(Quantity obj) throws Exception {
       return obj.value();
@@ -80,7 +86,7 @@ public class LazyvalJsonbAdapters {
     }
   }
 
-  static class OrderDateAdapter implements JsonbAdapter<OrderDate, LocalDate> {
+  private static final class OrderDateAdapter implements JsonbAdapter<OrderDate, LocalDate> {
     @Override
     public LocalDate adaptToJson(OrderDate obj) throws Exception {
       return obj.date();
@@ -102,25 +108,30 @@ Kotlin::
 ----
 public class LazyvalJsonbAdapters {
   public companion object {
+    @JvmField
+    public val QUANTITY_ADAPTER: JsonbAdapter<Quantity, Int> = QuantityAdapter()
+
+    // ... one property per domain-primitive
+
     @JvmStatic
     public fun adapters(): Array<JsonbAdapter<*, *>> = arrayOf(
-      EMailAdapter(),
-      OrderDateAdapter(),
-      QuantityAdapter(),
-      IsbnAdapter()
+      E_MAIL_ADAPTER,
+      ISBN_ADAPTER,
+      ORDER_DATE_ADAPTER,
+      QUANTITY_ADAPTER
     )
 
     @JvmStatic
     public fun config(): JsonbConfig = JsonbConfig().withAdapters(*adapters())
   }
 
-  public class QuantityAdapter : JsonbAdapter<Quantity, Int> {
+  private class QuantityAdapter : JsonbAdapter<Quantity, Int> {
     override fun adaptToJson(obj: Quantity): Int = obj.value
 
     override fun adaptFromJson(`value`: Int): Quantity? = Quantity(value)
   }
 
-  public class OrderDateAdapter : JsonbAdapter<OrderDate, LocalDate> {
+  private class OrderDateAdapter : JsonbAdapter<OrderDate, LocalDate> {
     override fun adaptToJson(obj: OrderDate): LocalDate = obj.value
 
     override fun adaptFromJson(`value`: LocalDate): OrderDate? = OrderDate(value)
@@ -185,14 +196,15 @@ public class LazyvalJsonbContextResolver : ContextResolver<Jsonb> {
 JAX-RS implementations discover `@Provider` classes automatically, so no additional registration is required.
 
 To opt out — for example because a custom `ContextResolver` is already in place — set
-`lazyval.jsonb.register=false`.
+`lazyval.jsonb.register=false`, see <<manual-registration>>.
 
 === Quarkus
 
 When `io.quarkus.jsonb.JsonbConfigCustomizer` is detected on the classpath (typically via the
-`quarkus-rest-jsonb` extension), `LazyvalJsonbAdapters` is generated as a `@Singleton` CDI bean
-that implements `JsonbConfigCustomizer` directly. Quarkus discovers the bean automatically and
-applies the adapters to the shared `Jsonb` instance — no manual wiring is required.
+`quarkus-rest-jsonb` extension), a `@Singleton` CDI bean `LazyvalJsonbConfigCustomizer` is generated
+that implements `JsonbConfigCustomizer`. Quarkus discovers the bean automatically and applies the
+adapters to the shared `Jsonb` instance — no manual wiring is required. `LazyvalJsonbAdapters` itself
+is the same as without Quarkus.
 
 In this mode the JAX-RS `LazyvalJsonbContextResolver` is _not_ generated: Quarkus' REST layer
 already routes through the customized `JsonbConfig`, and a parallel `ContextResolver` would
@@ -201,20 +213,38 @@ register the same adapters twice.
 [source,java]
 ----
 @Singleton
-public class LazyvalJsonbAdapters implements JsonbConfigCustomizer {
-
-  public static JsonbAdapter[] adapters() { /* ... */ }
-
-  public static JsonbConfig config() { /* ... */ }
+public class LazyvalJsonbConfigCustomizer implements JsonbConfigCustomizer {
 
   @Override
   public void customize(JsonbConfig jsonbConfig) {
-    jsonbConfig.withAdapters(adapters());
+    jsonbConfig.withAdapters(LazyvalJsonbAdapters.adapters());
   }
-
-  // ... one inner adapter per domain-primitive
 }
 ----
 
 See https://quarkus.io/guides/rest-json[Quarkus docs — REST JSON] for details on
 `JsonbConfigCustomizer`.
+
+[#manual-registration]
+== Manual Registration
+
+With `lazyval.jsonb.register=false` (or `lazyval.generators.register=false`), only `LazyvalJsonbAdapters` is generated.
+Hand its adapters to the `Jsonb` instances that need them:
+
+[source,java]
+----
+Jsonb jsonb = JsonbBuilder.create(new JsonbConfig().withAdapters(LazyvalJsonbAdapters.adapters()));
+
+// or, with no further configuration
+Jsonb jsonb = JsonbBuilder.create(LazyvalJsonbAdapters.config());
+----
+
+To leave out or replace single adapters, pass the per-type ones instead, e.g. with an adapter of your own for `Isbn`:
+
+[source,java]
+----
+Jsonb jsonb = JsonbBuilder.create(new JsonbConfig().withAdapters(
+        new LenientIsbnAdapter(),
+        LazyvalJsonbAdapters.ORDER_DATE_ADAPTER,
+        LazyvalJsonbAdapters.QUANTITY_ADAPTER));
+----

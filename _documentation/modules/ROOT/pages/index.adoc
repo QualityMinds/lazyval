@@ -130,6 +130,12 @@ Active Generator-IDs are printed to the console during compilation.
 |_lazyval.generators.supersede_
 |Allows disabling the xref:spi:index.adoc#superseding-other-generators[supersede-feature] for generators. Defaults to 'true'.
 
+|_lazyval.generators.register_
+|Set to `false` to disable the automatic registration of all generators, e.g. `META-INF/services` entries, Spring
+`@Configuration` classes or Quarkus beans. The generators still emit everything needed to register their output by
+hand. A generator's own `lazyval.<generator>.register` option overrides this one. Accepts `true` and `false` only;
+defaults to `true`. See xref:generators:index.adoc#registration[Registration].
+
 |===
 
 NOTE: External value types from other modules are declared via the `@LazyvalConfiguration` annotation rather than a

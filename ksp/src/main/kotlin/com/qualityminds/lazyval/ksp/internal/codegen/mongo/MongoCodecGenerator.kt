@@ -3,6 +3,10 @@ package com.qualityminds.lazyval.ksp.internal.codegen.mongo
 import com.qualityminds.lazyval.collections.NonEmptySet
 import com.qualityminds.lazyval.ksp.internal.codegen.kotlinPoet
 import com.qualityminds.lazyval.ksp.internal.codegen.GeneratedStamp.addGeneratedAnnotation
+import com.qualityminds.lazyval.ksp.internal.codegen.memberClassName
+import com.qualityminds.lazyval.ksp.internal.codegen.memberFunctionName
+import com.qualityminds.lazyval.ksp.internal.codegen.uniqueMemberFunctionNames
+import com.qualityminds.lazyval.ksp.internal.codegen.visibleAs
 import com.qualityminds.lazyval.ksp.spi.Generator
 import com.qualityminds.lazyval.ksp.spi.GeneratorResult
 import com.qualityminds.lazyval.ksp.spi.StockGeneratorIds
@@ -52,7 +56,8 @@ import java.util.stream.Stream
  * When the `quarkus-mongodb-client` extension is detected on the classpath, a
  * `LazyvalMongoCodecRegistrar` `@ApplicationScoped` `CodecProvider` bean is also generated.
  * Quarkus auto-discovers `CodecProvider` CDI beans and chains them into the default Mongo
- * registry — no further wiring is needed.
+ * registry — no further wiring is needed. The registrar is left out when registration is
+ * disabled (`lazyval.mongodb.register`).
  */
 @Suppress("LongMethod", "TooManyFunctions") // TODO refactor
 class MongoCodecGenerator : Generator {
@@ -60,7 +65,9 @@ class MongoCodecGenerator : Generator {
     companion object {
         private const val OPTION_GENERATED_PACKAGE = "lazyval.mongodb.package"
         private const val OPTION_USER_CODECS = "lazyval.mongodb.codecs"
-        private const val OPTION_QUARKUS_REGISTER = "lazyval.mongodb.quarkus.register"
+        private const val OPTION_REGISTER = "lazyval.mongodb.register"
+        /** Replaced by [OPTION_REGISTER]; still recognized, so that setting it is reported instead of ignored. */
+        private const val OPTION_REPLACED_QUARKUS_REGISTER = "lazyval.mongodb.quarkus.register"
 
         private const val CODEC_FQN = "org.bson.codecs.Codec"
         private const val MONGO_CLIENT_SETTINGS_FQN = "com.mongodb.MongoClientSettings"
@@ -75,11 +82,10 @@ class MongoCodecGenerator : Generator {
         private val CODEC_REGISTRIES = ClassName("org.bson.codecs.configuration", "CodecRegistries")
         private val CODEC_PROVIDER = ClassName("org.bson.codecs.configuration", "CodecProvider")
         private val MONGO_CLIENT_SETTINGS = ClassName("com.mongodb", "MongoClientSettings")
-        private val SYSTEM_LOGGER_LEVEL = ClassName("java.lang", "System", "Logger", "Level")
-        private val JAVA_LANG_SYSTEM = ClassName("java.lang", "System")
 
         private const val CODECS_CLASS_NAME = "LazyvalMongoCodecs"
         private const val REGISTRAR_CLASS_NAME = "LazyvalMongoCodecRegistrar"
+        private const val CODEC_ROLE = "Codec"
     }
 
     override fun generatorId(): String = StockGeneratorIds.MONGODB_CODEC
@@ -87,13 +93,22 @@ class MongoCodecGenerator : Generator {
     override fun requiredClasspath(): Set<String> = setOf(CODEC_FQN)
 
     override fun supportedOptions(): Set<String> =
-        setOf(OPTION_GENERATED_PACKAGE, OPTION_USER_CODECS, OPTION_QUARKUS_REGISTER)
+        setOf(OPTION_GENERATED_PACKAGE, OPTION_USER_CODECS, OPTION_REPLACED_QUARKUS_REGISTER)
+
+    override fun registrationOption(): String = OPTION_REGISTER
 
     override fun generate(
         validatedElements: NonEmptySet<ValidatedKspGeneratorElement>,
         context: Generator.Context
     ): Stream<GeneratorResult> {
         val codecPackage = context.generatorPackage(OPTION_GENERATED_PACKAGE, "boundary.persistence.mongodb")
+
+        if (context.getSetting(OPTION_REPLACED_QUARKUS_REGISTER) != null) {
+            context.logError(this, "Option '$OPTION_REPLACED_QUARKUS_REGISTER' was replaced by '$OPTION_REGISTER'.")
+        }
+        if (!uniqueMemberFunctionNames(validatedElements, listOf(CODEC_ROLE), context, this)) {
+            return Stream.empty()
+        }
 
         val userCodecFqns = validateUserCodecs(context, codecPackage)
 
@@ -115,12 +130,7 @@ class MongoCodecGenerator : Generator {
             utilityFile.toString()
         )
 
-        val isQuarkus = context.isOnClasspath(QUARKUS_MONGO_MARKER)
-        val quarkusRegister = context.getSetting(OPTION_QUARKUS_REGISTER)
-            ?.let { !"false".equals(it, ignoreCase = true) }
-            ?: true
-
-        if (isQuarkus && quarkusRegister) {
+        if (context.isRegistrationEnabled() && context.isOnClasspath(QUARKUS_MONGO_MARKER)) {
             val registrarSpec = buildQuarkusRegistrar(context, codecPackage)
             val registrarFile = FileSpec.builder(codecPackage, registrarSpec.name!!)
                 .addType(registrarSpec)
@@ -179,7 +189,7 @@ class MongoCodecGenerator : Generator {
         val payloadTypeName = element.payloadType.toTypeName().copy(nullable = false)
         val outerType = elementClassName.copy(nullable = element.kotlin.createIsNullable)
 
-        val codecClassName = "${element.name.flatName()}Codec"
+        val codecClassName = memberClassName(element, CODEC_ROLE)
         val innerCodecTypeName = CODEC.parameterizedBy(payloadTypeName)
 
         val constructor = FunSpec.constructorBuilder()
@@ -248,6 +258,7 @@ class MongoCodecGenerator : Generator {
                     "contract violation and the behavior is undefined.",
                 elementClassName
             )
+            .addModifiers(KModifier.PRIVATE)
             .addSuperinterface(CODEC.parameterizedBy(outerType))
             .primaryConstructor(constructor)
             .addProperty(innerCodecProperty)
@@ -264,40 +275,38 @@ class MongoCodecGenerator : Generator {
         userCodecFqns: List<String>,
         hasMongoDriverCore: Boolean
     ): TypeSpec {
-        val codecArrayType = ARRAY.parameterizedBy(CODEC.parameterizedBy(STAR))
-
-        val userCodecsProperty = PropertySpec.builder("userCodecs", codecArrayType, KModifier.PRIVATE)
-            .initializer(buildUserCodecsInitializer(userCodecFqns))
-            .build()
-
-        val constructor = if (userCodecFqns.isEmpty()) {
-            FunSpec.constructorBuilder().build()
-        } else {
-            buildOverrideDetectionInit(elements)
-        }
-
-        val getFun = buildGetFun(elements, userCodecFqns.isNotEmpty())
+        val accessors = elements.zip(codecSpecs, ::buildAccessor)
+        val getFun = buildGetFun(elements, accessors, userCodecFqns.isNotEmpty())
 
         val builder = TypeSpec.classBuilder(CODECS_CLASS_NAME)
             .addKdoc(
                 """
                 A [%T] with one native MongoDB `Codec` per generated domain-primitive.
 
+                The codec of a single domain-primitive is also available on its own, e.g. `%L(registry)`,
+                built on the payload's codec from the given `registry`.
+
                 `get` intentionally does not cache generated codecs: for generated types it returns a fresh codec on every call.
                 The MongoDB registry (`ProvidersCodecRegistry`) already memoizes the result per `(Class, typeArguments)`,
                 so it is invoked at most once per type per registry, not per `encode`/`decode`. Caching here
                 would be redundant, and since each generated codec is bound to the `registry` it was built from, could
-                return a codec wired to the wrong registry. 
-                User-supplied codecs (via `lazyval.mongodb.codecs`) are instantiated once and returned as-is.
+                return a codec wired to the wrong registry.
                 """.trimIndent(),
-                CODEC_PROVIDER
+                CODEC_PROVIDER, accessors.first().name
             )
             .addGeneratedAnnotation(MongoCodecGenerator::class, context)
             .addSuperinterface(CODEC_PROVIDER)
-            .primaryConstructor(constructor)
-            .addProperty(userCodecsProperty)
-            .addFunction(getFun)
+        if (userCodecFqns.isNotEmpty()) {
+            builder.addKdoc(
+                "\n\nThe codecs configured via `%L` take precedence over the generated ones. They are\n" +
+                    "instantiated once per provider and returned as-is.",
+                OPTION_USER_CODECS
+            )
+                .addProperty(buildUserCodecsProperty(userCodecFqns))
+        }
+        builder.addFunction(getFun)
 
+        val companion = TypeSpec.companionObjectBuilder()
         if (hasMongoDriverCore) {
             val asRegistry = FunSpec.builder("asRegistry")
                 .addKdoc(
@@ -321,50 +330,39 @@ class MongoCodecGenerator : Generator {
                     CODEC_REGISTRIES, MONGO_CLIENT_SETTINGS, CODEC_REGISTRIES, CODECS_CLASS_NAME
                 )
                 .build()
-            val companion = TypeSpec.companionObjectBuilder()
-                .addFunction(asRegistry)
-                .build()
-            builder.addType(companion)
+            companion.addFunction(asRegistry)
         }
+        builder.addType(companion.addFunctions(accessors).build())
 
-        codecSpecs.forEach { spec ->
-            builder.addType(spec.toBuilder().addModifiers(KModifier.INTERNAL).build())
-        }
+        codecSpecs.forEach { builder.addType(it) }
 
         return builder.build()
     }
 
-    private fun buildUserCodecsInitializer(userCodecFqns: List<String>): CodeBlock {
-        if (userCodecFqns.isEmpty()) {
-            return CodeBlock.of("arrayOf()")
-        }
-        val body = userCodecFqns.joinToString(",\n") { "    $it()" }
-        return CodeBlock.of("arrayOf(\n%L\n)", body)
-    }
-
-    private fun buildOverrideDetectionInit(elements: List<ValidatedKspGeneratorElement>): FunSpec {
-        val generatedTypesList = elements.joinToString(",\n") { "    ${it.element.toClassName().simpleName}::class.java" }
-        return FunSpec.constructorBuilder()
-            .addCode(
-                """
-                |val logger = %T.getLogger(%L::class.java.name)
-                |val generatedTypes = setOf<Class<*>>(
-                |%L
-                |)
-                |for (userCodec in userCodecs) {
-                |    if (userCodec.encoderClass in generatedTypes) {
-                |        logger.log(%T.INFO) {
-                |            "User-supplied codec ${'$'}{userCodec::class.java.name} overrides the generated codec for ${'$'}{userCodec.encoderClass.name}"
-                |        }
-                |    }
-                |}
-                |""".trimMargin(),
-                JAVA_LANG_SYSTEM, CODECS_CLASS_NAME, generatedTypesList, SYSTEM_LOGGER_LEVEL
-            )
+    private fun buildUserCodecsProperty(userCodecFqns: List<String>): PropertySpec {
+        val instances = userCodecFqns.joinToString(",\n") { "    $it()" }
+        return PropertySpec.builder("userCodecs", ARRAY.parameterizedBy(CODEC.parameterizedBy(STAR)), KModifier.PRIVATE)
+            .initializer("arrayOf(\n%L\n)", instances)
             .build()
     }
 
-    private fun buildGetFun(elements: List<ValidatedKspGeneratorElement>, hasUserCodecs: Boolean): FunSpec {
+    private fun buildAccessor(element: ValidatedKspGeneratorElement, codecSpec: TypeSpec): FunSpec {
+        val outerType = element.element.toClassName().copy(nullable = element.kotlin.createIsNullable)
+        val payloadTypeName = element.payloadType.toTypeName().copy(nullable = false)
+        return FunSpec.builder(memberFunctionName(element, CODEC_ROLE))
+            .addAnnotation(JvmStatic::class)
+            .visibleAs(element)
+            .addParameter("registry", CODEC_REGISTRY)
+            .returns(CODEC.parameterizedBy(outerType))
+            .addStatement("return %N(registry.get(%T::class.javaObjectType))", codecSpec, payloadTypeName)
+            .build()
+    }
+
+    private fun buildGetFun(
+        elements: List<ValidatedKspGeneratorElement>,
+        accessors: List<FunSpec>,
+        hasUserCodecs: Boolean,
+    ): FunSpec {
         val typeT = TypeVariableName("T", ANY.copy(nullable = true))
         val classOfT = ClassName("java.lang", "Class").parameterizedBy(typeT)
         val codecOfT = CODEC.parameterizedBy(typeT).copy(nullable = true)
@@ -382,7 +380,7 @@ class MongoCodecGenerator : Generator {
         if (hasUserCodecs) {
             builder.addCode(
                 """
-                |// user codecs override generated ones (last-wins)
+                |// user-supplied via $OPTION_USER_CODECS take precedence
                 |for (userCodec in userCodecs) {
                 |    if (userCodec.encoderClass == clazz) {
                 |        return userCodec as %T
@@ -393,18 +391,14 @@ class MongoCodecGenerator : Generator {
             )
         }
 
-        for (element in elements) {
-            val elementClassName = element.element.toClassName()
-            val payloadTypeName = element.payloadType.toTypeName().copy(nullable = false)
-            val codecClassName = "${element.name.flatName()}Codec"
-
+        elements.zip(accessors) { element, accessor ->
             builder.addCode(
                 """
                 |if (clazz == %T::class.java) {
-                |    return %L(registry.get(%T::class.javaObjectType)) as %T
+                |    return %N(registry) as %T
                 |}
                 |""".trimMargin(),
-                elementClassName, codecClassName, payloadTypeName, codecOfT
+                element.element.toClassName(), accessor, codecOfT
             )
         }
 

@@ -25,7 +25,12 @@ import static com.qualityminds.lazyval.testkit.GeneratedFile.*
 class KspSpringDataConverterRulesIT extends Specification {
 
     private static final String GENERATED_FILE = "LazyvalSpringDataConfiguration.kt"
+    private static final String CONVERTERS_FILE = "LazyvalSpringDataConverters.kt"
     private static final String GENERATED_AT_DEFAULT = "test/boundary/persistence/$GENERATED_FILE"
+    /** the user converters join the generated ones, in the converters file */
+    private static final String CONVERTERS_AT_DEFAULT = "test/boundary/persistence/$CONVERTERS_FILE"
+    private static final Testresult.Kotlin.Success BOTH_AT_DEFAULT = new Testresult.Kotlin.Success(
+            kotlinSource(GENERATED_AT_DEFAULT), kotlinSource(CONVERTERS_AT_DEFAULT))
 
     @TempDir
     Path projectDir
@@ -35,7 +40,7 @@ class KspSpringDataConverterRulesIT extends Specification {
 
     // ── the rules ────────────────────────────────────────────────────────────────────────────────
 
-    @Unroll("a valid converter is appended to the #store conversions")
+    @Unroll("a valid converter comes ahead of the generated ones in the #store conversions")
     void "valid converters"() {
         given:
         def scenario = scenarioFor(store, "one-valid", "ValidConverter")
@@ -45,11 +50,14 @@ class KspSpringDataConverterRulesIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(kotlinSource(GENERATED_AT_DEFAULT))
+        result == BOTH_AT_DEFAULT
 
         and: 'the converter and the marker comment naming its option are both present'
-        generatedAtDefaultLocation().contains("${fqn('ValidConverter')}()")
-        generatedAtDefaultLocation().contains("// user-supplied via $store.optionKey:")
+        convertersAtDefaultLocation().contains("${fqn('ValidConverter')}()")
+        convertersAtDefaultLocation().contains("// user-supplied via $store.optionKey:")
+
+        and: 'it comes first, as CustomConversions lets the first converter for a type pair win'
+        convertersAtDefaultLocation() =~ /scenarios\.converters\.ValidConverter\(\),\s+QUANTITY_\w*CONVERTER\b/
 
         where:
         store << ALL
@@ -65,11 +73,11 @@ class KspSpringDataConverterRulesIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(kotlinSource(GENERATED_AT_DEFAULT))
+        result == BOTH_AT_DEFAULT
 
         and:
-        generatedAtDefaultLocation().contains("${fqn('ValidConverter')}()")
-        generatedAtDefaultLocation().contains("${fqn('AnotherValidConverter')}()")
+        convertersAtDefaultLocation().contains("${fqn('ValidConverter')}()")
+        convertersAtDefaultLocation().contains("${fqn('AnotherValidConverter')}()")
 
         where:
         store << ALL
@@ -85,10 +93,10 @@ class KspSpringDataConverterRulesIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(kotlinSource(GENERATED_AT_DEFAULT))
+        result == BOTH_AT_DEFAULT
 
         and:
-        generatedAtDefaultLocation().contains("${fqn('NonPublicConverter')}()")
+        convertersAtDefaultLocation().contains("${fqn('NonPublicConverter')}()")
 
         where:
         store << ALL
@@ -192,6 +200,7 @@ class KspSpringDataConverterRulesIT extends Specification {
         result instanceof Testresult.Kotlin.SuccessWithWarnings
         def success = result as Testresult.Kotlin.SuccessWithWarnings
         success.generatedFiles().contains(kotlinSource(GENERATED_AT_DEFAULT))
+        success.generatedFiles().contains(kotlinSource(CONVERTERS_AT_DEFAULT))
 
         and: 'the warning names the option and the store it was meant for'
         success.warnings().any {
@@ -221,6 +230,10 @@ class KspSpringDataConverterRulesIT extends Specification {
 
     private String generatedAtDefaultLocation() {
         testkitKotlin.generatedKotlinSourcePath(projectDir, GENERATED_AT_DEFAULT).toFile().text
+    }
+
+    private String convertersAtDefaultLocation() {
+        testkitKotlin.generatedKotlinSourcePath(projectDir, CONVERTERS_AT_DEFAULT).toFile().text
     }
 
     /** Asserts the build fails and that one error mentions every given fragment. */

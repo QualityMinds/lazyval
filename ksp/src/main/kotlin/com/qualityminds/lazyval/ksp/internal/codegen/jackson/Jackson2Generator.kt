@@ -1,13 +1,13 @@
 package com.qualityminds.lazyval.ksp.internal.codegen.jackson
 
 import com.qualityminds.lazyval.collections.NonEmptySet
+import com.qualityminds.lazyval.ksp.internal.codegen.uniqueMemberNames
 import com.qualityminds.lazyval.ksp.spi.Generator
 import com.qualityminds.lazyval.ksp.spi.GeneratorResult
 import com.qualityminds.lazyval.ksp.spi.StockGeneratorIds
 import com.qualityminds.lazyval.ksp.spi.ValidatedKspGeneratorElement
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.FileSpec
-import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.ksp.toClassName
 import java.util.stream.Stream
 
@@ -15,6 +15,7 @@ class Jackson2Generator : Generator {
 
     companion object {
         private const val OPTION_GENERATED_PACKAGE = "lazyval.jackson.package"
+        private const val OPTION_REGISTER = "lazyval.jackson.register"
         private val VERSION = GeneratorConfig.JACKSON_2
     }
 
@@ -26,23 +27,27 @@ class Jackson2Generator : Generator {
 
     override fun supportedOptions(): Set<String> = setOf(OPTION_GENERATED_PACKAGE)
 
+    override fun registrationOption(): String = OPTION_REGISTER
+
     @Suppress("DuplicatedCode")
     override fun generate(
         validatedElements: NonEmptySet<ValidatedKspGeneratorElement>,
         context: Generator.Context
     ): Stream<GeneratorResult> {
-        val isQuarkus = context.isOnClasspath("io.quarkus.jackson.ObjectMapperCustomizer")
-
-        val serializers = mutableListOf<TypeSpec>()
-        val deserializers = mutableListOf<TypeSpec>()
-        val elementTypes = mutableListOf<ClassName>()
-        validatedElements.forEach { element ->
-            serializers += codegen.generateSerializer(element)
-            deserializers += codegen.generateDeserializer(element)
-            elementTypes += element.element.toClassName()
+        if (!uniqueMemberNames(validatedElements, JACKSON_ROLES, context, this)) {
+            return Stream.empty()
         }
 
-        val typeSpec = codegen.generateModule(context, serializers, deserializers, elementTypes, isQuarkus)
+        val elementTypes = mutableListOf<ClassName>()
+        val serializers = mutableListOf<JacksonCodegen.Member>()
+        val deserializers = mutableListOf<JacksonCodegen.Member>()
+        validatedElements.forEach { element ->
+            elementTypes += element.element.toClassName()
+            serializers += codegen.generateSerializer(element)
+            deserializers += codegen.generateDeserializer(element)
+        }
+
+        val typeSpec = codegen.generateModule(context, elementTypes, serializers, deserializers)
 
         val jacksonModulePackage = context.generatorPackage(OPTION_GENERATED_PACKAGE, null)
 
@@ -52,12 +57,16 @@ class Jackson2Generator : Generator {
 
         val fileMetadata = GeneratorResult.Metadata(fileSpec.packageName, fileSpec.name)
 
-        return Stream.of(
-            GeneratorResult.ServiceLoader(
+        val results = mutableListOf<GeneratorResult>(GeneratorResult.Kotlin(fileMetadata, fileSpec.toString()))
+        if (context.isRegistrationEnabled()) {
+            results += GeneratorResult.ServiceLoader(
                 GeneratorResult.Metadata(VERSION.spiPackage, VERSION.spiClass),
                 fileMetadata
-            ),
-            GeneratorResult.Kotlin(fileMetadata, fileSpec.toString())
-        )
+            )
+            codegen.generateQuarkusCustomizer(ClassName(jacksonModulePackage, typeSpec.name!!), context)
+                ?.let { FileSpec.builder(jacksonModulePackage, it.name!!).addType(it).build() }
+                ?.let { results += GeneratorResult.Kotlin(GeneratorResult.Metadata(it.packageName, it.name), it.toString()) }
+        }
+        return results.stream()
     }
 }

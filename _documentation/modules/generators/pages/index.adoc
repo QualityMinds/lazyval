@@ -38,8 +38,71 @@ Quarkus support for Redis is covered by xref:jackson.adoc[Jackson].
 For Spring Data MongoDB projects, prefer xref:spring-data.adoc[Spring Data] instead.
 
 |xref:spring-data.adoc[Spring Data]
-|A `@Configuration` class that registers store-specific `CustomConversions` for Cassandra, JDBC, MongoDB, Redis, and
-R2DBC.
+|Converters per store in `LazyvalSpringDataConverters`, and a `@Configuration` class that registers them as
+store-specific `CustomConversions` for Cassandra, JDBC, MongoDB, Redis, and R2DBC.
 
 |===
+
+[#registration]
+== Registration
+
+By default, every generator registers its output with the target framework, so no wiring is needed. Where that does
+not fit, e.g. because the application builds its own `ObjectMapper`, `CustomConversions` or `Jsonb`, registration can
+be disabled: for all generators with `lazyval.generators.register=false`, or for one with its own option, which
+overrides the global one in both directions. Both accept `true` and `false` only.
+
+With registration disabled, a generator still emits everything needed to register its output by hand. The classes of
+the generated codecs, serializers, adapters and converters stay private. Each generator offers an entry point for all
+of them instead, which is the same with and without registration, and a public static field per domain-primitive, e.g.
+`LazyvalCassandraCodecs.ISBN_CODEC`. With those, a registration of your own can take single ones, e.g. to replace one
+of them with your own. The fields are typed with the framework's type, such as `TypeCodec<Isbn>`, and hold a shared
+instance; in Kotlin they are `@JvmField` properties, so Java sees the same static fields. MongoDB's are the exception:
+methods that take a `CodecRegistry` and build a new codec on it.
+
+[cols="2,3,4"]
+|===
+|Option |Left out when disabled |Register by hand with
+
+|`lazyval.beanvalidation.register`
+|`META-INF/services` entries
+|the public `<Name>ValueExtractor` classes, see xref:beanvalidation.adoc#manual-registration[Bean Validation]
+
+|`lazyval.cassandra.register`
+|`LazyvalCassandraCodecProvider` (Quarkus)
+|`LazyvalCassandraCodecs.all()` or `ISBN_CODEC` etc., see xref:cassandra.adoc#manual-registration[Cassandra]
+
+|`lazyval.jackson.register`
+|`META-INF/services` entry, `<Module>Customizer` (Quarkus)
+|`LazyvalJacksonModule` / `LazyvalJackson2Module`, or `ISBN_SERIALIZER` / `ISBN_DESERIALIZER` etc., see xref:jackson.adoc#manual-registration[Jackson]
+
+|`lazyval.jpa.register`
+|`autoApply = true`
+|`@Convert(converter = <Name>AttributeConverter.class)`, see xref:jpa.adoc#manual-registration[JPA]
+
+|`lazyval.jsonb.register`
+|`LazyvalJsonbContextResolver` (JAX-RS), `LazyvalJsonbConfigCustomizer` (Quarkus)
+|`LazyvalJsonbAdapters.adapters()` / `config()`, or `ISBN_ADAPTER` etc., see xref:jsonb.adoc#manual-registration[JSON-B]
+
+|`lazyval.mongodb.register`
+|`LazyvalMongoCodecRegistrar` (Quarkus)
+|`LazyvalMongoCodecs`, or `isbnCodec(registry)` etc., see xref:mongodb.adoc#manual-registration[MongoDB]
+
+|`lazyval.springdata.register`
+|`LazyvalSpringDataConfiguration`
+|`LazyvalSpringDataConverters.forMongo()`, or `ISBN_READ_CONVERTER` / `ISBN_WRITE_CONVERTER` etc., see xref:spring-data.adoc#manual-registration[Spring Data]
+
+|===
+
+The MapStruct and Redis (Lettuce) generators register nothing on their own, so they have no such option.
+
+[#member-names]
+=== Member names
+
+A per-type field is named after the domain-primitive's flat name followed by what it holds, in upper snake case like the
+frameworks' own shared instances, e.g. Cassandra's `TypeCodecs.TEXT`: `Isbn` → `ISBN_CODEC`, `EMail` → `E_MAIL_CODEC`,
+`URLValue` → `URL_VALUE_CODEC`, `OrderID` → `ORDER_ID_CODEC`, a nested `Ids.ProductId` → `IDS_PRODUCT_ID_CODEC`.
+MongoDB's methods are in lower camel case instead: `isbnCodec(registry)`. Two domain-primitives with the same flat name
+in different packages, e.g. `shop.Isbn` and `library.Isbn`, would get the same member, and so would e.g. `Isbn` and
+`ISBN`, as upper snake case leaves no trace of the original case; the generators sharing such a class report this as a
+compile error naming both types, so rename one of them.
 

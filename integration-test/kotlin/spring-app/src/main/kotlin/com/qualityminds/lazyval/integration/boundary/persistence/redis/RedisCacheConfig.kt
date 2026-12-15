@@ -1,6 +1,6 @@
 package com.qualityminds.lazyval.integration.boundary.persistence.redis
 
-import com.qualityminds.lazyval.integration.boundary.persistence.LazyvalSpringDataConfiguration
+import com.qualityminds.lazyval.integration.boundary.persistence.LazyvalSpringDataConverters
 import com.qualityminds.lazyval.integration.domain.Order
 import org.springframework.boot.cache.autoconfigure.RedisCacheManagerBuilderCustomizer
 import org.springframework.cache.annotation.EnableCaching
@@ -28,7 +28,7 @@ internal class RedisCacheConfig {
     fun cacheConfiguration(jsonMapper: ObjectMapper): RedisCacheConfiguration =
         RedisCacheConfiguration.defaultCacheConfig()
             .serializeValuesWith(SerializationPair.fromSerializer(JacksonJsonRedisSerializer(jsonMapper, Order::class.java)))
-            .also { it.configureKeyConverters(LazyvalSpringDataConfiguration.RedisCacheKeys::registerAll) }
+            .also { it.configureKeyConverters(LazyvalSpringDataConverters.RedisCacheKeys::registerAll) }
 
     /**
      * With Lettuce, Spring Data Redis writes to the cache asynchronously by default: `put` returns

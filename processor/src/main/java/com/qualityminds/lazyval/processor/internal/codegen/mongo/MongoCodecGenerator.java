@@ -3,6 +3,7 @@ package com.qualityminds.lazyval.processor.internal.codegen.mongo;
 import com.palantir.javapoet.*;
 import com.qualityminds.lazyval.collections.NonEmptySet;
 import com.qualityminds.lazyval.processor.internal.codegen.GeneratedStamp;
+import com.qualityminds.lazyval.processor.internal.codegen.MemberNames;
 import com.qualityminds.lazyval.processor.spi.Generator;
 import com.qualityminds.lazyval.processor.spi.GeneratorResult;
 import com.qualityminds.lazyval.processor.spi.StockGeneratorIds;
@@ -11,6 +12,7 @@ import com.qualityminds.lazyval.processor.spi.ValidatedGeneratorElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.type.TypeMirror;
 import java.util.*;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import static com.qualityminds.lazyval.processor.internal.codegen.JavaPoetExprs.code;
 
@@ -50,14 +52,17 @@ import static com.qualityminds.lazyval.processor.internal.codegen.JavaPoetExprs.
  * When the {@code quarkus-mongodb-client} extension is detected on the classpath, a
  * {@code LazyvalMongoCodecRegistrar} {@code @ApplicationScoped} {@code CodecProvider} bean
  * is also generated. Quarkus auto-discovers {@code CodecProvider} CDI beans and chains them
- * into the default Mongo registry — no further wiring is needed.
+ * into the default Mongo registry — no further wiring is needed. The registrar is left out
+ * when registration is disabled ({@code lazyval.mongodb.register}).
  */
 // must only be public for ServiceLoader, but it is not part of the API
 public class MongoCodecGenerator implements Generator {
 
     private static final String OPTION_GENERATED_PACKAGE = "lazyval.mongodb.package";
     private static final String OPTION_USER_CODECS = "lazyval.mongodb.codecs";
-    private static final String OPTION_QUARKUS_REGISTER = "lazyval.mongodb.quarkus.register";
+    private static final String OPTION_REGISTER = "lazyval.mongodb.register";
+    /** Replaced by {@link #OPTION_REGISTER}; still recognized, so that setting it is reported instead of ignored. */
+    private static final String OPTION_REPLACED_QUARKUS_REGISTER = "lazyval.mongodb.quarkus.register";
 
     private static final String CODEC_FQN = "org.bson.codecs.Codec";
     private static final String MONGO_CLIENT_SETTINGS_FQN = "com.mongodb.MongoClientSettings";
@@ -72,9 +77,6 @@ public class MongoCodecGenerator implements Generator {
     private static final ClassName CODEC_REGISTRIES = ClassName.get("org.bson.codecs.configuration", "CodecRegistries");
     private static final ClassName CODEC_PROVIDER = ClassName.get("org.bson.codecs.configuration", "CodecProvider");
     private static final ClassName MONGO_CLIENT_SETTINGS = ClassName.get("com.mongodb", "MongoClientSettings");
-    private static final ClassName SYSTEM = ClassName.get("java.lang", "System");
-    private static final ClassName SYSTEM_LOGGER = ClassName.get("java.lang", "System", "Logger");
-    private static final ClassName SYSTEM_LOGGER_LEVEL = ClassName.get("java.lang", "System", "Logger", "Level");
     private static final ClassName JAVA_LANG_CLASS = ClassName.get("java.lang", "Class");
 
     private static final AnnotationSpec OVERRIDE_ANNOTATION = AnnotationSpec.builder(
@@ -85,6 +87,7 @@ public class MongoCodecGenerator implements Generator {
 
     private static final String CODECS_CLASS_NAME = "LazyvalMongoCodecs";
     private static final String REGISTRAR_CLASS_NAME = "LazyvalMongoCodecRegistrar";
+    private static final String CODEC_ROLE = "Codec";
 
     @Override
     public String generatorId() {
@@ -98,12 +101,23 @@ public class MongoCodecGenerator implements Generator {
 
     @Override
     public Set<String> supportedOptions() {
-        return Set.of(OPTION_GENERATED_PACKAGE, OPTION_USER_CODECS, OPTION_QUARKUS_REGISTER);
+        return Set.of(OPTION_GENERATED_PACKAGE, OPTION_USER_CODECS, OPTION_REPLACED_QUARKUS_REGISTER);
+    }
+
+    @Override
+    public Optional<String> registrationOption() {
+        return Optional.of(OPTION_REGISTER);
     }
 
     @Override
     public Stream<GeneratorResult> generate(NonEmptySet<ValidatedGeneratorElement> elements, Context context) {
         final String codecPackage = context.generatorPackage(OPTION_GENERATED_PACKAGE, "boundary.persistence.mongodb");
+
+        context.getSetting(OPTION_REPLACED_QUARKUS_REGISTER).ifPresent(ignored -> context.logError(this,
+                "Option '%s' was replaced by '%s'.".formatted(OPTION_REPLACED_QUARKUS_REGISTER, OPTION_REGISTER)));
+        if (!MemberNames.uniqueMethods(elements, List.of(CODEC_ROLE), context, this)) {
+            return Stream.empty();
+        }
 
         List<String> userCodecFqns = validateUserCodecs(context, codecPackage);
 
@@ -125,12 +139,7 @@ public class MongoCodecGenerator implements Generator {
                 new GeneratorResult.Metadata(utilityFile.packageName(), utilityFile.typeSpec().name()),
                 utilityFile.toString()));
 
-        boolean isQuarkus = context.isOnClasspath(QUARKUS_MONGO_MARKER);
-        boolean quarkusRegister = context.getSetting(OPTION_QUARKUS_REGISTER)
-                .map(v -> !"false".equalsIgnoreCase(v))
-                .orElse(true);
-
-        if (isQuarkus && quarkusRegister) {
+        if (context.isRegistrationEnabled() && context.isOnClasspath(QUARKUS_MONGO_MARKER)) {
             TypeSpec registrarSpec = buildQuarkusRegistrar(codecPackage);
             JavaFile registrarFile = JavaFile.builder(codecPackage, registrarSpec)
                     .skipJavaLangImports(true)
@@ -186,7 +195,7 @@ public class MongoCodecGenerator implements Generator {
         TypeName payloadTypeName = TypeName.get(element.payloadType()).box();
         TypeName elementTypeName = TypeName.get(type);
 
-        String codecClassName = element.name().flatName() + "Codec";
+        String codecClassName = MemberNames.className(element, CODEC_ROLE);
         TypeName innerCodecTypeName = ParameterizedTypeName.get(CODEC, payloadTypeName);
 
         FieldSpec innerCodecField = FieldSpec.builder(innerCodecTypeName, "innerCodec", Modifier.PRIVATE, Modifier.FINAL)
@@ -228,6 +237,7 @@ public class MongoCodecGenerator implements Generator {
                 .build();
 
         return TypeSpec.classBuilder(codecClassName)
+                .addModifiers(Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL)
                 .addSuperinterface(ParameterizedTypeName.get(CODEC, elementTypeName))
                 .addField(innerCodecField)
                 .addMethod(constructor)
@@ -241,32 +251,37 @@ public class MongoCodecGenerator implements Generator {
                                                List<TypeSpec> codecSpecs,
                                                List<String> userCodecFqns,
                                                boolean hasMongoDriverCore) {
-        TypeName codecWildcard = ParameterizedTypeName.get(CODEC, WildcardTypeName.subtypeOf(Object.class));
-        ArrayTypeName codecArray = ArrayTypeName.of(codecWildcard);
+        List<MethodSpec> accessors = new ArrayList<>(elements.size());
+        for (int i = 0; i < elements.size(); i++) {
+            accessors.add(buildAccessor(elements.get(i), codecSpecs.get(i)));
+        }
 
-        FieldSpec userCodecsField = FieldSpec.builder(codecArray, "userCodecs", Modifier.PRIVATE, Modifier.FINAL).build();
-
-        MethodSpec constructor = buildConstructor(elements, userCodecFqns);
-
-        MethodSpec getMethod = buildGetMethod(elements, !userCodecFqns.isEmpty());
+        MethodSpec getMethod = buildGetMethod(elements, accessors, !userCodecFqns.isEmpty());
 
         var builder = TypeSpec.classBuilder(CODECS_CLASS_NAME)
                 .addJavadoc("""
                         A {@link $T} with one native MongoDB {@code Codec} per generated domain-primitive.
+
+                        <p>The codec of a single domain-primitive is also available on its own, e.g. {@code $L(registry)},
+                        built on the payload's codec from the given {@code registry}.
 
                         <p>{@code get} intentionally does not cache generated codecs: for generated types it returns a fresh codec on every call.
                         The MongoDB registry ({@code ProvidersCodecRegistry}) already memoizes the result per
                         {@code (Class, typeArguments)}, so it is invoked at most once per type per registry, not per
                         {@code encode}/{@code decode}. Caching here would be redundant, and since each generated codec is bound
                         to the {@code registry} it was built from, could return a codec wired to the wrong registry.
-                        <p>User-supplied codecs (via {@code lazyval.mongodb.codecs}) are instantiated once and returned as-is.
-                        """, CODEC_PROVIDER)
+                        """, CODEC_PROVIDER, accessors.get(0).name())
                 .addAnnotation(GeneratedStamp.forGenerator(MongoCodecGenerator.class))
                 .addModifiers(Modifier.PUBLIC, Modifier.FINAL)
-                .addSuperinterface(CODEC_PROVIDER)
-                .addField(userCodecsField)
-                .addMethod(constructor)
-                .addMethod(getMethod);
+                .addSuperinterface(CODEC_PROVIDER);
+        if (!userCodecFqns.isEmpty()) {
+            builder.addJavadoc("""
+                            <p>The codecs configured via {@code $L} take precedence over the generated ones. They are
+                            instantiated once per provider and returned as-is.
+                            """, OPTION_USER_CODECS)
+                    .addField(buildUserCodecsField(userCodecFqns));
+        }
+        builder.addMethod(getMethod);
 
         if (hasMongoDriverCore) {
             MethodSpec asRegistry = MethodSpec.methodBuilder("asRegistry")
@@ -290,58 +305,36 @@ public class MongoCodecGenerator implements Generator {
             builder.addMethod(asRegistry);
         }
 
-        codecSpecs.forEach(spec -> builder.addType(spec.toBuilder().addModifiers(Modifier.STATIC).build()));
+        builder.addMethods(accessors);
+        codecSpecs.forEach(builder::addType);
 
         return builder.build();
     }
 
-    private static MethodSpec buildConstructor(List<ValidatedGeneratorElement> elements,
-                                               List<String> userCodecFqns) {
-        MethodSpec.Builder ctor = MethodSpec.constructorBuilder()
-                .addModifiers(Modifier.PUBLIC);
-
-        if (userCodecFqns.isEmpty()) {
-            ctor.addStatement("this.userCodecs = new $T<?>[0]", CODEC);
-            return ctor.build();
-        }
-
-        StringBuilder arrayInit = new StringBuilder("this.userCodecs = new $T<?>[] {\n");
-        for (int i = 0; i < userCodecFqns.size(); i++) {
-            arrayInit.append("    new ").append(userCodecFqns.get(i)).append("()");
-            if (i < userCodecFqns.size() - 1) {
-                arrayInit.append(",");
-            }
-            arrayInit.append("\n");
-        }
-        arrayInit.append("}");
-        ctor.addStatement(arrayInit.toString(), CODEC);
-
-        StringBuilder generatedSetInit = new StringBuilder("$T<$T<?>> generatedTypes = $T.of(\n");
-        for (int i = 0; i < elements.size(); i++) {
-            generatedSetInit.append("    ").append(elements.get(i).name().nestedName()).append(".class");
-            if (i < elements.size() - 1) {
-                generatedSetInit.append(",");
-            }
-            generatedSetInit.append("\n");
-        }
-        generatedSetInit.append(")");
-        ClassName setClass = ClassName.get("java.util", "Set");
-        ctor.addStatement(generatedSetInit.toString(), setClass, JAVA_LANG_CLASS, setClass);
-
-        ctor.addStatement("$T logger = $T.getLogger($L.class.getName())", SYSTEM_LOGGER, SYSTEM, CODECS_CLASS_NAME);
-        ctor.beginControlFlow("for ($T<?> userCodec : this.userCodecs)", CODEC);
-        ctor.beginControlFlow("if (generatedTypes.contains(userCodec.getEncoderClass()))");
-        ctor.addStatement(
-                "logger.log($T.INFO, () -> \"User-supplied codec \" + userCodec.getClass().getName() "
-                        + "+ \" overrides the generated codec for \" + userCodec.getEncoderClass().getName())",
-                SYSTEM_LOGGER_LEVEL);
-        ctor.endControlFlow();
-        ctor.endControlFlow();
-
-        return ctor.build();
+    private static FieldSpec buildUserCodecsField(List<String> userCodecFqns) {
+        TypeName codecWildcard = ParameterizedTypeName.get(CODEC, WildcardTypeName.subtypeOf(Object.class));
+        String instances = userCodecFqns.stream()
+                .map(fqn -> "    new " + fqn + "()")
+                .collect(Collectors.joining(",\n"));
+        return FieldSpec.builder(ArrayTypeName.of(codecWildcard), "userCodecs", Modifier.PRIVATE, Modifier.FINAL)
+                .initializer("new $T<?>[] {\n" + instances + "\n}", CODEC)
+                .build();
     }
 
-    private static MethodSpec buildGetMethod(List<ValidatedGeneratorElement> elements, boolean hasUserCodecs) {
+    private static MethodSpec buildAccessor(ValidatedGeneratorElement element, TypeSpec codecSpec) {
+        TypeName elementTypeName = TypeName.get(element.element().asType());
+        TypeName payloadTypeName = TypeName.get(element.payloadType()).box();
+        return MethodSpec.methodBuilder(MemberNames.method(element, CODEC_ROLE))
+                .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
+                .returns(ParameterizedTypeName.get(CODEC, elementTypeName))
+                .addParameter(CODEC_REGISTRY, "registry")
+                .addStatement("return new $N(registry.get($T.class))", codecSpec, payloadTypeName)
+                .build();
+    }
+
+    private static MethodSpec buildGetMethod(List<ValidatedGeneratorElement> elements,
+                                             List<MethodSpec> accessors,
+                                             boolean hasUserCodecs) {
         TypeVariableName t = TypeVariableName.get("T");
 
         MethodSpec.Builder method = MethodSpec.methodBuilder("get")
@@ -354,7 +347,7 @@ public class MongoCodecGenerator implements Generator {
                 .addParameter(CODEC_REGISTRY, "registry");
 
         if (hasUserCodecs) {
-            method.addComment("user codecs override generated ones (last-wins)")
+            method.addComment("user-supplied via $L take precedence", OPTION_USER_CODECS)
                     .beginControlFlow("for ($T<?> userCodec : userCodecs)", CODEC)
                     .beginControlFlow("if (userCodec.getEncoderClass().equals(clazz))")
                     .addStatement("return ($T<T>) userCodec", CODEC)
@@ -362,13 +355,10 @@ public class MongoCodecGenerator implements Generator {
                     .endControlFlow();
         }
 
-        for (ValidatedGeneratorElement element : elements) {
-            TypeName elementTypeName = TypeName.get(element.element().asType());
-            TypeName payloadTypeName = TypeName.get(element.payloadType()).box();
-            String codecClassName = element.name().flatName() + "Codec";
-
+        for (int i = 0; i < elements.size(); i++) {
+            TypeName elementTypeName = TypeName.get(elements.get(i).element().asType());
             method.beginControlFlow("if (clazz == $T.class)", elementTypeName)
-                    .addStatement("return ($T<T>) new $L(registry.get($T.class))", CODEC, codecClassName, payloadTypeName)
+                    .addStatement("return ($T<T>) $N(registry)", CODEC, accessors.get(i))
                     .endControlFlow();
         }
 

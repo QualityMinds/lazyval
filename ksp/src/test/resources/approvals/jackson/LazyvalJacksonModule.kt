@@ -4,6 +4,7 @@ import java.time.LocalDate
 import kotlin.Any
 import kotlin.Int
 import kotlin.String
+import kotlin.jvm.JvmField
 import scenarios.kotlin.Ids
 import scenarios.kotlin.Isbn
 import scenarios.kotlin.NullableQuantity
@@ -24,47 +25,64 @@ import tools.jackson.databind.module.SimpleModule
 import tools.jackson.databind.module.SimpleSerializers
 import tools.jackson.databind.ser.std.StdSerializer
 
+/**
+ * Jackson module with a serializer and a deserializer per domain-primitive.
+ *
+ * The ones of a single domain-primitive are also available on their own, e.g. `IDS_PRODUCT_ID_SERIALIZER` and
+ * `IDS_PRODUCT_ID_DESERIALIZER`, to be registered with a module of your own.
+ */
 public class LazyvalJacksonModule : SimpleModule("LazyvalJacksonModule", Version.unknownVersion()) {
   override fun setupModule(context: JacksonModule.SetupContext) {
     super.setupModule(context)
     val sers = SimpleSerializers()
     val desers = SimpleDeserializers()
-    sers.addSerializer(Ids.ProductId::class.java, idsProductIdSerializer)
-    sers.addSerializer(Isbn::class.java, isbnSerializer)
-    sers.addSerializer(NullableQuantity::class.java, nullableQuantitySerializer)
-    sers.addSerializer(OrderDate::class.java, orderDateSerializer)
-    sers.addSerializer(Quantity::class.java, quantitySerializer)
-    desers.addDeserializer(Ids.ProductId::class.java, idsProductIdDeserializer)
-    desers.addDeserializer(Isbn::class.java, isbnDeserializer)
-    desers.addDeserializer(NullableQuantity::class.java, nullableQuantityDeserializer)
-    desers.addDeserializer(OrderDate::class.java, orderDateDeserializer)
-    desers.addDeserializer(Quantity::class.java, quantityDeserializer)
+    sers.addSerializer(Ids.ProductId::class.java, IDS_PRODUCT_ID_SERIALIZER)
+    sers.addSerializer(Isbn::class.java, ISBN_SERIALIZER)
+    sers.addSerializer(NullableQuantity::class.java, NULLABLE_QUANTITY_SERIALIZER)
+    sers.addSerializer(OrderDate::class.java, ORDER_DATE_SERIALIZER)
+    sers.addSerializer(Quantity::class.java, QUANTITY_SERIALIZER)
+    desers.addDeserializer(Ids.ProductId::class.java, IDS_PRODUCT_ID_DESERIALIZER)
+    desers.addDeserializer(Isbn::class.java, ISBN_DESERIALIZER)
+    desers.addDeserializer(NullableQuantity::class.java, NULLABLE_QUANTITY_DESERIALIZER)
+    desers.addDeserializer(OrderDate::class.java, ORDER_DATE_DESERIALIZER)
+    desers.addDeserializer(Quantity::class.java, QUANTITY_DESERIALIZER)
     context.addSerializers(sers)
     context.addDeserializers(desers)
   }
 
   public companion object {
-    private val idsProductIdSerializer: IdsProductIdSerializer = IdsProductIdSerializer()
+    @JvmField
+    public val IDS_PRODUCT_ID_SERIALIZER: ValueSerializer<Ids.ProductId> = IdsProductIdSerializer()
 
-    private val isbnSerializer: IsbnSerializer = IsbnSerializer()
+    @JvmField
+    public val ISBN_SERIALIZER: ValueSerializer<Isbn> = IsbnSerializer()
 
-    private val nullableQuantitySerializer: NullableQuantitySerializer =
+    @JvmField
+    public val NULLABLE_QUANTITY_SERIALIZER: ValueSerializer<NullableQuantity> =
         NullableQuantitySerializer()
 
-    private val orderDateSerializer: OrderDateSerializer = OrderDateSerializer()
+    @JvmField
+    public val ORDER_DATE_SERIALIZER: ValueSerializer<OrderDate> = OrderDateSerializer()
 
-    private val quantitySerializer: QuantitySerializer = QuantitySerializer()
+    @JvmField
+    public val QUANTITY_SERIALIZER: ValueSerializer<Quantity> = QuantitySerializer()
 
-    private val idsProductIdDeserializer: IdsProductIdDeserializer = IdsProductIdDeserializer()
+    @JvmField
+    public val IDS_PRODUCT_ID_DESERIALIZER: ValueDeserializer<Ids.ProductId?> =
+        IdsProductIdDeserializer()
 
-    private val isbnDeserializer: IsbnDeserializer = IsbnDeserializer()
+    @JvmField
+    public val ISBN_DESERIALIZER: ValueDeserializer<Isbn?> = IsbnDeserializer()
 
-    private val nullableQuantityDeserializer: NullableQuantityDeserializer =
+    @JvmField
+    public val NULLABLE_QUANTITY_DESERIALIZER: ValueDeserializer<NullableQuantity?> =
         NullableQuantityDeserializer()
 
-    private val orderDateDeserializer: OrderDateDeserializer = OrderDateDeserializer()
+    @JvmField
+    public val ORDER_DATE_DESERIALIZER: ValueDeserializer<OrderDate?> = OrderDateDeserializer()
 
-    private val quantityDeserializer: QuantityDeserializer = QuantityDeserializer()
+    @JvmField
+    public val QUANTITY_DESERIALIZER: ValueDeserializer<Quantity> = QuantityDeserializer()
   }
 
   private class IdsProductIdSerializer(

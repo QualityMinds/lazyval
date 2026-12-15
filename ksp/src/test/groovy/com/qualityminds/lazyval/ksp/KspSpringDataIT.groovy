@@ -24,7 +24,12 @@ import static com.qualityminds.lazyval.testkit.GeneratedFile.kotlinSource
 class KspSpringDataIT extends Specification {
 
     private static final String GENERATED_FILE = "LazyvalSpringDataConfiguration.kt"
+    private static final String CONVERTERS_FILE = "LazyvalSpringDataConverters.kt"
     private static final String GENERATED_AT_DEFAULT = "test/boundary/persistence/$GENERATED_FILE"
+    private static final String CONVERTERS_AT_DEFAULT = "test/boundary/persistence/$CONVERTERS_FILE"
+    /** The converters, and the configuration registering them. */
+    private static final Testresult.Kotlin.Success BOTH_AT_DEFAULT = new Testresult.Kotlin.Success(
+            kotlinSource(GENERATED_AT_DEFAULT), kotlinSource(CONVERTERS_AT_DEFAULT))
 
     @TempDir
     Path projectDir
@@ -41,6 +46,7 @@ class KspSpringDataIT extends Specification {
 
         and: 'store-specific approvals'
         List<Approval.ForKotlin> approvals = [
+                Approval.KotlinSource.at(CONVERTERS_AT_DEFAULT, "approvals/springdata/$store.approvalDir/$CONVERTERS_FILE"),
                 Approval.KotlinSource.at(GENERATED_AT_DEFAULT, "approvals/springdata/$store.approvalDir/$GENERATED_FILE")
         ]
 
@@ -63,6 +69,7 @@ class KspSpringDataIT extends Specification {
 
         and: 'the approval still describes Spring-Data-only output'
         List<Approval.ForKotlin> approvals = [
+                Approval.KotlinSource.at(CONVERTERS_AT_DEFAULT, "approvals/springdata/$store.approvalDir/$CONVERTERS_FILE"),
                 Approval.KotlinSource.at(GENERATED_AT_DEFAULT, "approvals/springdata/$store.approvalDir/$GENERATED_FILE")
         ]
 
@@ -76,6 +83,27 @@ class KspSpringDataIT extends Specification {
 
         where:
         store << WITH_SUPERSEDED_CODEC
+    }
+
+    void "Spring Data Redis skips auto-registration with #option=false"() {
+        given: 'the Redis store, whose configuration also contributes a BeanPostProcessor'
+        def scenario = Scenario.Kotlin.combined()
+                .withDependencies(classpathFor(REDIS))
+                .withOption(option, "false")
+
+        and: 'only the converters, the same as with registration'
+        List<Approval.ForKotlin> approvals = [
+                Approval.KotlinSource.at(CONVERTERS_AT_DEFAULT, "approvals/springdata/$REDIS.approvalDir/$CONVERTERS_FILE")
+        ]
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario, approvals)
+
+        then:
+        result == Testresult.Kotlin.Approved.of(approvals)
+
+        where:
+        option << ["lazyval.generators.register", "lazyval.springdata.register"]
     }
 
     // ── store independent ────────────────────────────────────────────────────────────────────────
@@ -111,7 +139,7 @@ class KspSpringDataIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(kotlinSource("test/custom/$GENERATED_FILE"))
+        result == new Testresult.Kotlin.Success(kotlinSource("test/custom/$GENERATED_FILE"), kotlinSource("test/custom/$CONVERTERS_FILE"))
 
         and:
         testkitKotlin.generatedKotlinSourcePath(projectDir, "test/custom/$GENERATED_FILE").toFile().exists()
@@ -125,8 +153,8 @@ class KspSpringDataIT extends Specification {
         when:
         def result = testkitKotlin.run(projectDir, scenario)
 
-        then: 'the type is accepted and the configuration is generated for the remaining property'
-        result == new Testresult.Kotlin.Success(kotlinSource(GENERATED_AT_DEFAULT))
+        then: 'the type is accepted and the converters are generated for the remaining property'
+        result == BOTH_AT_DEFAULT
 
         where:
         placement               | source
@@ -161,9 +189,40 @@ class KspSpringDataIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(kotlinSource(GENERATED_AT_DEFAULT))
+        result == BOTH_AT_DEFAULT
 
         and:
         !result.content(kotlinSource(GENERATED_AT_DEFAULT)).contains("@Generated")
+        !result.content(kotlinSource(CONVERTERS_AT_DEFAULT)).contains("@Generated")
+    }
+
+    void "a payload converter and a Redis converter that would share a name are reported"() {
+        given: 'IsbnRedis with ReadConverter and Isbn with RedisReadConverter, with a payload store next to Redis'
+        def scenario = Scenario.Kotlin.of("converter-name clash", "scenarios/kotlin/Isbn.kt", "scenarios/edge/IsbnRedis.kt")
+                .withDependencies(((classpathFor(MONGO) as List) + (classpathFor(REDIS) as List)).unique())
+
+        expect:
+        testkitKotlin.run(projectDir, scenario) == new Testresult.Kotlin.Failure("Lazyval: [spring-data] types " +
+                "[scenarios.edge.IsbnRedis, scenarios.kotlin.Isbn] would share the name 'ISBN_REDIS_READ_CONVERTER' " +
+                "in the generated code; rename one of them")
+    }
+
+    void "an internal domain-primitive gets internal per-type members"() {
+        given: 'an internal domain-primitive, with a payload store next to Redis'
+        def scenario = Scenario.Kotlin.ofSingle("scenarios/edge/InternalDomainPrimitive.kt")
+                .withDependencies(((classpathFor(MONGO) as List) + (classpathFor(REDIS) as List)).unique())
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario)
+
+        then:
+        result instanceof Testresult.Kotlin.Success
+
+        and:
+        def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, CONVERTERS_AT_DEFAULT).toFile().text
+        generated.contains("internal val INTERNAL_DOMAIN_PRIMITIVE_READ_CONVERTER:")
+        generated.contains("internal val INTERNAL_DOMAIN_PRIMITIVE_REDIS_READ_CONVERTER:")
+        generated.contains("internal val INTERNAL_DOMAIN_PRIMITIVE_SERIALIZER:")
+        generated.contains("internal val INTERNAL_DOMAIN_PRIMITIVE_KEY_CONVERTER:")
     }
 }

@@ -9,10 +9,12 @@ import spock.lang.Shared
 import spock.lang.Specification
 import spock.lang.TempDir
 import spock.lang.Title
+import spock.lang.Unroll
 
 import java.nio.file.Path
 
-import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+import static com.qualityminds.lazyval.testkit.GeneratedFile.kotlinSource
+import static com.qualityminds.lazyval.testkit.GeneratedFile.serviceLoader
 
 @Title("KSP Generator Integration - Jackson")
 class KspJacksonIT extends Specification {
@@ -22,6 +24,7 @@ class KspJacksonIT extends Specification {
     public static final Dependency dependencyJackson_2_Databind = new Dependency("com.fasterxml.jackson.core", "jackson-databind", "2.21.2")
     public static final Dependency dependencyJackson_3_Core = new Dependency("tools.jackson.core", "jackson-core", "3.1.0")
     public static final Dependency dependencyJackson_3_Databind = new Dependency("tools.jackson.core", "jackson-databind", "3.1.0")
+    public static final Dependency dependencyQuarkusJackson = new Dependency("io.quarkus", "quarkus-jackson", "3.34.5")
     public static final String GENERATED_FILE_NAME_2 = "LazyvalJackson2Module.kt"
     public static final String GENERATED_FILE_NAME_3 = "LazyvalJacksonModule.kt"
     private static final String GENERATED_SERVICELOADER_JACKSON_2 = "com.fasterxml.jackson.databind.Module"
@@ -82,6 +85,46 @@ class KspJacksonIT extends Specification {
         !result.content(kotlinSource("test/$GENERATED_FILE_NAME_2")).contains("@Generated")
     }
 
+    void "Jackson 2.x on Quarkus is registered by a separate customizer"(){
+        given: 'Quarkus\' Jackson integration on the classpath'
+        def scenario = Scenario.Kotlin.combined().withDependencies(dependencyJackson_2_Databind, dependencyJackson_2_Core,
+                dependencyQuarkusJackson, KspJsonbIT.dependencyJakartaInject)
+
+        and: 'the module is the same as without Quarkus; a CDI bean of its own registers it'
+        List<Approval.ForKotlin> approvals = [
+                Approval.KotlinSource.at("test/LazyvalJackson2Module.kt", "approvals/jackson/LazyvalJackson2Module.kt"),
+                Approval.KotlinSource.at("test/LazyvalJackson2ModuleCustomizer.kt", "approvals/jackson/LazyvalJackson2ModuleCustomizer.kt"),
+                Approval.ServiceLoader.of(GENERATED_SERVICELOADER_JACKSON_2, "test.LazyvalJackson2Module")
+        ]
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario, approvals)
+
+        then:
+        result == Testresult.Kotlin.Approved.of(approvals)
+    }
+
+    void "Jackson 2.x on Quarkus skips auto-registration with #option=false"(){
+        given: 'Quarkus\' Jackson integration on the classpath, so there is a customizer to leave out besides the ServiceLoader entry'
+        def scenario = Scenario.Kotlin.combined().withDependencies(dependencyJackson_2_Databind, dependencyJackson_2_Core,
+                dependencyQuarkusJackson, KspJsonbIT.dependencyJakartaInject)
+                .withOption(option, "false")
+
+        and: 'only the module, the same as with registration'
+        List<Approval.ForKotlin> approvals = [
+                Approval.KotlinSource.at("test/LazyvalJackson2Module.kt", "approvals/jackson/LazyvalJackson2Module.kt")
+        ]
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario, approvals)
+
+        then:
+        result == Testresult.Kotlin.Approved.of(approvals)
+
+        where:
+        option << ["lazyval.generators.register", "lazyval.jackson.register"]
+    }
+
     void "Jackson 3.x with combined Scenarios"(){
         given:
         def scenario = Scenario.Kotlin.combined().withDependencies(dependencyJackson_3_Databind, dependencyJackson_3_Core)
@@ -97,6 +140,26 @@ class KspJacksonIT extends Specification {
 
         then:
         result == Testresult.Kotlin.Approved.of(approvals)
+    }
+
+    void "Jackson 3.x skips auto-registration with #option=false"(){
+        given:
+        def scenario = Scenario.Kotlin.combined().withDependencies(dependencyJackson_3_Databind, dependencyJackson_3_Core)
+                .withOption(option, "false")
+
+        and: 'only the module, the same as with registration, but no ServiceLoader file'
+        List<Approval.ForKotlin> approvals = [
+                Approval.KotlinSource.at("test/LazyvalJacksonModule.kt", "approvals/jackson/LazyvalJacksonModule.kt")
+        ]
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario, approvals)
+
+        then:
+        result == Testresult.Kotlin.Approved.of(approvals)
+
+        where:
+        option << ["lazyval.generators.register", "lazyval.jackson.register"]
     }
 
     void "Jackson 3.x package override by Generator works as expected"(){
@@ -179,5 +242,28 @@ class KspJacksonIT extends Specification {
 
         result == new Testresult.Kotlin.Success(kotlinSource("test/$GENERATED_FILE_NAME_2"), kotlinSource("test/$GENERATED_FILE_NAME_3"),
                 serviceLoader(GENERATED_SERVICELOADER_JACKSON_2), serviceLoader(GENERATED_SERVICELOADER_JACKSON_3)).withWarnings(expectedWarning)
+    }
+
+    @Unroll("an internal domain-primitive gets internal per-type members in #file")
+    void "an internal domain-primitive gets internal per-type members"() {
+        given: 'an internal domain-primitive, which a public function could not expose'
+        def scenario = Scenario.Kotlin.ofSingle("scenarios/edge/InternalDomainPrimitive.kt")
+                .withDependencies(dependencies)
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario)
+
+        then:
+        result instanceof Testresult.Kotlin.Success
+
+        and:
+        def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/$file").toFile().text
+        generated.contains("internal val INTERNAL_DOMAIN_PRIMITIVE_SERIALIZER:")
+        generated.contains("internal val INTERNAL_DOMAIN_PRIMITIVE_DESERIALIZER:")
+
+        where:
+        file                  | dependencies
+        GENERATED_FILE_NAME_2 | [dependencyJackson_2_Core, dependencyJackson_2_Databind]
+        GENERATED_FILE_NAME_3 | [dependencyJackson_3_Core, dependencyJackson_3_Databind]
     }
 }

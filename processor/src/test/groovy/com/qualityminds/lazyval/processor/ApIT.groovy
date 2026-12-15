@@ -72,6 +72,79 @@ class ApIT extends Specification {
         testkitJava.run(projectDir, scenario) == Testresult.Java.NothingGenerated.noActiveGenerator()
     }
 
+    void "a generator's register option overrides lazyval.generators.register"() {
+        given: 'registration disabled for all generators, but enabled for Bean Validation'
+        def scenario = Scenario.Java.quantity()
+                .withDependencies(ApBeanValidationIT.dependencyBeanValidation)
+                .withOption("lazyval.generators.register", "false")
+                .withOption("lazyval.beanvalidation.register", "true")
+
+        when:
+        def result = testkitJava.run(projectDir, scenario)
+
+        then: 'the extractor is registered'
+        result == new Testresult.Java.Success(javaSource("test/domain/QuantityValueExtractor.java"),
+                serviceLoader("jakarta.validation.valueextraction.ValueExtractor"))
+    }
+
+    void "#option=#value is reported as an error, once"() {
+        given: 'two generators that both resolve the global option'
+        def scenario = Scenario.Java.quantity()
+                .withDependencies(dependencyJakartaPersistence, ApBeanValidationIT.dependencyBeanValidation)
+                .withOption(option, value)
+
+        expect:
+        testkitJava.run(projectDir, scenario) ==
+                new Testresult.Java.Failure("Lazyval: Option '$option' must be 'true' or 'false', but is '$value'.")
+
+        where:
+        option                        | value
+        "lazyval.generators.register" | "yes"
+        "lazyval.jpa.register"        | "off"
+    }
+
+    void "an invalid lazyval.generators.register is reported even where a generator's own option overrides it"() {
+        given: 'Bean Validation, the only generator here, decides by its own option'
+        def scenario = Scenario.Java.quantity()
+                .withDependencies(ApBeanValidationIT.dependencyBeanValidation)
+                .withOption("lazyval.generators.register", "off")
+                .withOption("lazyval.beanvalidation.register", "true")
+
+        expect:
+        testkitJava.run(projectDir, scenario) == new Testresult.Java.Failure(
+                "Lazyval: Option 'lazyval.generators.register' must be 'true' or 'false', but is 'off'.")
+    }
+
+    void "a generator registering in META-INF/services despite lazyval.generators.register=false is warned about"() {
+        given: 'a third-party generator that ignores the option, see RegistrationIgnoringProbeGenerator'
+        def scenario = Scenario.Java.of("registration-ignoring generator",
+                "scenarios/java/Quantity.java", "scenarios/edge/RegistrationIgnoringProbe.java")
+                .withOption("lazyval.generators.register", "false")
+
+        when:
+        def result = testkitJava.run(projectDir, scenario)
+
+        then: 'the entry is written nonetheless, since the generator decides on its output'
+        result == new Testresult.Java.Success(javaSource("probe/ProbeRunnable.java"), serviceLoader("java.lang.Runnable"))
+                .withWarnings("Lazyval: [registration-ignoring-probe] Registration is disabled, " +
+                        "but the generator still registers 'probe.ProbeRunnable' in 'META-INF/services/java.lang.Runnable'.")
+    }
+
+    @Unroll("#other and Isbn would share ISBN_ADAPTER")
+    void "domain-primitives that would share a per-type member name are reported"() {
+        given: 'Isbn and another type, both of which would get the field ISBN_ADAPTER in LazyvalJsonbAdapters'
+        def scenario = Scenario.Java.of("member-name clash", "scenarios/java/Isbn.java", "scenarios/edge/${other}.java")
+                .withDependencies(ApJsonbIT.dependencyJsonbApi)
+
+        expect: 'reported by every generator with per-type members; JSON-B is the only active one here'
+        testkitJava.run(projectDir, scenario) == new Testresult.Java.Failure("Lazyval: [jsonb] types " +
+                "[scenarios.edge.$other, scenarios.java.Isbn] would share the name 'ISBN_ADAPTER' in the generated code; " +
+                "rename one of them")
+
+        where:
+        other << ['ISBN', 'Isbn_']
+    }
+
     @Unroll("#scenario.name() fails with '#error'")
     void "Failing Requirement"() {
         expect:

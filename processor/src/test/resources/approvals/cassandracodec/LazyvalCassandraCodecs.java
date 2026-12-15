@@ -4,7 +4,6 @@ import com.datastax.oss.driver.api.core.type.codec.MappingCodec;
 import com.datastax.oss.driver.api.core.type.codec.TypeCodec;
 import com.datastax.oss.driver.api.core.type.codec.TypeCodecs;
 import com.datastax.oss.driver.api.core.type.reflect.GenericType;
-import com.datastax.oss.quarkus.runtime.api.config.CassandraCodecProvider;
 import scenarios.java.Ids;
 import scenarios.java.Isbn;
 import scenarios.java.OrderDate;
@@ -13,8 +12,20 @@ import scenarios.java.Quantity;
 import javax.annotation.processing.Generated;
 import java.time.LocalDate;
 
+/**
+ * DataStax {@link TypeCodec}s for the domain-primitives: all of them via {@link #all()}, or the one
+ * of a single domain-primitive, e.g. {@code IDS_PRODUCT_ID_CODEC}.
+ */
 @Generated("com.qualityminds.lazyval.processor.internal.codegen.cassandra.CassandraCodecGenerator")
 public final class LazyvalCassandraCodecs {
+  public static final TypeCodec<Ids.ProductId> IDS_PRODUCT_ID_CODEC = new IdsProductIdCodec();
+
+  public static final TypeCodec<Isbn> ISBN_CODEC = new IsbnCodec();
+
+  public static final TypeCodec<OrderDate> ORDER_DATE_CODEC = new OrderDateCodec();
+
+  public static final TypeCodec<Quantity> QUANTITY_CODEC = new QuantityCodec();
+
   private LazyvalCassandraCodecs() {
   }
 
@@ -27,25 +38,19 @@ public final class LazyvalCassandraCodecs {
    *     .addTypeCodecs(LazyvalCassandraCodecs.all())
    *     .build();
    * }</pre>
-   * <p>
-   * User-supplied codecs configured via {@code lazyval.cassandra.codecs} are
-   * appended to the array so they take precedence in DataStax's last-registered-wins
-   * resolution.
    *
-   * @return an array containing one codec instance per generated wrapper type,
-   * followed by one instance of each user-supplied codec
+   * @return one codec per generated wrapper type
    */
-  @CassandraCodecProvider
   public static TypeCodec<?>[] all() {
     return new TypeCodec[] {
-            new IdsProductIdCodec(),
-            new IsbnCodec(),
-            new OrderDateCodec(),
-            new QuantityCodec()
+            IDS_PRODUCT_ID_CODEC,
+            ISBN_CODEC,
+            ORDER_DATE_CODEC,
+            QUANTITY_CODEC
         };
   }
 
-  static class IdsProductIdCodec extends MappingCodec<String, Ids.ProductId> {
+  private static final class IdsProductIdCodec extends MappingCodec<String, Ids.ProductId> {
     public IdsProductIdCodec() {
       super(TypeCodecs.TEXT, GenericType.of(Ids.ProductId.class));
     }
@@ -67,7 +72,7 @@ public final class LazyvalCassandraCodecs {
     }
   }
 
-  static class IsbnCodec extends MappingCodec<String, Isbn> {
+  private static final class IsbnCodec extends MappingCodec<String, Isbn> {
     public IsbnCodec() {
       super(TypeCodecs.TEXT, GenericType.of(Isbn.class));
     }
@@ -89,7 +94,7 @@ public final class LazyvalCassandraCodecs {
     }
   }
 
-  static class OrderDateCodec extends MappingCodec<LocalDate, OrderDate> {
+  private static final class OrderDateCodec extends MappingCodec<LocalDate, OrderDate> {
     public OrderDateCodec() {
       super(TypeCodecs.DATE, GenericType.of(OrderDate.class));
     }
@@ -111,7 +116,7 @@ public final class LazyvalCassandraCodecs {
     }
   }
 
-  static class QuantityCodec extends MappingCodec<Integer, Quantity> {
+  private static final class QuantityCodec extends MappingCodec<Integer, Quantity> {
     public QuantityCodec() {
       super(TypeCodecs.INT, GenericType.of(Quantity.class));
     }

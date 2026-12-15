@@ -91,6 +91,20 @@ interface Generator {
     fun supersedes(): Set<String> = emptySet()
 
     /**
+     * The option that switches the generator's registration on or off, e.g. `"lazyval.jsonb.register"`.
+     * It overrides the global option `lazyval.generators.register` for this generator. Both accept
+     * `true`, the default, and `false`.
+     *
+     * With registration off, the generator leaves out what registers its output with a framework, such as
+     * `META-INF/services` entries or a Spring `@Configuration`, and generates everything else as usual,
+     * so that users can register it by hand; see [Context.isRegistrationEnabled].
+     *
+     * The processor supports the option on its own; it does not have to be listed in [supportedOptions].
+     * @return the option key, or `null` if the generator only follows the global option
+     */
+    fun registrationOption(): String? = null
+
+    /**
      * Called only once with a list of all domain primitives annotated with [com.qualityminds.lazyval.LazyValue].
      * @param validatedElements all elements annotated with [com.qualityminds.lazyval.LazyValue]. Guaranteed to be non-empty.
      * @param context provided [Context]
@@ -136,6 +150,19 @@ interface Generator {
          * @param defaultLayer             when the base-package is configured, this is the default layer where the generator places the output (when null, the base-package is used)
          */
         fun generatorPackage(overridePackageOptionKey: String, defaultLayer: String?): String
+
+        /**
+         * Whether the generator registers its output with the target framework: the generator's
+         * [Generator.registrationOption] if set, else the global option `lazyval.generators.register`,
+         * else `true`.
+         *
+         * When `false`, the generator must not register its output: it leaves out `META-INF/services` entries
+         * and files that only register, e.g. a Spring `@Configuration` or a Quarkus customizer, as well as
+         * registration within a file generated either way, e.g. JPA's `autoApply`. The processor warns
+         * about `META-INF/services` entries a generator creates nonetheless.
+         * @return `false` if registration is disabled for the generator
+         */
+        fun isRegistrationEnabled(): Boolean
 
         /**
          * Prints an info message during the current generation process.

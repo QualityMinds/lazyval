@@ -38,6 +38,10 @@ therefore discovered automatically by any compliant Bean Validation provider (li
 |Specifies the package where the extractor classes are generated to.
 Overrides default value based on `lazyval.generators.basePackage`.
 
+|_lazyval.beanvalidation.register_
+|Set to `false` to register the extractors by hand: the service-loader file is not generated, see
+<<manual-registration>>. Overrides `lazyval.generators.register`. Defaults to `true`.
+
 |===
 
 == Generated Files
@@ -147,6 +151,28 @@ data class CreateOrderRequest(
 
 No additional configuration is required — the extractors are automatically discovered by the Bean
 Validation provider through the service-loader mechanism.
+
+[#manual-registration]
+=== Manual Registration
+
+With `lazyval.beanvalidation.register=false` (or `lazyval.generators.register=false`), the extractors are generated
+without the service-loader file. They stay public, so register the ones you want, either in a service-loader file of
+your own:
+
+[source]
+----
+# src/main/resources/META-INF/services/jakarta.validation.valueextraction.ValueExtractor
+com.example.domain.IsbnValueExtractor
+----
+
+or through the Bean Validation API, e.g. in Spring via `LocalValidatorFactoryBean#setConfigurationInitializer`:
+
+[source,java]
+----
+Validator validator = Validation.byDefaultProvider().configure()
+        .addValueExtractor(new IsbnValueExtractor())
+        .buildValidatorFactory().getValidator();
+----
 
 == NonNull
 

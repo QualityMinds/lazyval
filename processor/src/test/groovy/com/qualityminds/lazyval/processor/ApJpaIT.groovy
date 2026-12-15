@@ -9,7 +9,7 @@ import spock.lang.*
 
 import java.nio.file.Path
 
-import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+import static com.qualityminds.lazyval.testkit.GeneratedFile.javaSource
 
 @Title("Generator Integration - JPA")
 class ApJpaIT extends Specification {
@@ -40,6 +40,28 @@ class ApJpaIT extends Specification {
 
         then:
         result == Testresult.Java.Approved.of(approvals)
+    }
+
+    void "JPA skips auto-registration with #option=false"(){
+        given:
+        def scenario = Scenario.Java.quantity()
+                .withDependencies(dependencyJakartaPersistence)
+                .withOption(option, "false")
+
+        and: 'the converter without autoApply, so it only applies where an attribute names it'
+        List<Approval.ForJava> approvals = [
+                Approval.JavaSource.at("test/boundary/persistence/jpa/QuantityAttributeConverter.java",
+                        "approvals/jpa/QuantityAttributeConverterWithoutAutoApply.java")
+        ]
+
+        when:
+        def result = testkitJava.run(projectDir, scenario, approvals)
+
+        then:
+        result == Testresult.Java.Approved.of(approvals)
+
+        where:
+        option << ["lazyval.generators.register", "lazyval.jpa.register"]
     }
 
     void "Package override by generator works as expected"(){

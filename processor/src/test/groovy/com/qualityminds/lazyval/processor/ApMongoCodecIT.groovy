@@ -12,7 +12,7 @@ import spock.lang.Title
 
 import java.nio.file.Path
 
-import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+import static com.qualityminds.lazyval.testkit.GeneratedFile.javaSource
 
 @Title("Generator Integration - MongoDB Codec")
 class ApMongoCodecIT extends Specification {
@@ -96,9 +96,9 @@ class ApMongoCodecIT extends Specification {
         result == new Testresult.Java.Success(javaSource("test/boundary/persistence/mongodb/$GENERATED_FILE_NAME"))
     }
 
-    void "Quarkus Registrar can be disabled via option"() {
-        given:
-        def scenario = Scenario.Java.quantity()
+    void "MongoDB on Quarkus skips auto-registration with #option=false"() {
+        given: 'the Quarkus mongo client on the classpath, so there is a registrar to leave out'
+        def scenario = Scenario.Java.combined()
                 .withDependencies(
                         dependencyBson,
                         dependencyMongoDriverCore,
@@ -106,16 +106,38 @@ class ApMongoCodecIT extends Specification {
                         dependencyCdi,
                         dependencyInject,
                         dependencyQuarkusArc)
+                .withOption(option, "false")
+
+        and: 'only the codecs, the same as with registration'
+        List<Approval.ForJava> approvals = [
+                Approval.JavaSource.at("test/boundary/persistence/mongodb/$GENERATED_FILE_NAME",
+                        "approvals/mongocodec/$GENERATED_FILE_NAME")
+        ]
+
+        when:
+        def result = testkitJava.run(projectDir, scenario, approvals)
+
+        then:
+        result == Testresult.Java.Approved.of(approvals)
+
+        where:
+        option << ["lazyval.generators.register", "lazyval.mongodb.register"]
+    }
+
+    void "the replaced option lazyval.mongodb.quarkus.register is reported instead of ignored"() {
+        given:
+        def scenario = Scenario.Java.quantity().withDependencies(dependencyBson)
         scenario.withOption("lazyval.mongodb.quarkus.register", "false")
 
         when:
         def result = testkitJava.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Java.Success(javaSource("test/boundary/persistence/mongodb/$GENERATED_FILE_NAME"))
+        result == new Testresult.Java.Failure(
+                "Lazyval: [mongodb] Option 'lazyval.mongodb.quarkus.register' was replaced by 'lazyval.mongodb.register'.")
     }
 
-    void "single valid user codec is added to userCodecs"() {
+    void "a user codec takes precedence over the generated ones"() {
         given:
         def scenario = Scenario.Java.of(
                 "valid-codec",
@@ -133,6 +155,9 @@ class ApMongoCodecIT extends Specification {
         and: 'generated file references the user codec'
         def generated = testkitJava.generatedSourcePath(projectDir, "test/boundary/persistence/mongodb/LazyvalMongoCodecs.java").toFile().text
         generated.contains("new scenarios.mongocodecs.ValidMongoCodec()")
+
+        and: 'get() looks at the user codecs before the generated ones'
+        generated =~ /(?s)for \(Codec<\?> userCodec : userCodecs\).*if \(clazz == Quantity\.class\)/
     }
 
     void "multiple valid user codecs are all included in declared order"() {

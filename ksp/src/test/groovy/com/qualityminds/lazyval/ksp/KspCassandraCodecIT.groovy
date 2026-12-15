@@ -12,7 +12,7 @@ import spock.lang.Title
 
 import java.nio.file.Path
 
-import static com.qualityminds.lazyval.testkit.GeneratedFile.*
+import static com.qualityminds.lazyval.testkit.GeneratedFile.kotlinSource
 
 @Title("KSP Generator Integration - Cassandra Codec")
 class KspCassandraCodecIT extends Specification {
@@ -50,10 +50,12 @@ class KspCassandraCodecIT extends Specification {
                         dependencyQuarkusNetty,
                         dependencyNetty)
 
-        and: 'approval for the generated codecs file'
+        and: 'approvals for the generated codecs file and the provider registering it with Quarkus'
         List<Approval.ForKotlin> approvals = [
                 Approval.KotlinSource.at("test/boundary/persistence/cassandra/$GENERATED_FILE_NAME",
-                        "approvals/cassandracodec/$GENERATED_FILE_NAME")
+                        "approvals/cassandracodec/$GENERATED_FILE_NAME"),
+                Approval.KotlinSource.at("test/boundary/persistence/cassandra/LazyvalCassandraCodecProvider.kt",
+                        "approvals/cassandracodec/LazyvalCassandraCodecProvider.kt")
         ]
 
         when:
@@ -80,6 +82,37 @@ class KspCassandraCodecIT extends Specification {
         testkitKotlin.generatedKotlinSourcePath(projectDir, "test/custom/$GENERATED_FILE_NAME").toFile().exists()
     }
 
+    void "Cassandra on Quarkus skips auto-registration with #option=false"() {
+        given: 'the Cassandra Quarkus extension on the classpath, so there is a codec provider to leave out'
+        def scenario = Scenario.Kotlin.combined()
+                .withDependencies(
+                        dependencyDriverCore,
+                        dependencyJakartaAnnotations,
+                        dependencyCassandraQuarkusExtension,
+                        dependencyCdi,
+                        dependencyInject,
+                        dependencyQuarkus,
+                        dependencyQuarkusArc,
+                        dependencyQuarkusNetty,
+                        dependencyNetty)
+                .withOption(option, "false")
+
+        and: 'only the codecs, the same as with registration'
+        List<Approval.ForKotlin> approvals = [
+                Approval.KotlinSource.at("test/boundary/persistence/cassandra/$GENERATED_FILE_NAME",
+                        "approvals/cassandracodec/$GENERATED_FILE_NAME")
+        ]
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario, approvals)
+
+        then:
+        result == Testresult.Kotlin.Approved.of(approvals)
+
+        where:
+        option << ["lazyval.generators.register", "lazyval.cassandra.register"]
+    }
+
     void "Cassandra-Quarkus auto-registration fails because version to low"() {
         given:
         def scenario = Scenario.Kotlin.orderDate()
@@ -103,6 +136,28 @@ class KspCassandraCodecIT extends Specification {
         result == new Testresult.Kotlin.Failure("Lazyval: [cassandra] Your version of the Cassandra-Quarkus extension does not support codec-registration. Please use at least 1.5.0.")
     }
 
+    void "an old Cassandra-Quarkus extension is no error when registration is disabled"() {
+        given: 'the old version without @CassandraCodecProvider, but nothing to register'
+        def scenario = Scenario.Kotlin.orderDate()
+                .withDependencies(
+                        dependencyDriverCore,
+                        new Dependency("com.datastax.oss.quarkus", "cassandra-quarkus-client", "1.4.1"),
+                        dependencyCdi,
+                        dependencyInject,
+                        dependencyJakartaAnnotation,
+                        dependencyQuarkus,
+                        dependencyQuarkusArc,
+                        dependencyQuarkusNetty,
+                        dependencyNetty)
+                .withOption("lazyval.cassandra.register", "false")
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario)
+
+        then: 'the codecs are generated for registering them by hand'
+        result == new Testresult.Kotlin.Success(kotlinSource("test/boundary/persistence/cassandra/$GENERATED_FILE_NAME"))
+    }
+
     void "Does not add '@Generated' when jakarta.annotations-api not on classpath"(){
         given:
         def scenario = Scenario.Kotlin.quantity().withDependencies(dependencyDriverCore)
@@ -118,7 +173,7 @@ class KspCassandraCodecIT extends Specification {
         !generated.contains("@Generated")
     }
 
-    void "single valid user codec is appended to all()"() {
+    void "a user codec comes ahead of the generated ones in all()"() {
         given:
         def scenario = Scenario.Kotlin.of(
                 "valid-codec",
@@ -133,12 +188,12 @@ class KspCassandraCodecIT extends Specification {
         then:
         result == new Testresult.Kotlin.Success(kotlinSource("test/boundary/persistence/cassandra/$GENERATED_FILE_NAME"))
 
-        and: 'generated file references the user codec'
+        and: 'the user codec comes first, as the driver keeps the first codec registered for a type'
         def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/boundary/persistence/cassandra/$GENERATED_FILE_NAME").toFile().text
-        generated.contains("scenarios.cassandracodecs.ValidCassandraCodec()")
+        generated =~ /scenarios\.cassandracodecs\.ValidCassandraCodec\(\),\s+QUANTITY_CODEC\b/
     }
 
-    void "multiple valid user codecs are appended in declared order"() {
+    void "multiple valid user codecs keep their declared order"() {
         given:
         def scenario = Scenario.Kotlin.of(
                 "multiple-valid",
@@ -257,5 +312,21 @@ class KspCassandraCodecIT extends Specification {
         failure.errors().any {
             it.contains("scenarios.cassandracodecs.NoNoArgCassandraCodec") && it.contains("no-arg constructor")
         }
+    }
+
+    void "an internal domain-primitive gets internal per-type members"() {
+        given: 'an internal domain-primitive, which a public function could not expose'
+        def scenario = Scenario.Kotlin.ofSingle("scenarios/edge/InternalDomainPrimitive.kt")
+                .withDependencies(dependencyDriverCore)
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario)
+
+        then:
+        result instanceof Testresult.Kotlin.Success
+
+        and:
+        def generated = testkitKotlin.generatedKotlinSourcePath(projectDir, "test/boundary/persistence/cassandra/$GENERATED_FILE_NAME").toFile().text
+        generated.contains("internal val INTERNAL_DOMAIN_PRIMITIVE_CODEC:")
     }
 }

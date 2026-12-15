@@ -1,8 +1,8 @@
 = Spring Data
 
-This generator produces a single `@Configuration` class that contains all read/write converters for your
-domain-primitives as private nested types, and registers them with the detected Spring Data store's
-`CustomConversions` bean.
+This generator produces `LazyvalSpringDataConverters`, which contains all read/write converters for your
+domain-primitives as private nested types and returns them per store and per domain-primitive, and a `@Configuration` class
+`LazyvalSpringDataConfiguration` that registers them with the detected Spring Data store's `CustomConversions` bean.
 It activates whenever `spring-data-commons` is on the classpath, which is always the case when any Spring
 Data store module is present.
 
@@ -47,37 +47,44 @@ Data store module is present.
 |Property |Description
 
 |_lazyval.springdata.package_
-|Specifies the package where the configuration class is generated.
+|Specifies the package where the converters and the configuration class are generated.
 Overrides default value based on `lazyval.generators.basePackage`.
 
+|_lazyval.springdata.register_
+|Set to `false` to register the converters by hand: `LazyvalSpringDataConfiguration` is not generated, see
+<<manual-registration>>. Overrides `lazyval.generators.register`. Defaults to `true`.
+
 |_lazyval.springdata.cassandra.converters_
-|Comma-separated list of fully qualified `Converter` class names appended to the
-`CassandraCustomConversions` registration. Only needed when the defaults don't fit —
-see <<user-supplied-converters>>.
+|Comma-separated list of fully qualified `Converter` class names put before the generated
+converters in the `CassandraCustomConversions` registration, so they take precedence. Only needed when the defaults
+don't fit — see <<user-supplied-converters>>.
 
 |_lazyval.springdata.mongo.converters_
-|Comma-separated list of fully qualified `Converter` class names appended to the
-`MongoCustomConversions` registration. Only needed when the defaults don't fit —
-see <<user-supplied-converters>>.
+|Comma-separated list of fully qualified `Converter` class names put before the generated
+converters in the `MongoCustomConversions` registration, so they take precedence. Only needed when the defaults
+don't fit — see <<user-supplied-converters>>.
 
 |_lazyval.springdata.jdbc.converters_
-|Comma-separated list of fully qualified `Converter` class names appended to the
-`JdbcCustomConversions` registration. Only needed when the defaults don't fit —
-see <<user-supplied-converters>>.
+|Comma-separated list of fully qualified `Converter` class names put before the generated
+converters in the `JdbcCustomConversions` registration, so they take precedence. Only needed when the defaults
+don't fit — see <<user-supplied-converters>>.
 
 |_lazyval.springdata.r2dbc.converters_
-|Comma-separated list of fully qualified `Converter` class names appended to the
-`R2dbcCustomConversions` registration. Only needed when the defaults don't fit —
-see <<user-supplied-converters>>.
+|Comma-separated list of fully qualified `Converter` class names put before the generated
+converters in the `R2dbcCustomConversions` registration, so they take precedence. Only needed when the defaults
+don't fit — see <<user-supplied-converters>>.
 
 |===
 
 == Generated Files
 
-A single `LazyvalSpringDataConfiguration` class is generated.
-All read/write converters are contained within it as private, final types — they are plain objects
-instantiated with `new`, not Spring beans, and are not visible outside the generated file.
-Depending on which store is present on the classpath, a `<Store>CustomConversion` bean is registered.
+`LazyvalSpringDataConverters` holds all read/write converters as private, final types — they are plain objects
+instantiated with `new`, not Spring beans, and are not visible outside the generated file. For each store present on
+the classpath, a method such as `forCassandra()` or `forMongo()` returns its converters. A static field per domain-primitive
+and direction, such as `ISBN_READ_CONVERTER` and `ISBN_WRITE_CONVERTER`, holds a single one, typed as `Converter`;
+see xref:index.adoc#member-names[Member names]. For Redis, which converts to and from `byte[]`, these are
+`ISBN_REDIS_READ_CONVERTER` and `ISBN_REDIS_WRITE_CONVERTER`.
+`LazyvalSpringDataConfiguration` registers them with a `<Store>CustomConversions` bean per store.
 
 [tabs]
 ====
@@ -85,22 +92,27 @@ Java::
 +
 [source,java]
 ----
-@Configuration
-public class LazyvalSpringDataConfiguration {
+public final class LazyvalSpringDataConverters {
 
-    @Bean
-    @ConditionalOnMissingBean
-    public CassandraCustomConversions cassandraCustomConversions() {
-        List<Converter<?, ?>> converters = List.of(
-            new IsbnReadConverter(),
-            new IsbnWriteConverter(),
-            new QuantityReadConverter(),
-            new QuantityWriteConverter()
-        );
-        return new CassandraCustomConversions(converters);
+    public static final Converter<String, Isbn> ISBN_READ_CONVERTER = new IsbnReadConverter();
+
+    public static final Converter<Isbn, String> ISBN_WRITE_CONVERTER = new IsbnWriteConverter();
+
+    // .. one pair of fields per domain-primitive
+
+    private LazyvalSpringDataConverters() {
     }
 
-    // .. other Conversion beans
+    public static List<Converter<?, ?>> forCassandra() {
+        return List.of(
+            ISBN_READ_CONVERTER,
+            ISBN_WRITE_CONVERTER,
+            QUANTITY_READ_CONVERTER,
+            QUANTITY_WRITE_CONVERTER
+        );
+    }
+
+    // .. one method per store on the classpath
 
     @ReadingConverter
     private static final class IsbnReadConverter implements Converter<String, Isbn> {
@@ -120,28 +132,43 @@ public class LazyvalSpringDataConfiguration {
 
     // ... one pair per domain-primitive
 }
+
+@Configuration
+public class LazyvalSpringDataConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean
+    public CassandraCustomConversions cassandraCustomConversions() {
+        return new CassandraCustomConversions(LazyvalSpringDataConverters.forCassandra());
+    }
+
+    // .. other Conversion beans
+}
 ----
 
 Kotlin::
 +
 [source,kotlin]
 ----
-@Configuration
-class LazyvalSpringDataConfiguration {
+object LazyvalSpringDataConverters {
 
-    @Bean
-    @ConditionalOnMissingBean
-    fun cassandraCustomConversions(): CassandraCustomConversions {
-        val converters = listOf(
-            IsbnReadConverter(),
-            IsbnWriteConverter(),
-            QuantityReadConverter(),
-            QuantityWriteConverter()
-        )
-        return CassandraCustomConversions(converters)
-    }
+    @JvmField
+    val ISBN_READ_CONVERTER: Converter<String, Isbn> = IsbnReadConverter()
 
-    // .. other Conversion beans
+    @JvmField
+    val ISBN_WRITE_CONVERTER: Converter<Isbn, String> = IsbnWriteConverter()
+
+    // .. one pair of properties per domain-primitive
+
+    @JvmStatic
+    fun forCassandra(): List<Converter<*, *>> = listOf(
+        ISBN_READ_CONVERTER,
+        ISBN_WRITE_CONVERTER,
+        QUANTITY_READ_CONVERTER,
+        QUANTITY_WRITE_CONVERTER
+    )
+
+    // .. one function per store on the classpath
 }
 
 // file-private — not visible outside this file
@@ -156,15 +183,32 @@ private class IsbnWriteConverter : Converter<Isbn, String> {
 }
 
 // ... one pair per domain-primitive
+
+// LazyvalSpringDataConfiguration.kt
+@Configuration
+class LazyvalSpringDataConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean
+    fun cassandraCustomConversions(): CassandraCustomConversions =
+        CassandraCustomConversions(LazyvalSpringDataConverters.forCassandra())
+
+    // .. other Conversion beans
+}
 ----
 ====
+
+For Redis, `LazyvalSpringDataConverters` also holds the public `RedisSerializers` and `RedisCacheKeys`, for
+`RedisTemplate`, cache values and cache keys: `RedisSerializers.ISBN_SERIALIZER` holds a `RedisSerializer<Isbn>`,
+`RedisCacheKeys.ISBN_KEY_CONVERTER` a `Converter<Isbn, String>`, and `RedisCacheKeys.registerAll` registers every
+cache-key converter.
 
 When Spring Boot is present, each `CustomConversions` bean is annotated with `@ConditionalOnMissingBean`
 so that it can be replaced by a custom configuration when needed.
 Spring Boot auto-configuration will otherwise pick it up automatically — no additional setup is required.
 
-NOTE: The configuration class is only generated when a supported store module (`spring-data-cassandra`,
-`spring-data-mongodb`, `spring-data-jdbc` or `spring-data-r2dbc`) is on the classpath.
+NOTE: The classes are only generated when a supported store module (`spring-data-cassandra`,
+`spring-data-mongodb`, `spring-data-jdbc`, `spring-data-r2dbc` or `spring-data-redis`) is on the classpath.
 Having only `spring-data-commons` present is not sufficient.
 
 [IMPORTANT]
@@ -191,6 +235,67 @@ final class, so without the plugin the application context fails to start.
 Alternatively use `all-open` with `annotation=org.springframework.context.annotation.Configuration`,
 or set `proxyBeanMethods = false` on your own replacement configuration.
 ====
+
+[#manual-registration]
+== Manual Registration
+
+With `lazyval.springdata.register=false` (or `lazyval.generators.register=false`), only `LazyvalSpringDataConverters`
+is generated. Hand its converters to a `CustomConversions` bean of your own:
+
+[source,java]
+----
+@Configuration
+class PersistenceConfiguration {
+
+    @Bean
+    MongoCustomConversions mongoCustomConversions() {
+        return new MongoCustomConversions(LazyvalSpringDataConverters.forMongo());
+    }
+
+    @Bean
+    JdbcCustomConversions jdbcCustomConversions(JdbcDialect dialect) {
+        return JdbcCustomConversions.of(dialect, LazyvalSpringDataConverters.forJdbc());
+    }
+}
+----
+
+The returned lists start with the converters configured via `lazyval.springdata.<store>.converters`, so these take
+precedence over the generated ones, see <<user-supplied-converters>>.
+
+To leave out or replace single converters, assemble the list from the per-type fields instead, e.g. with a converter
+of your own reading `Isbn`:
+
+[source,java]
+----
+@Bean
+MongoCustomConversions mongoCustomConversions() {
+    return new MongoCustomConversions(List.of(
+            new LenientIsbnReadConverter(),
+            LazyvalSpringDataConverters.ISBN_WRITE_CONVERTER,
+            LazyvalSpringDataConverters.QUANTITY_READ_CONVERTER,
+            LazyvalSpringDataConverters.QUANTITY_WRITE_CONVERTER));
+}
+----
+
+For Redis repositories, the configuration also contributes a `BeanPostProcessor` that hands the conversions' simple
+types to the `RedisMappingContext`; without it, domain-primitives count as entities there and `@Indexed` on them
+creates no index. Register the equivalent yourself:
+
+[source,java]
+----
+@Bean
+static BeanPostProcessor redisSimpleTypes(ObjectProvider<RedisCustomConversions> conversions) {
+    return new BeanPostProcessor() {
+        @Override
+        public Object postProcessBeforeInitialization(Object bean, String beanName) {
+            if (bean instanceof RedisMappingContext context) {
+                conversions.ifAvailable(c -> context.setSimpleTypeHolder(c.getSimpleTypeHolder()));
+            }
+            return bean;
+        }
+    };
+}
+----
 
 == Nullable Factory Methods (Kotlin)
 
@@ -513,7 +618,7 @@ at compile time:
 
 * the class must exist
 * implement `org.springframework.core.convert.converter.Converter`
-* be accessible from the package where `LazyvalSpringDataConfiguration` is written
+* be accessible from the package where `LazyvalSpringDataConverters` is written
 * declare a no-arg constructor with at least the same visibility
 * be annotated with either `@ReadingConverter` or `@WritingConverter`.
 
@@ -523,19 +628,20 @@ not guaranteed under AOT compilation, and the explicit annotation removes that
 ambiguity.
 
 Accessibility covers more than `public`. In Java, package-private is fine when
-the converter lives in the same package as the generated configuration. In
+the converter lives in the same package as the generated converters. In
 Kotlin, `internal` is fine when the converter is declared in the current
 compilation module; Java package-private follows the same-package rule. This
-lets users co-locate converters with the generated configuration and keep them
+lets users co-locate converters with the generated converters and keep them
 out of the module's public API.
 
-=== Override semantics — last-wins
+=== Override semantics
 
-User entries are appended after the generated ones in the relevant
-`CustomConversions` bean method. `CustomConversions` itself applies last-wins
-semantics to `(source, target)` pairs, so a user converter whose generics
-overlap a generated one replaces it. This matches the last-wins semantics used
-by the xref:mongodb.adoc#custom-codecs[native MongoDB codecs] hook.
+User entries come first in the store's method of `LazyvalSpringDataConverters`.
+`CustomConversions` lets the first converter for a `(source, target)` pair win,
+so a user converter whose generics match a generated one replaces it. The hooks
+of the native xref:mongodb.adoc#custom-codecs[MongoDB] and
+xref:cassandra.adoc#custom-codecs[Cassandra] codecs give user codecs precedence
+the same way.
 
 [appendix]
 == Notes

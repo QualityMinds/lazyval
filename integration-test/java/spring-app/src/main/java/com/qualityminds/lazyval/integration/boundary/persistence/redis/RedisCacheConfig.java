@@ -1,6 +1,6 @@
 package com.qualityminds.lazyval.integration.boundary.persistence.redis;
 
-import com.qualityminds.lazyval.integration.boundary.persistence.LazyvalSpringDataConfiguration;
+import com.qualityminds.lazyval.integration.boundary.persistence.LazyvalSpringDataConverters;
 import com.qualityminds.lazyval.integration.domain.Order;
 import org.springframework.boot.cache.autoconfigure.RedisCacheManagerBuilderCustomizer;
 import org.springframework.cache.annotation.EnableCaching;
@@ -29,7 +29,7 @@ class RedisCacheConfig {
         RedisCacheConfiguration configuration = RedisCacheConfiguration.defaultCacheConfig()
                 .serializeValuesWith(SerializationPair.fromSerializer(
                         new JacksonJsonRedisSerializer<>(jsonMapper, Order.class)));
-        configuration.configureKeyConverters(LazyvalSpringDataConfiguration.RedisCacheKeys::registerAll);
+        configuration.configureKeyConverters(LazyvalSpringDataConverters.RedisCacheKeys::registerAll);
         return configuration;
     }
 
