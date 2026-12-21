@@ -89,6 +89,7 @@ public class QuantityAttributeConverter : AttributeConverter<Quantity?, Int?> {
 ====
 
 [#manual-registration]
+[appendix]
 == Manual Registration
 
 With `lazyval.jpa.register=false` (or `lazyval.generators.register=false`), the converters are generated as plain

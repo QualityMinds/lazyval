@@ -23,7 +23,7 @@ Lazyval ships two structurally identical SPIs — one per toolchain. Pick the on
 |`com.qualityminds.lazyval:lazyval-ksp`
 |===
 
-IMPORTANT: The SPI has to leak the underlying processing API (`javax.lang.model` vs. KSP `KSClassDeclaration`), so a generator implementation targets exactly one toolchain. If you need to support both, ship two artifacts with the same `generatorId()`.
+IMPORTANT: The SPI has to leak the underlying processing API (`javax.lang.model` vs. KSP `KSClassDeclaration`), so a generator implementation targets exactly one toolchain. If you need to support Java & Kotlin, ship two artifacts with the same `generatorId()`.
 
 == Workflow
 

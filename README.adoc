@@ -17,9 +17,11 @@ releases: this only affects users writing custom generators.
 Lazyval is a Java annotation processor & Kotlin symbol processor generating integration code,
 often needed when modeling _"Domain Primitives"_, which are simple, domain-specific wrapper types.
 
+See the https://qualityminds.github.io/lazyval[documentation] for motivation and getting started.
+
 === Features
 
-* Codegenerators
+* Library Support (code generators)
 ** Bean-Validation (useful for legacy/migration projects where after-the-fact validation is still needed)
 ** Cassandra
 ** Jackson 2 & 3 (scalar serde)
@@ -32,16 +34,15 @@ often needed when modeling _"Domain Primitives"_, which are simple, domain-speci
 * Smart
 ** Only generate code when the necessary dependencies are available
 ** Object recreation favors factory-methods over constructors without additional annotations
-*** factory-methods can be named arbitrarily, as long as the types match and they are unique
+** fields, accessors, factory-methods can be named arbitrarily, as long as the types match and they are unique
 ** Framework detection & integration (Spring-Boot, Quarkus)
 ** Helpful compilation-warnings and -errors
 * SPI for custom generators
-** Testkit
+** Testkit for Java & Kotlin compiler toolchains
+*** lenient Approval-Testing for easy generator validation
 
 A core design goal of Lazyval is that it will never require any runtime dependency for itself: no marker interfaces or
 generic types, nor glue code.
-
-See the https://qualityminds.github.io/lazyval[documentation] for motivation and getting started.
 
 == Examples
 

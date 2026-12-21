@@ -226,6 +226,7 @@ See https://quarkus.io/guides/rest-json[Quarkus docs — REST JSON] for details 
 `JsonbConfigCustomizer`.
 
 [#manual-registration]
+[appendix]
 == Manual Registration
 
 With `lazyval.jsonb.register=false` (or `lazyval.generators.register=false`), only `LazyvalJsonbAdapters` is generated.

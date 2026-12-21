@@ -329,6 +329,7 @@ the official Quarkus docs.
 Spring will load the Module via the ServiceLoader file.
 
 [#manual-registration]
+[appendix]
 == Manual Registration
 
 With `lazyval.jackson.register=false` (or `lazyval.generators.register=false`), neither the ServiceLoader file nor the

@@ -236,7 +236,45 @@ Alternatively use `all-open` with `annotation=org.springframework.context.annota
 or set `proxyBeanMethods = false` on your own replacement configuration.
 ====
 
+== Nullable Factory Methods (Kotlin)
+
+When a factory method in a Kotlin domain-primitive has a nullable return type, the generated
+`ReadConverter` reflects this by returning a nullable type as well.
+
+[source,kotlin]
+----
+@LazyVal
+class NullableQuantity private constructor(val value: Int) {
+    companion object {
+        fun ofNullable(value: Int?): NullableQuantity? = value?.let { NullableQuantity(it) }
+    }
+}
+----
+
+generates:
+
+[source,kotlin]
+----
+@ReadingConverter
+private class NullableQuantityReadConverter : Converter<Int, NullableQuantity?> {
+  override fun convert(source: Int): NullableQuantity? = NullableQuantity.ofNullable(source)
+}
+----
+
+NOTE: Spring Data's `Converter` interface declares a nullable return type (`@Nullable T convert(S source)`),
+so returning `null` from a converter is a valid contract.
+When `null` is returned, Spring Data propagates it to the target property — the mapping will succeed and
+the property will be `null`.
+This means the property holding the domain-primitive must itself be declared nullable at the call site
+(`val quantity: NullableQuantity?`), otherwise a `NullPointerException` will occur at runtime.
+
+This behaviour does not apply to the Java generator because Java's type system does not enforce
+nullability at compile time.
+If a Java factory method can return `null`, the generated converter will propagate it silently.
+
+
 [#manual-registration]
+[appendix]
 == Manual Registration
 
 With `lazyval.springdata.register=false` (or `lazyval.generators.register=false`), only `LazyvalSpringDataConverters`
@@ -296,42 +334,6 @@ static BeanPostProcessor redisSimpleTypes(ObjectProvider<RedisCustomConversions>
     };
 }
 ----
-
-== Nullable Factory Methods (Kotlin)
-
-When a factory method in a Kotlin domain-primitive has a nullable return type, the generated
-`ReadConverter` reflects this by returning a nullable type as well.
-
-[source,kotlin]
-----
-@LazyVal
-class NullableQuantity private constructor(val value: Int) {
-    companion object {
-        fun ofNullable(value: Int?): NullableQuantity? = value?.let { NullableQuantity(it) }
-    }
-}
-----
-
-generates:
-
-[source,kotlin]
-----
-@ReadingConverter
-private class NullableQuantityReadConverter : Converter<Int, NullableQuantity?> {
-  override fun convert(source: Int): NullableQuantity? = NullableQuantity.ofNullable(source)
-}
-----
-
-NOTE: Spring Data's `Converter` interface declares a nullable return type (`@Nullable T convert(S source)`),
-so returning `null` from a converter is a valid contract.
-When `null` is returned, Spring Data propagates it to the target property — the mapping will succeed and
-the property will be `null`.
-This means the property holding the domain-primitive must itself be declared nullable at the call site
-(`val quantity: NullableQuantity?`), otherwise a `NullPointerException` will occur at runtime.
-
-This behaviour does not apply to the Java generator because Java's type system does not enforce
-nullability at compile time.
-If a Java factory method can return `null`, the generated converter will propagate it silently.
 
 [[user-supplied-converters]]
 [appendix]

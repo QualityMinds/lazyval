@@ -199,54 +199,6 @@ correctly. The encode-side null guard on these codecs exists only because the pa
 is `Wrapper?`; it is not a deviation from the convention above.
 ====
 
-[#manual-registration]
-== Manual Registration
-
-Outside Quarkus, `LazyvalMongoCodecs` is always registered by hand. On Quarkus, set `lazyval.mongodb.register=false`
-(or `lazyval.generators.register=false`) to leave out the `LazyvalMongoCodecRegistrar` and do the same there.
-
-To manually register the codecs with a `MongoClient`:
-
-[source,java]
-----
-MongoClientSettings settings = MongoClientSettings.builder()
-    .codecRegistry(LazyvalMongoCodecs.asRegistry())
-    .build();
-MongoClient client = MongoClients.create(settings);
-----
-
-Or compose with an existing registry:
-
-[source,java]
-----
-CodecRegistry registry = CodecRegistries.fromRegistries(
-        LazyvalMongoCodecs.asRegistry(),
-        CodecRegistries.fromProviders(PojoCodecProvider.builder()
-                // in a plain mongo project you might use .automatic(true)
-                // instead we scan the mongo boundary package
-                .register(MongoOrder.class.getPackageName())
-                .build())
-);
-----
-
-To leave out or replace single codecs, compose the per-type ones instead, e.g. with a codec of your own for `Isbn`:
-
-[source,java]
-----
-CodecRegistry defaults = MongoClientSettings.getDefaultCodecRegistry();
-CodecRegistry registry = CodecRegistries.fromRegistries(
-        CodecRegistries.fromCodecs(
-                new LenientIsbnCodec(),
-                LazyvalMongoCodecs.orderDateCodec(defaults),
-                LazyvalMongoCodecs.quantityCodec(defaults)),
-        defaults);
-----
-
-To only override a codec, `lazyval.mongodb.codecs` puts your own before the generated ones, see <<custom-codecs>>.
-
-The generator does not maintain a fixed Java-to-BSON type map. Whatever the supplied `CodecRegistry`
-can encode for the wrapped type works automatically — including the JSR-310 types provided by the
-default `Jsr310CodecProvider`, configured `UuidRepresentation`, and any user-registered codec.
 
 == Framework Integration
 
@@ -299,6 +251,57 @@ public class LazyvalMongoCodecRegistrar : CodecProvider {
 ====
 
 This can be disabled by setting `lazyval.mongodb.register=false`, see <<manual-registration>>.
+
+
+[#manual-registration]
+[appendix]
+== Manual Registration
+
+Outside Quarkus, `LazyvalMongoCodecs` is always registered by hand. On Quarkus, set `lazyval.mongodb.register=false`
+(or `lazyval.generators.register=false`) to leave out the `LazyvalMongoCodecRegistrar` and do the same there.
+
+To manually register the codecs with a `MongoClient`:
+
+[source,java]
+----
+MongoClientSettings settings = MongoClientSettings.builder()
+    .codecRegistry(LazyvalMongoCodecs.asRegistry())
+    .build();
+MongoClient client = MongoClients.create(settings);
+----
+
+Or compose with an existing registry:
+
+[source,java]
+----
+CodecRegistry registry = CodecRegistries.fromRegistries(
+        LazyvalMongoCodecs.asRegistry(),
+        CodecRegistries.fromProviders(PojoCodecProvider.builder()
+                // in a plain mongo project you might use .automatic(true)
+                // instead we scan the mongo boundary package
+                .register(MongoOrder.class.getPackageName())
+                .build())
+);
+----
+
+To leave out or replace single codecs, compose the per-type ones instead, e.g. with a codec of your own for `Isbn`:
+
+[source,java]
+----
+CodecRegistry defaults = MongoClientSettings.getDefaultCodecRegistry();
+CodecRegistry registry = CodecRegistries.fromRegistries(
+        CodecRegistries.fromCodecs(
+                new LenientIsbnCodec(),
+                LazyvalMongoCodecs.orderDateCodec(defaults),
+                LazyvalMongoCodecs.quantityCodec(defaults)),
+        defaults);
+----
+
+To only override a codec, `lazyval.mongodb.codecs` puts your own before the generated ones, see <<custom-codecs>>.
+
+The generator does not maintain a fixed Java-to-BSON type map. Whatever the supplied `CodecRegistry`
+can encode for the wrapped type works automatically — including the JSR-310 types provided by the
+default `Jsr310CodecProvider`, configured `UuidRepresentation`, and any user-registered codec.
 
 [[custom-codecs]]
 [appendix]
@@ -420,25 +423,3 @@ module's public API.
 User codecs are consulted first in `LazyvalMongoCodecs.get(clazz, registry)`.
 A user codec whose `getEncoderClass()` matches the requested class replaces
 the generated one.
-
-[appendix]
-== Notes
-
-=== Auto-superseded by Spring Data MongoDB
-
-Spring Data MongoDB transitively pulls in `mongodb-driver-core`, which would otherwise activate the
-`mongodb` generator on top of the xref:spring-data.adoc[Spring Data] generator. Both register
-conversions for the same primitives — and Spring Data's conversion runs before the BSON codec, so
-the generated Mongo codecs are dead code on the Spring Data path.
-
-To avoid producing that dead code, `spring-data` supersedes `mongodb`: when both are candidates,
-`mongodb` is silently dropped from the active set and Lazyval logs
-
- Lazyval: 'mongodb' was auto-disabled because 'spring-data' supersedes it
-
-If you'd rather have the native driver codecs than the Spring Data converters, disable `spring-data`
-with `lazyval.generators.disable=spring-data`; `mongodb` then activates in its place. There is
-currently no way to have both active at the same time.
-
-See xref:spi:index.adoc#superseding-other-generators[Superseding other generators] for the full
-resolution semantics.

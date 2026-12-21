@@ -32,21 +32,20 @@ inlining and mangling.
 === The Problem
 
 In practice, every domain primitive you introduce comes with a tax: you need to write a JPA `AttributeConverter` so the ORM can persist it, a Jackson de/serializer so it travels correctly/efficient over the network, a MapStruct mapping so it converts between layers, and so on.
-This boilerplate adds up quickly and discourages teams from modeling their domain properly — they fall back to raw `String` and `int` fields instead.
+This boilerplate adds up quickly and discourages teams from modeling their domain properly — they fall back to raw primitive fields instead.
 
 === How Lazyval Solves It
 
-Lazyval is a *compile-time code generator* that eliminates this boilerplate — with first-class support for both *Java* (annotation processor) and *Kotlin* (KSP2).
-Annotate your type with `@LazyValue` (or configure shared types),
+Lazyval is a *compile-time code generator* that eliminates this boilerplate — with first-class support for both *Java* (APT) and *Kotlin* (KSP2).
+Annotate your type with `@LazyValue` (or configure shared types via @LazyvalConfiguration),
 and Lazyval generates the necessary integration code during compilation — no runtime dependency, no marker interfaces, no glue code.
 
 It is also smart about it:
 
 * **Classpath detection** — only generates code for frameworks that are actually on your classpath. Add JPA? Converters appear. Remove it? They're gone.
-* **Convention-free** — factory methods can be named arbitrarily; Lazyval infers the right one from the type signature.
-* **Proper feedback** — warnings and errors are reported during compilation, not at runtime.
-
-In a possible future where Java value types are fully supported by the ecosystem (meaning you can use a value type in a JPA entity without hassle), this project may no longer be needed.
+* **Favors factory-methods** - factory methods are preferred over constructors
+* **Convention-free** —  fields, accessors and factory-methods can be named arbitrarily; Lazyval infers the right one from the type signature and fails on ambiguity.
+* **Proper feedback** — helpful warnings and errors are reported during compilation, not at runtime.
 
 == Design Goals
 
@@ -60,7 +59,7 @@ This section describes the key design goals of this project.
 
 * Easy to extend and test.
 
-* Eat your own dogfood: stock generators use SPI & Testkit.
+* Eat your own dogfood: stock generators use xref:spi:index.adoc[SPI] & xref:spi:testkit.adoc[Testkit].
 
 Those goals yield some interesting properties from an end-user perspective. Most notably, no dependency on the project
 and its maintainer when a new generator is needed, an existing generator has a bug or a CVE, or you don't like the project
@@ -142,6 +141,10 @@ NOTE: External value types from other modules are declared via the `@LazyvalConf
 processor option. See xref:multi-module.adoc[Multi-Module Support].
 
 For generator-specific options, see the Generators section.
+
+== Note
+
+In a possible future where Java value types are fully supported by the ecosystem (meaning you can use a value type in a JPA entity without hassle), this project may no longer be needed.
 
 
 == License
