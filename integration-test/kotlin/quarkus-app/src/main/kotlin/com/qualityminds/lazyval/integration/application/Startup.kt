@@ -15,7 +15,7 @@ import jakarta.transaction.Transactional
 import java.util.Currency
 
 @ApplicationScoped
-class Startup @Inject constructor(
+internal class Startup @Inject constructor(
     @Identifier("jpa") private val jpaRepository: OrderRepository,
     @Identifier("cassandra") private val cassandraRepository: OrderRepository,
     @Identifier("mongo") private val mongoRepository: OrderRepository,

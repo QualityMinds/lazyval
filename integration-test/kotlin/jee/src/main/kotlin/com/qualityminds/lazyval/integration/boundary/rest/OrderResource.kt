@@ -26,7 +26,7 @@ import java.util.UUID
 // implementation only treats classes annotated directly with @Path as root resources.
 @Path("/order/{persistenceType}")
 @RequestScoped
-class OrderResource @Inject constructor(
+internal class OrderResource @Inject constructor(
     private val mapper: RestMapper,
     @Named("jpa") private val jpaRepository: OrderRepository,
     @Named("cassandra") private val cassandraRepository: OrderRepository,

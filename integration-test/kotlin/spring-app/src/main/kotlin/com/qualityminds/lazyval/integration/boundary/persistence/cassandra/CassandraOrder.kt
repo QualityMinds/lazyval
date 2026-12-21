@@ -11,7 +11,7 @@ import org.springframework.data.cassandra.core.mapping.Table
 import java.util.*
 
 @Table("orders")
-data class CassandraOrder(
+internal data class CassandraOrder(
     @PrimaryKey
     val id: UUID,
     val isbn: Isbn,

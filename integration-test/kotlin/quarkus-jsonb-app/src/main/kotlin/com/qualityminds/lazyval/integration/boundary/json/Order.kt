@@ -13,7 +13,7 @@ import java.util.UUID
  * Copy of the `Order` model the other scenarios generate from `test-api.yaml`, so the JSON-B tests read and write
  * the same document as the Jackson tests.
  */
-data class Order @JsonbCreator constructor(
+internal data class Order @JsonbCreator constructor(
     @param:JsonbProperty("id") val id: UUID,
     @param:JsonbProperty("isbn") val isbn: Isbn,
     @param:JsonbProperty("quantity") val quantity: Quantity,

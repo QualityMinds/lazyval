@@ -11,7 +11,7 @@ import java.util.*
  * coroutine adapter out of the path so a startup failure points at Spring's dependency resolution
  * of the KSP-generated converter config rather than at the bridge.
  */
-interface OrderRepository {
+internal interface OrderRepository {
 
     fun save(order: Order): Mono<Order>
 

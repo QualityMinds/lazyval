@@ -23,7 +23,7 @@ import java.util.*
  * default, which is what reads need; [R2dbcMapper] turns it on for entities mapped from the domain.
  */
 @Table("orders")
-data class R2dbcOrder(
+internal data class R2dbcOrder(
     @Id
     private val id: UUID,
     val isbn: Isbn,

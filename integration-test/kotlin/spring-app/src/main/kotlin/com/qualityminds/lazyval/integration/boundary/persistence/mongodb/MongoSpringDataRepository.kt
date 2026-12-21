@@ -7,7 +7,7 @@ import org.springframework.stereotype.Repository
 import java.util.*
 
 @Repository
-interface MongoSpringDataRepository : MongoRepository<MongoOrder, UUID> {
+internal interface MongoSpringDataRepository : MongoRepository<MongoOrder, UUID> {
     @Query("{ 'isbn' : ?0 }")
     fun findByIsbn(isbn: Isbn): MutableList<MongoOrder>?
 }

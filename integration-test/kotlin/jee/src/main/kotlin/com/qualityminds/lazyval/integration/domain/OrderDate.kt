@@ -4,7 +4,7 @@ import com.qualityminds.lazyval.LazyValue
 import java.time.LocalDate
 
 @LazyValue
-data class OrderDate(val value: LocalDate) {
+internal data class OrderDate(val value: LocalDate) {
     init {
         require(!value.isAfter(LocalDate.now())) { "Order date must not be in the future" }
     }

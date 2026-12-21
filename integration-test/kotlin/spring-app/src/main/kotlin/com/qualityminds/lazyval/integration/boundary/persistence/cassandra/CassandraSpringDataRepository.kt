@@ -7,7 +7,7 @@ import org.springframework.stereotype.Repository
 import java.util.*
 
 @Repository
-interface CassandraSpringDataRepository : CassandraRepository<CassandraOrder, UUID> {
+internal interface CassandraSpringDataRepository : CassandraRepository<CassandraOrder, UUID> {
 
     @Query("SELECT * FROM orders WHERE isbn = ?0 ALLOW FILTERING")
     fun findByIsbn(isbn: Isbn): List<CassandraOrder>

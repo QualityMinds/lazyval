@@ -287,11 +287,11 @@
                                 <dateLibrary>java8</dateLibrary>
                             </configOptions>
 
-                            <!-- Type mappings: map type+format to domain primitives -->
+                            <!-- Type mappings: map type+format to domain primitives. The app's own OrderDate is
+                                 internal, so the DTOs keep the generated LocalDate, mapped by RestMapper. -->
                             <typeMappings>
                                 <typeMapping>string+isbn=Isbn</typeMapping>
                                 <typeMapping>string+email=EMail</typeMapping>
-                                <typeMapping>string+date=OrderDate</typeMapping>
                                 <typeMapping>integer+quantity=Quantity</typeMapping>
                                 <typeMapping>string+couponcode=CouponCode</typeMapping>
                             </typeMappings>
@@ -302,8 +302,6 @@
                                 <importMapping>Quantity=com.qualityminds.lazyval.integration.shared.Quantity</importMapping>
                                 <importMapping>EMail=com.qualityminds.lazyval.integration.shared.EMail</importMapping>
                                 <importMapping>CouponCode=com.qualityminds.lazyval.integration.shared.CouponCode</importMapping>
-                                <!-- From app domain -->
-                                <importMapping>OrderDate=com.qualityminds.lazyval.integration.domain.OrderDate</importMapping>
                             </importMappings>
                         </configuration>
                     </execution>

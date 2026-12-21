@@ -6,7 +6,7 @@ import com.qualityminds.lazyval.integration.shared.Isbn
 import com.qualityminds.lazyval.integration.shared.Quantity
 import java.util.*
 
-data class Order(
+internal data class Order(
     val id: UUID,
     val isbn: Isbn,
     val quantity: Quantity,

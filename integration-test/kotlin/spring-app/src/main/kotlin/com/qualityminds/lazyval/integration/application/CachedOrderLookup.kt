@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * cache hit from a miss.
  */
 @Service
-class CachedOrderLookup(@Qualifier("jpa") private val repository: OrderRepository) {
+internal class CachedOrderLookup(@Qualifier("jpa") private val repository: OrderRepository) {
 
     companion object {
         const val CACHE_NAME = "orderByIsbn"

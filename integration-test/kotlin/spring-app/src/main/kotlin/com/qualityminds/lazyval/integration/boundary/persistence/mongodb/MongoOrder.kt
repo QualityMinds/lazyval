@@ -8,7 +8,7 @@ import com.qualityminds.lazyval.integration.shared.Quantity
 import org.springframework.data.mongodb.core.mapping.MongoId
 import java.util.*
 
-data class MongoOrder(
+internal data class MongoOrder(
     @MongoId
     val id: UUID,
     val isbn: Isbn,

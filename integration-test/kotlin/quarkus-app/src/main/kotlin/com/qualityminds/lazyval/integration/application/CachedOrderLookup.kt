@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * cache hit from a miss.
  */
 @ApplicationScoped
-class CachedOrderLookup @Inject constructor(@Identifier("jpa") private val repository: OrderRepository) {
+internal class CachedOrderLookup @Inject constructor(@Identifier("jpa") private val repository: OrderRepository) {
 
     private val invocations = AtomicInteger()
 

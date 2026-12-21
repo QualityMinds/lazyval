@@ -13,7 +13,7 @@ import reactor.core.publisher.Flux
 import java.util.Currency
 
 @Component
-class Startup(@Qualifier("r2dbc") private val repository: OrderRepository) {
+internal class Startup(@Qualifier("r2dbc") private val repository: OrderRepository) {
 
     /**
      * Blocks deliberately: seeding has to finish before the first request arrives, and

@@ -12,7 +12,7 @@ import java.util.*
  * without a `Codec` bean is written as JSON through the application's `ObjectMapper`, which carries
  * the Lazyval Jackson module, so the domain-primitives end up as JSON scalars.
  */
-data class RedisOrder(
+internal data class RedisOrder(
     val id: UUID,
     val isbn: Isbn,
     val quantity: Quantity,
