@@ -23,7 +23,7 @@ import java.util.Currency
  * the resource per store.
  */
 @Produces(MediaType.APPLICATION_JSON)
-class OrderResource @Inject constructor(
+internal class OrderResource @Inject constructor(
     private val mapper: RestMapper,
     @Identifier("jpa") private val jpaRepository: OrderRepository,
     @Identifier("cassandra") private val cassandraRepository: OrderRepository,

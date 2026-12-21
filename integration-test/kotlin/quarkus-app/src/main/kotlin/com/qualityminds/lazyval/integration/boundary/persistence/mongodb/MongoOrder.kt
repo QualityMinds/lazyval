@@ -14,7 +14,7 @@ import java.util.UUID
 import java.util.Currency
 
 @MongoEntity(collection = "orders")
-class MongoOrder(
+internal class MongoOrder(
     @BsonId
     var id: UUID,
     var isbn: Isbn,

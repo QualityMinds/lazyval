@@ -14,7 +14,7 @@ import java.util.UUID
 // Kotlin compilation runs without -java-parameters, so the POJO codec cannot recover
 // constructor parameter names by reflection — every @BsonCreator parameter needs an
 // explicit @BsonProperty (mirrored on the getter so serialization picks the same name).
-data class MongoOrder @BsonCreator constructor(
+internal data class MongoOrder @BsonCreator constructor(
     @param:BsonId @get:BsonId
     val id: UUID,
     @param:BsonProperty("isbn")

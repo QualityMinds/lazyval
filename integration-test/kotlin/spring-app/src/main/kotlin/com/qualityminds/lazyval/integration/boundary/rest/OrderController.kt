@@ -22,7 +22,7 @@ import java.util.*
  */
 @RestController
 @RequestMapping("/order/{persistenceType}", produces = [MediaType.APPLICATION_JSON_VALUE])
-class OrderController(
+internal class OrderController(
     private val mapper: RestMapper,
     @Qualifier("jpa") private val jpaRepository: OrderRepository,
     @Qualifier("cassandra") private val cassandraRepository: OrderRepository,

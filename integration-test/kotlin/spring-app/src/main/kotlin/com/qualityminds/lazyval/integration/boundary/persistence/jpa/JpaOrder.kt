@@ -12,7 +12,7 @@ import java.util.*
 
 @Table(name = "orders")
 @Entity
-class JpaOrder constructor(
+internal class JpaOrder constructor(
     @Id var id: UUID,
     var isbn: Isbn,
     var quantity: Quantity,

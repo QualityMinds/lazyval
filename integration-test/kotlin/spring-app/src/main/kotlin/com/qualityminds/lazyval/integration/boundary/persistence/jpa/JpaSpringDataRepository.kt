@@ -7,7 +7,7 @@ import org.springframework.stereotype.Repository
 import java.util.*
 
 @Repository
-interface JpaSpringDataRepository : CrudRepository<JpaOrder, UUID> {
+internal interface JpaSpringDataRepository : CrudRepository<JpaOrder, UUID> {
 
     @Query("SELECT o FROM JpaOrder o WHERE o.isbn = :isbn")
     fun findByIsbn(isbn: Isbn): List<JpaOrder>

@@ -1,10 +1,12 @@
 package com.qualityminds.lazyval.integation
 
+import com.qualityminds.lazyval.integration.domain.OrderDate
 import com.qualityminds.lazyval.integration.shared.Quantity
 import jakarta.validation.Validation
 import jakarta.validation.Validator
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Past
 import jakarta.validation.valueextraction.Unwrapping
 import spock.lang.Shared
 import spock.lang.Specification
@@ -59,6 +61,22 @@ class JeeBeanValidationIT extends Specification {
         violations.size() == 0
     }
 
+    def "an internal domain-primitive is unwrapped by its internal extractor"() {
+        given: 'OrderDate is internal, and so is its generated extractor, registered through META-INF/services'
+        def some = new WithOrderDate(OrderDate.now())
+
+        when:
+        def violations = validator.validate(some)
+
+        then:
+        violations.size() == 1
+        with(violations.first()) {
+            propertyPath.toString() == "orderDate"
+            constraintDescriptor.annotation.annotationType() == Past
+            invalidValue == some.orderDate.value
+        }
+    }
+
     static class SomeClass {
         @NotNull(payload = Unwrapping.Skip.class)
         @Max(10)
@@ -75,6 +93,15 @@ class JeeBeanValidationIT extends Specification {
 
         NonNullSkippedClass(Quantity quantity) {
             this.quantity = quantity
+        }
+    }
+
+    static class WithOrderDate {
+        @Past
+        OrderDate orderDate
+
+        WithOrderDate(OrderDate orderDate) {
+            this.orderDate = orderDate
         }
     }
 }

@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.Currency
 
 @Component
-class Startup(
+internal class Startup(
     @Qualifier("jpa") private val jpaRepository: OrderRepository,
     @Qualifier("cassandra") private val cassandraRepository: OrderRepository,
     @Qualifier("mongo") private val mongoRepository: OrderRepository,

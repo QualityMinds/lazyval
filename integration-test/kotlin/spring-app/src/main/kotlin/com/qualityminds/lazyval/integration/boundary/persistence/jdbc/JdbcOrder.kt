@@ -29,7 +29,7 @@ import java.util.*
  * issue an UPDATE that matches no rows and silently does nothing.
  */
 @Table("JDBC_ORDERS")
-data class JdbcOrder(
+internal data class JdbcOrder(
     @Id
     private val id: UUID,
     val isbn: Isbn,

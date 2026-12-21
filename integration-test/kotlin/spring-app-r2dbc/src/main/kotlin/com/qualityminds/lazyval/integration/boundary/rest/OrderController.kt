@@ -27,7 +27,7 @@ import java.util.*
  */
 @RestController
 @RequestMapping("/order/{persistenceType}", produces = [MediaType.APPLICATION_JSON_VALUE])
-class OrderController(
+internal class OrderController(
     private val mapper: RestMapper,
     @Qualifier("r2dbc") private val r2dbcRepository: OrderRepository,
 ) : OrderApi {

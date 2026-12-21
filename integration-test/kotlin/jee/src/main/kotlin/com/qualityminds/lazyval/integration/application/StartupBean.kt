@@ -19,7 +19,7 @@ import java.util.UUID
 
 @Singleton
 @Startup
-class StartupBean @Inject constructor(
+internal class StartupBean @Inject constructor(
     @Named("jpa") private val jpaRepository: OrderRepository,
     @Named("cassandra") private val cassandraRepository: OrderRepository,
     @Named("mongo") private val mongoRepository: OrderRepository,

@@ -6,7 +6,7 @@ import jakarta.enterprise.context.ApplicationScoped
 import java.util.*
 
 @ApplicationScoped
-class JpaPanacheRepository : PanacheRepository<JpaOrder> {
+internal class JpaPanacheRepository : PanacheRepository<JpaOrder> {
 
     fun findById(id: UUID): JpaOrder? = find("id", id).firstResult()
 

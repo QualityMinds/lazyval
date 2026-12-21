@@ -3,7 +3,7 @@ package com.qualityminds.lazyval.integration.domain
 import com.qualityminds.lazyval.integration.shared.Isbn
 import java.util.*
 
-interface OrderRepository {
+internal interface OrderRepository {
     fun save(order: Order)
 
     fun findAll(): List<Order>

@@ -11,7 +11,7 @@ import org.springframework.data.redis.core.index.Indexed
 import java.util.*
 
 @RedisHash("orders")
-data class RedisOrder(
+internal data class RedisOrder(
     @Id
     val id: UUID,
     @Indexed // needed for findByIsbn
