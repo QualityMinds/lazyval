@@ -31,13 +31,15 @@ class JsonProcessingExceptionMapper : ExceptionMapper<WebApplicationException> {
     override fun toResponse(exception: WebApplicationException): Response {
         val jpe = exception.findJsonProcessingException() ?: return exception.response
 
-        val violation = Violation(jpe.fieldPath(), jpe.rootMessage())
+        val violation = Violation(field = jpe.fieldPath(), message = jpe.rootMessage().orEmpty())
 
-        val body = ValidationProblem(listOf(violation))
-            .type(PROBLEM_TYPE)
-            .title(TITLE)
-            .status(Response.Status.BAD_REQUEST.statusCode)
-            .instance(uriInfo.requestUri.path)
+        val body = ValidationProblem(
+            violations = listOf(violation),
+            type = PROBLEM_TYPE,
+            title = TITLE,
+            status = Response.Status.BAD_REQUEST.statusCode,
+            instance = uriInfo.requestUri.path,
+        )
 
         return Response.status(Response.Status.BAD_REQUEST)
             .type(APPLICATION_PROBLEM_JSON)
