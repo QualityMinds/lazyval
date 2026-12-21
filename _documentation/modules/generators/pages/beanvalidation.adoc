@@ -152,28 +152,6 @@ data class CreateOrderRequest(
 No additional configuration is required — the extractors are automatically discovered by the Bean
 Validation provider through the service-loader mechanism.
 
-[#manual-registration]
-=== Manual Registration
-
-With `lazyval.beanvalidation.register=false` (or `lazyval.generators.register=false`), the extractors are generated
-without the service-loader file. They stay public, so register the ones you want, either in a service-loader file of
-your own:
-
-[source]
-----
-# src/main/resources/META-INF/services/jakarta.validation.valueextraction.ValueExtractor
-com.example.domain.IsbnValueExtractor
-----
-
-or through the Bean Validation API, e.g. in Spring via `LocalValidatorFactoryBean#setConfigurationInitializer`:
-
-[source,java]
-----
-Validator validator = Validation.byDefaultProvider().configure()
-        .addValueExtractor(new IsbnValueExtractor())
-        .buildValidatorFactory().getValidator();
-----
-
 == NonNull
 
 Domain-primitives are expected to enforce non-null of their inner value at construction
@@ -213,8 +191,33 @@ data class CreateOrderRequest(
 ====
 
 
+[#manual-registration]
+[appendix]
+== Manual Registration
+
+With `lazyval.beanvalidation.register=false` (or `lazyval.generators.register=false`), the extractors are generated
+without the service-loader file. Register the ones you want, either in a service-loader file of
+your own:
+
+.src/main/resources/META-INF/services/jakarta.validation.valueextraction.ValueExtractor
+[source]
+----
+com.example.domain.IsbnValueExtractor
+----
+
+or through the Bean Validation API, e.g. in Spring via `LocalValidatorFactoryBean#setConfigurationInitializer`:
+
+[source,java]
+----
+Validator validator = Validation.byDefaultProvider().configure()
+        .addValueExtractor(new IsbnValueExtractor())
+        .buildValidatorFactory().getValidator();
+----
+
+
 [#why-java]
-== Kotlin: Why a Java Class is Required
+[appendix]
+== Kotlin - Why a Java Class is Required
 
 The Java annotation processor generates a single `.java` file and requires no further explanation.
 For the Kotlin KSP processor, however, two files are needed because of a Kotlin compiler limitation.

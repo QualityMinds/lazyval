@@ -203,7 +203,8 @@ Cassandra-Quarkus 1.5.0 or later is required; an older version is reported as an
 disabled.
 
 [#manual-registration]
-=== Manual Registration
+[appendix]
+== Manual Registration
 
 Outside Quarkus, register the codecs with the session yourself, as shown in <<Generated Files>>. On Quarkus, set
 `lazyval.cassandra.register=false` (or `lazyval.generators.register=false`) to leave out the
