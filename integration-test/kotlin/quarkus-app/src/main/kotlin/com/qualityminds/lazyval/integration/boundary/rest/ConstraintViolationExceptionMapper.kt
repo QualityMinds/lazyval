@@ -23,15 +23,16 @@ class ConstraintViolationExceptionMapper : ExceptionMapper<ConstraintViolationEx
 
     override fun toResponse(exception: ConstraintViolationException): Response {
         val violations = exception.constraintViolations.map {
-            Violation(fieldPath(it), it.message)
-                .invalidValue(it.invalidValue)
+            Violation(field = fieldPath(it), message = it.message, invalidValue = it.invalidValue)
         }
 
-        val body = ValidationProblem(violations)
-            .type(PROBLEM_TYPE)
-            .title(TITLE)
-            .status(Response.Status.BAD_REQUEST.statusCode)
-            .instance(uriInfo.requestUri.path)
+        val body = ValidationProblem(
+            violations = violations,
+            type = PROBLEM_TYPE,
+            title = TITLE,
+            status = Response.Status.BAD_REQUEST.statusCode,
+            instance = uriInfo.requestUri.path,
+        )
 
         return Response.status(Response.Status.BAD_REQUEST)
             .type(APPLICATION_PROBLEM_JSON)

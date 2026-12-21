@@ -23,12 +23,13 @@ class UnsupportedPersistenceTypeExceptionMapper : ExceptionMapper<UnsupportedPer
     lateinit var uriInfo: UriInfo
 
     override fun toResponse(exception: UnsupportedPersistenceTypeException): Response {
-        val body = Problem()
-            .type(PROBLEM_TYPE)
-            .title(TITLE)
-            .status(Response.Status.NOT_IMPLEMENTED.statusCode)
-            .detail(exception.message)
-            .instance(uriInfo.requestUri.path)
+        val body = Problem(
+            type = PROBLEM_TYPE,
+            title = TITLE,
+            status = Response.Status.NOT_IMPLEMENTED.statusCode,
+            detail = exception.message,
+            instance = uriInfo.requestUri.path,
+        )
 
         return Response.status(Response.Status.NOT_IMPLEMENTED)
             .type(APPLICATION_PROBLEM_JSON)

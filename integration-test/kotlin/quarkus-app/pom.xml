@@ -156,7 +156,10 @@
                         </goals>
                         <configuration>
                             <inputSpec>${project.basedir}/../../api/test-api.yaml</inputSpec>
-                            <generatorName>jaxrs-spec</generatorName>
+                            <generatorName>kotlin-server</generatorName>
+                            <!-- not in configOptions: there kotlin-server ignores them and uses org.openapitools.server -->
+                            <apiPackage>com.qualityminds.lazyval.integration.boundary.rest.api</apiPackage>
+                            <modelPackage>com.qualityminds.lazyval.integration.boundary.rest.model</modelPackage>
 
                             <!-- Generate API interfaces and models, but no tests -->
                             <generateApiTests>false</generateApiTests>
@@ -164,18 +167,12 @@
                             <generateSupportingFiles>false</generateSupportingFiles>
 
                             <configOptions>
-                                <sourceFolder>src/main/java</sourceFolder>
-                                <apiPackage>com.qualityminds.lazyval.integration.boundary.rest.api</apiPackage>
-                                <modelPackage>com.qualityminds.lazyval.integration.boundary.rest.model</modelPackage>
-                                <library>quarkus</library>
-                                <dateLibrary>java8</dateLibrary>
+                                <sourceFolder>src/main/kotlin</sourceFolder>
+                                <library>jaxrs-spec</library>
                                 <useJakartaEe>true</useJakartaEe>
                                 <useBeanValidation>true</useBeanValidation>
                                 <interfaceOnly>true</interfaceOnly>
                                 <returnResponse>false</returnResponse>
-                                <useSwaggerAnnotations>false</useSwaggerAnnotations>
-                                <openApiNullable>false</openApiNullable>
-                                <useTags>true</useTags>
                             </configOptions>
 
                             <!-- Type mappings: map type+format to domain primitives. The app's own OrderDate is
@@ -261,6 +258,8 @@
                 <artifactId>kotlin-maven-plugin</artifactId>
                 <configuration>
                     <jvmTarget>${version.java}</jvmTarget>
+                    <!-- keeps parameter names, which Bean Validation reports in its paths: createOrder.isbn -->
+                    <javaParameters>true</javaParameters>
                     <args>
                         <arg>-Xjsr305=strict</arg>
                     </args>
