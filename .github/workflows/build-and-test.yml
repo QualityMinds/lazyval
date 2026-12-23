@@ -69,11 +69,13 @@ jobs:
       matrix:
         module:
           - java/jee
+          - java/mapstruct-standalone
           - java/quarkus-app
           - java/quarkus-jsonb-app
           - java/spring-app
           - java/spring-app-r2dbc
           - kotlin/jee
+          - kotlin/mapstruct-standalone
           - kotlin/quarkus-app
           - kotlin/quarkus-jsonb-app
           - kotlin/spring-app
