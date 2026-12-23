@@ -128,11 +128,11 @@ internal class LazyvalKspElementValidator(
         val carried = jvmNames.javaPayload(carriedType, payload.property, payload.accessor, unwrapped = shim != null)
         val plan = AccessPlan(
             name = type.toDotName(),
-            kotlinAccessor = payload.accessor?.let { "${it.simpleName.asString().toKotlinName()}()" }
-                ?: payload.property.simpleName.asString().toKotlinName(),
+            kotlinAccessor = payload.accessor?.let { "${it.simpleName.asString()}()" }
+                ?: payload.property.simpleName.asString(),
             creator = when (creator) {
                 is CreatorLookup.Factory -> Creator.Factory(
-                    kotlinName = creator.declaration.simpleName.asString().toKotlinName(),
+                    kotlinName = creator.declaration.simpleName.asString(),
                     javaPath = jvmNames.javaFactoryPath(creator.declaration),
                     returnsNullable = creator.declaration.returnType?.resolve()?.isMarkedNullable == true)
                 is CreatorLookup.Constructor -> Creator.Constructor

@@ -130,7 +130,7 @@ ask one thing.
 === If you emit Kotlin
 
 Reached through `element.kotlin`. Kotlin sees the declaration as written, so for an ordinary payload
-these are thin wrappers. They exist for four cases where the spelling is not the declaration's:
+these are thin wrappers. They exist for three cases where the spelling is not the declaration's:
 
 * The payload is not always a property. An explicit accessor function has to be _called_, so the
   expression ends in `()` — a KSP question, answered once during validation.
@@ -141,8 +141,6 @@ these are thin wrappers. They exist for four cases where the spelling is not the
   and a `.toUInt()` on the way back.
 * Null-safety has two shapes for one intent: an ordinary payload needs `type?.money`, while a chain has
   to move inside a `let`, because a safe call would guard the first hop and then dereference the rest.
-* A name may be a Kotlin keyword. A property declared as `++`when`++` is reported by KSP without its
-  backticks, so the expressions put them back.
 
 `kotlin.read(instance)`:: Reads the payload out of `instance`, already unwrapped to `payloadType`.
 `kotlin.readOrNull(instance)`:: The same for a nullable `instance`, yielding `null` when it is.
