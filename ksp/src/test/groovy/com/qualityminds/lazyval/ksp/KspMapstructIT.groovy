@@ -100,6 +100,32 @@ class KspMapstructIT extends Specification {
         result == Testresult.Kotlin.Approved.of(approvals)
     }
 
+    /**
+     * Kotlin keywords are valid names in backticks, which KSP reports without them. The mapper has to put them
+     * back for a property, a factory, and everything a value class is reached through, including its package.
+     */
+    void "Mapstruct escapes names that are Kotlin keywords"() {
+        given: 'domain-primitives naming their members and their package after keywords'
+        def scenario = Scenario.Kotlin.of("mapstruct-keywords",
+                "scenarios/edge/KeywordProperty.kt",
+                "scenarios/edge/KeywordFactory.kt",
+                "scenarios/edge/KeywordValueClassPayload.kt")
+                .withDependencies(dependencyMapstruct, dependencyJakartaAnnotations)
+
+        and: 'approvals for the mapper and for the shim of the value class'
+        List<Approval.ForKotlin> approvals = [
+                Approval.KotlinSource.at("test/$GENERATED_FILE_NAME", "approvals/mapstruct/LazyvalMapperKeywords.kt"),
+                Approval.KotlinSource.at("scenarios/edge/in/KeywordValueClassPayloadJvmAccess.kt",
+                        "approvals/mapstruct/KeywordValueClassPayloadJvmAccess.kt")
+        ]
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario, approvals)
+
+        then:
+        result == Testresult.Kotlin.Approved.of(approvals)
+    }
+
     void "Mapstruct maps a boxed payload of a shared Java type as the reference it is"() {
         given: 'a type from a shared Java module whose payload is an Integer, which Kotlin sees as Int'
         def scenario = Scenario.Kotlin.ofSingle("scenarios/edge/SharedPointsConfig.kt")

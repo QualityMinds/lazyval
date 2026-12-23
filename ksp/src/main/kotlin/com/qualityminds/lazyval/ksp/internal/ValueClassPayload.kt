@@ -48,7 +48,7 @@ internal sealed interface UnwrapStep {
     /**
      * The ordinary route, which is how every value class outside the standard library is reached.
      *
-     * @param name the single property holding the value
+     * @param name Kotlin spelling of the single property holding the value
      * @param builder qualified callable that rebuilds it — the type's own name for a constructor, or
      *                the type plus a factory name, which is why one string covers both
      */
@@ -181,8 +181,7 @@ private fun KSType.ordinaryLevel(declaration: KSClassDeclaration): Level {
         ?: return Level.Unsupported(valueClassUnreadableMessage(this))
     val propertyName = parameter.name?.asString()
         ?: return Level.Unsupported(valueClassUnreadableMessage(this))
-    val qualified = declaration.qualifiedName?.asString()
-        ?: return Level.Unsupported(valueClassUnreadableMessage(this))
+    val qualified = declaration.toDotName().toKotlinName()
 
     val property = declaration.getAllProperties()
         .firstOrNull { it.simpleName.asString() == propertyName }
@@ -218,11 +217,11 @@ private fun KSType.ordinaryLevel(declaration: KSClassDeclaration): Level {
     // values the author declared impossible.
     val factory = factories.singleOrNull()
     val builder = when {
-        factory != null -> "$qualified.${factory.simpleName.asString()}"
+        factory != null -> "$qualified.${factory.simpleName.asString().toKotlinName()}"
         constructor.isReachableForShim() -> qualified
         else -> return Level.Unsupported(valueClassUnconstructableMessage(this))
     }
-    return Level.Next(underlying, UnwrapStep.Property(propertyName, builder))
+    return Level.Next(underlying, UnwrapStep.Property(propertyName.toKotlinName(), builder))
 }
 
 /**
