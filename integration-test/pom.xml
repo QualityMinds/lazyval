@@ -27,6 +27,7 @@
         <module>api-client</module>
         <module>java/shared</module>
         <module>java/jee</module>
+        <module>java/mapstruct-standalone</module>
         <module>java/quarkus-app</module>
         <module>java/quarkus-jsonb-app</module>
         <module>java/spring-app</module>
@@ -35,6 +36,7 @@
         <module>kotlin/spring-app</module>
         <module>kotlin/spring-app-r2dbc</module>
         <module>kotlin/jee</module>
+        <module>kotlin/mapstruct-standalone</module>
         <module>kotlin/quarkus-app</module>
         <module>kotlin/quarkus-jsonb-app</module>
     </modules>
