@@ -215,8 +215,11 @@ Kotest::
 +
 [source, kotlin]
 ----
-result shouldBe Testresult.Kotlin.Success(javaSource("test/LazyvalMapper.java"))
+result shouldBe Testresult.Kotlin.Success(kotlinSource("test/LazyvalMapper.kt")) // <1>
+// Since KSP can emit Java as well the following is allowed for Testresult.Kotlin
+result shouldBe Testresult.Kotlin.Success(javaSource("test/Some.java"))
 ----
+1. Kotlin tests don't have to be in Kotest! You can test Kotlin generators with Java-JUnit or Groovy-Spock as well
 ====
 
 NOTE: The testkit API uses *Eclipse Collections* `ImmutableList` — which provides stronger guarantees than `Collections.unmodifiableList`.

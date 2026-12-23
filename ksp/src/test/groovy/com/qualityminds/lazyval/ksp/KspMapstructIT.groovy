@@ -19,7 +19,7 @@ class KspMapstructIT extends Specification {
 
     public static final Dependency dependencyJakartaAnnotations = new Dependency("jakarta.annotation", "jakarta.annotation-api", "3.0.0")
     public static final Dependency dependencyMapstruct = new Dependency("org.mapstruct", "mapstruct", "1.6.3")
-    public static final String GENERATED_FILE_NAME = "LazyvalMapper.java"
+    public static final String GENERATED_FILE_NAME = "LazyvalMapper.kt"
 
     @TempDir()
     Path projectDir
@@ -34,7 +34,7 @@ class KspMapstructIT extends Specification {
 
         and: 'a defined approval for the generated mapper'
         List<Approval.ForKotlin> approvals = [
-                Approval.JavaSource.at("test/$GENERATED_FILE_NAME", "approvals/mapstruct/$GENERATED_FILE_NAME")
+                Approval.KotlinSource.at("test/$GENERATED_FILE_NAME", "approvals/mapstruct/$GENERATED_FILE_NAME")
         ]
 
         when:
@@ -45,16 +45,11 @@ class KspMapstructIT extends Specification {
     }
 
     /**
-     * Pins the four ways a member's JVM name can part company with its Kotlin declaration, since only
-     * the Java half of the output has to care: `@JvmName` on a getter or on a factory renames it, and a
-     * companion factory without `@JvmStatic` is not on the type at all — it is reached through the
-     * companion field, under the companion's own name when it has one. The last two are `internal` as
-     * well, so the fixture is also where a leaked `$module` suffix would show up.
-     *
-     * KspIT already proves these compile. What an approval adds is that they compile for the right
-     * reason: a wrong-but-resolvable name would satisfy javac just as well.
+     * The mapper is Kotlin, so it uses the declared names, whatever the JVM calls the member: `@JvmName` on
+     * a getter or on a factory, a companion factory without `@JvmStatic`, a named companion, and `internal`
+     * factories. The mapper stays public for the latter, since only the factory is internal, not the type.
      */
-    void "Mapstruct resolves JVM names that differ from the Kotlin declaration"() {
+    void "Mapstruct uses the Kotlin names where the JVM names differ"() {
         given: 'one domain-primitive per way a JVM name can be moved'
         def scenario = Scenario.Kotlin.of("mapstruct-jvm-names",
                 "scenarios/edge/PropertyWithRenamedJvmName.kt",
@@ -67,7 +62,7 @@ class KspMapstructIT extends Specification {
 
         and: 'a defined approval for the generated mapper'
         List<Approval.ForKotlin> approvals = [
-                Approval.JavaSource.at("test/$GENERATED_FILE_NAME", "approvals/mapstruct/LazyvalMapperJvmNames.java")
+                Approval.KotlinSource.at("test/$GENERATED_FILE_NAME", "approvals/mapstruct/LazyvalMapperJvmNames.kt")
         ]
 
         when:
@@ -78,22 +73,22 @@ class KspMapstructIT extends Specification {
     }
 
     /**
-     * A `value class` payload, pinned end to end: the mapper trades in the erased `int` and calls the
-     * generated shim, and the shim re-wraps through `Score.of` rather than through `Score`'s public
+     * A `value class` payload: the mapper trades in the erased `Int`, as a value class in the signature would
+     * mangle the function's JVM name, and re-wraps through `Score.of` rather than through `Score`'s public
      * constructor.
      *
-     * The shim is approved as well as the mapper because compilation cannot distinguish the two
-     * construction routes — both are valid Kotlin — yet only one honours the factory's `require`.
+     * Compilation cannot distinguish the two construction routes — both are valid Kotlin — yet only one
+     * honours the factory's `require`. The shim generated for Java is approved for the same reason.
      */
-    void "Mapstruct unwraps a value-class payload through the generated shim"() {
+    void "Mapstruct unwraps a value-class payload"() {
         given:
         def scenario = Scenario.Kotlin.ofSingle("scenarios/edge/ValueClassFactoryPreferred.kt")
                 .withDependencies(dependencyMapstruct, dependencyJakartaAnnotations)
 
-        and: 'approvals for the mapper and for the shim it calls'
+        and: 'approvals for the mapper and for the shim generated next to it'
         List<Approval.ForKotlin> approvals = [
-                Approval.JavaSource.at("test/$GENERATED_FILE_NAME",
-                        "approvals/mapstruct/LazyvalMapperValueClass.java"),
+                Approval.KotlinSource.at("test/$GENERATED_FILE_NAME",
+                        "approvals/mapstruct/LazyvalMapperValueClass.kt"),
                 Approval.KotlinSource.at("scenarios/edge/ValueClassFactoryPreferredJvmAccess.kt",
                         "approvals/mapstruct/ValueClassFactoryPreferredJvmAccess.kt")
         ]
@@ -111,9 +106,32 @@ class KspMapstructIT extends Specification {
                 .withJavaLibrary("scenarios/shared/Points.java")
                 .withDependencies(dependencyMapstruct, dependencyJakartaAnnotations)
 
-        and: 'the payload mapped as Integer, null-checked, which binds Points.of(Integer) rather than of(long)'
+        and: 'the payload mapped as Int?, which is an Integer in the signature MapStruct sees'
         List<Approval.ForKotlin> approvals = [
-                Approval.JavaSource.at("test/$GENERATED_FILE_NAME", "approvals/mapstruct/LazyvalMapperSharedJavaPayload.java")
+                Approval.KotlinSource.at("test/$GENERATED_FILE_NAME", "approvals/mapstruct/LazyvalMapperSharedJavaPayload.kt")
+        ]
+
+        when:
+        def result = testkitKotlin.run(projectDir, scenario, approvals)
+
+        then:
+        result == Testresult.Kotlin.Approved.of(approvals)
+    }
+
+    /**
+     * A public declaration can't expose an internal type, and `@JvmStatic` is not allowed on an internal member
+     * of an interface's companion. So a single internal domain-primitive makes the whole mapper internal.
+     */
+    void "An internal domain-primitive makes the mapper internal"() {
+        given: 'a public and an internal domain-primitive'
+        def scenario = Scenario.Kotlin.of("mapstruct-internal",
+                "scenarios/kotlin/Isbn.kt",
+                "scenarios/edge/InternalDomainPrimitive.kt")
+                .withDependencies(dependencyMapstruct, dependencyJakartaAnnotations)
+
+        and: 'a defined approval for the generated mapper'
+        List<Approval.ForKotlin> approvals = [
+                Approval.KotlinSource.at("test/$GENERATED_FILE_NAME", "approvals/mapstruct/LazyvalMapperInternal.kt")
         ]
 
         when:
@@ -134,7 +152,7 @@ class KspMapstructIT extends Specification {
 
         then: 'warning is issued'
         def expectedWarning = "Lazyval: Neither configuration for 'lazyval.generators.basePackage' nor 'lazyval.mapstruct.package' is set. Falling back to package of first element: 'scenarios.kotlin'"
-        result == new Testresult.Kotlin.Success(javaSource("scenarios/kotlin/$GENERATED_FILE_NAME")).withWarnings(expectedWarning)
+        result == new Testresult.Kotlin.Success(kotlinSource("scenarios/kotlin/$GENERATED_FILE_NAME")).withWarnings(expectedWarning)
     }
 
     void "Package override by Generator works as expected"(){
@@ -147,10 +165,10 @@ class KspMapstructIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then: 'no warning is issued'
-        result == new Testresult.Kotlin.Success(javaSource("test/custom/$GENERATED_FILE_NAME"))
+        result == new Testresult.Kotlin.Success(kotlinSource("test/custom/$GENERATED_FILE_NAME"))
 
         and: 'file is at correct package'
-        testkitKotlin.generatedJavaSourcePath(projectDir, "test/custom/$GENERATED_FILE_NAME").toFile().exists()
+        testkitKotlin.generatedKotlinSourcePath(projectDir, "test/custom/$GENERATED_FILE_NAME").toFile().exists()
     }
 
     void "Does not add '@Generated' when jakarta.annotations-api not on classpath"(){
@@ -161,9 +179,9 @@ class KspMapstructIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(javaSource("test/$GENERATED_FILE_NAME"))
+        result == new Testresult.Kotlin.Success(kotlinSource("test/$GENERATED_FILE_NAME"))
 
         and: 'doesnt contain @Generated'
-        !result.content(javaSource("test/$GENERATED_FILE_NAME")).contains("@Generated")
+        !result.content(kotlinSource("test/$GENERATED_FILE_NAME")).contains("@Generated")
     }
 }

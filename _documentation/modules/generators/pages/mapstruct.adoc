@@ -28,40 +28,62 @@ Overrides default value based on `lazyval.generators.basePackage`.
 
 == Generated Files
 
+
+
+[tabs]
+====
+Java::
++
 .Generated Mapper definition
 [source, java]
 ----
-@Mapper(
-    unmappedTargetPolicy = ReportingPolicy.ERROR
-)
 public interface LazyvalMapper {
-    default int mapQuantityToInt(Quantity type) {
+    static int mapQuantityToInt(Quantity type) {
         return type.value();
     }
 
-    default Quantity mapIntToQuantity(int value) {
+    static Quantity mapIntToQuantity(int value) {
         return new Quantity(value);
     }
 
-    default String mapIsbnToString(Isbn type) {
+    static String mapIsbnToString(Isbn type) {
         return type == null ? null : type.value();
     }
 
-    default Isbn mapStringToIsbn(String value) {
+    static Isbn mapStringToIsbn(String value) {
         return value == null ? null : Isbn.parse(value);
     }
 }
 ----
 
-IMPORTANT: For Kotlin projects the generated MapStruct interface will still be a Java file because MapStruct
-is a Java Annotation Processor that cannot read Kotlin sources.
+Kotlin::
++
+.Generated Mapper definition
+[source, kotlin]
+----
+public interface LazyvalMapper {
+  public companion object {
+    @JvmStatic // <1>
+    public fun mapIsbnToString(type: Isbn?): String? = type?.value
 
-Since MapStruct currently lacks a way to automatically register mappers, the generated LazyvalMapper needs to be
-"used" in another Mapper or in a default MapperConfig.
-See Mapstructs docu on https://mapstruct.org/documentation/stable/reference/html/#shared-configurations[shared configurations]
+    @JvmStatic
+    public fun mapStringToIsbn(value: String?): Isbn? = value?.let { Isbn.parse(it) }
+  }
+}
+----
+1. needed for compatibility during Mapstructs Java processing
+====
+
+To use the mapping-definitions in Mapstruct, either use Mapstructs `uses` attribute in `@Mapper` or globally in `@MapperConfig` or just have your mapper(s) extend the interface.
 
 [source, java]
 ----
-include::ROOT:example$java/src/main/java/test/DefaultMapperConfig.java[tag=docu]
+@Mapper(uses = LazyvalMapper.class)
+public interface MyMapper {}
 ----
-1. `uses` will make the mapper visible to other mappers using this configuration
+
+[source, java]
+----
+@Mapper
+public interface MyMapper extends LazyvalMapper {}
+----

@@ -186,8 +186,7 @@ than to an overload such as `of(Int?)` — see xref:java.adoc#boxed-payload[a pa
 is only needed to emit something other than a read or a rebuild.
 
 Java has no `?.`, and its null-guard is a statement rather than an expression, so there is no `OrNull`
-pair here; branch on `isPayloadPrimitive` and emit the guard yourself, as the stock MapStruct generator
-does.
+pair here; branch on `isPayloadPrimitive` and emit the guard yourself.
 
 [#payload-expr]
 === Working with an expression
