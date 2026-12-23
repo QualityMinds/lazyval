@@ -14,7 +14,7 @@ import static com.qualityminds.lazyval.testkit.GeneratedFile.*
 @Title("Kotlin Symbol Processor")
 class KspIT extends Specification {
 
-    public static final String GENERATED_MAPSTRUCT_MAPPER_NAME = "LazyvalMapper.java"
+    public static final String GENERATED_MAPSTRUCT_MAPPER_NAME = "LazyvalMapper.kt"
     // Spelled out rather than built from a template: reconstructing the message here would let a
     // wrong template pass its own test.
     public static final String ERROR_PRIVATE_PROPERTY = "Lazyval: Property 'value' is private and cannot be read " +
@@ -273,15 +273,15 @@ class KspIT extends Specification {
         // because a function has a name. Second row adds the companion routing on top.
         Scenario.Kotlin.ofSingle("scenarios/edge/InternalFactoryWithJvmName.kt")          | null
         Scenario.Kotlin.ofSingle("scenarios/edge/InternalFactoryOnCompanion.kt")          | null
-        // A JVM name that parted company with the Kotlin declaration. Success here means javac
-        // compiled the mapper, so it is the resolved name that got emitted and not the guessed one.
+        // A JVM name that parted company with the Kotlin declaration. Generated Kotlin has to keep using
+        // the declared one. No stock generator calls the other from Java, so that side is not compiled here.
         Scenario.Kotlin.ofSingle("scenarios/edge/PropertyWithRenamedJvmName.kt")          | null
         Scenario.Kotlin.ofSingle("scenarios/edge/FactoryWithRenamedJvmName.kt")           | null
-        // Idiomatic Kotlin factories, reached through the companion field rather than @JvmStatic.
+        // Idiomatic Kotlin factories, without @JvmStatic.
         Scenario.Kotlin.ofSingle("scenarios/edge/FactoryWithoutJvmStatic.kt")             | null
         Scenario.Kotlin.ofSingle("scenarios/edge/FactoryOnNamedCompanion.kt")             | null
         // Kotlin's own naming convention, no annotation needed: an `is`-prefixed Boolean keeps its
-        // name as the getter, so a JavaBean spelling would look for a method that is not there.
+        // name as the getter.
         Scenario.Kotlin.ofSingle("scenarios/edge/BooleanIsPrefixedProperty.kt")           | null
         Scenario.Kotlin.ofSingle("scenarios/edge/InternalDomainPrimitive.kt")             | null
         // The route for a payload Lazyval refuses to unwrap: pick the unit in the domain-primitive
@@ -290,18 +290,18 @@ class KspIT extends Specification {
         Scenario.Kotlin.ofSingle("scenarios/edge/IsbnNotFinal.kt")                        | "Lazyval: Value Types should not be extendable, hence the class should be final."
         Scenario.Kotlin.ofSingle("scenarios/edge/QuantityMutable.kt")                     | "Lazyval: Value Types should be immutable, hence the payload property should be final (val)."
         expected = warning != null
-                ? new Testresult.Kotlin.Success(javaSource("test/$GENERATED_MAPSTRUCT_MAPPER_NAME")).withWarnings(warning)
-                : new Testresult.Kotlin.Success(javaSource("test/$GENERATED_MAPSTRUCT_MAPPER_NAME"))
+                ? new Testresult.Kotlin.Success(kotlinSource("test/$GENERATED_MAPSTRUCT_MAPPER_NAME")).withWarnings(warning)
+                : new Testresult.Kotlin.Success(kotlinSource("test/$GENERATED_MAPSTRUCT_MAPPER_NAME"))
         message = warning != null
                 ? "succeeds with warning '$warning'"
                 : "succeeds"
     }
 
     /**
-     * A `value class` payload is unwrapped to the type it wraps, and generated Java reaches it through
-     * a generated `internal object` — Kotlin leaves it no accessor Java can name and no constructor
-     * Java can call. Success means javac compiled the mapper against that shim, so it really is
-     * callable and really does carry the erased type.
+     * A `value class` payload is unwrapped to the type it wraps. Generated Kotlin does that itself, while
+     * generated Java goes through a generated `internal object` — Kotlin leaves it no accessor Java can
+     * name and no constructor Java can call. Success means both the mapper and that shim compile, not
+     * that Java can call the shim: no stock generator does.
      *
      * The shim is listed as a generated file on purpose: it is emitted per domain-primitive that needs
      * one, whether or not any active generator produces Java, so its presence is part of the contract.
@@ -315,7 +315,7 @@ class KspIT extends Specification {
         def result = testkitKotlin.run(projectDir, scenario)
 
         then:
-        result == new Testresult.Kotlin.Success(javaSource("test/$GENERATED_MAPSTRUCT_MAPPER_NAME"), shim)
+        result == new Testresult.Kotlin.Success(kotlinSource("test/$GENERATED_MAPSTRUCT_MAPPER_NAME"), shim)
 
         where:
         scenario                                                             | shim
@@ -348,7 +348,7 @@ class KspIT extends Specification {
 
         then: 'warning is issued'
         def expectedWarning = "Lazyval: Neither configuration for 'lazyval.generators.basePackage' nor 'lazyval.mapstruct.package' is set. Falling back to package of first element: 'scenarios.kotlin'"
-        result == new Testresult.Kotlin.Success(javaSource("scenarios/kotlin/LazyvalMapper.java")).withWarnings(expectedWarning)
+        result == new Testresult.Kotlin.Success(kotlinSource("scenarios/kotlin/$GENERATED_MAPSTRUCT_MAPPER_NAME")).withWarnings(expectedWarning)
     }
 
     void "Error is issued when multiple LazyvalConfigurations are present"() {

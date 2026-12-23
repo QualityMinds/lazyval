@@ -1,6 +1,9 @@
 package com.qualityminds.lazyval.processor.internal.codegen;
 
-import com.palantir.javapoet.*;
+import com.palantir.javapoet.JavaFile;
+import com.palantir.javapoet.MethodSpec;
+import com.palantir.javapoet.TypeName;
+import com.palantir.javapoet.TypeSpec;
 import com.qualityminds.lazyval.collections.NonEmptySet;
 import com.qualityminds.lazyval.processor.spi.Generator;
 import com.qualityminds.lazyval.processor.spi.GeneratorResult;
@@ -10,6 +13,7 @@ import com.qualityminds.lazyval.processor.spi.ValidatedGeneratorElement;
 import javax.lang.model.element.Modifier;
 import java.util.Set;
 import java.util.stream.Stream;
+
 import static com.qualityminds.lazyval.processor.internal.codegen.JavaPoetExprs.code;
 
 // must only be public for ServiceLoader, but it is not part of the API
@@ -35,14 +39,10 @@ final public class MapstructGenerator implements Generator {
 
     @Override
     public Stream<GeneratorResult> generate(NonEmptySet<ValidatedGeneratorElement> elements, Context context){
-        var mapperAnnotationBuilder = AnnotationSpec.builder(ClassName.get("org.mapstruct", "Mapper"))
-                .addMember("unmappedTargetPolicy", "$L", "org.mapstruct.ReportingPolicy.ERROR");
-
         final String mapperPackage = context.generatorPackage(OPTION_GENERATED_PACKAGE, null);
 
         TypeSpec.Builder typeSpecBuilder = TypeSpec.interfaceBuilder("LazyvalMapper")
                 .addAnnotation(GeneratedStamp.forGenerator(MapstructGenerator.class))
-                .addAnnotation(mapperAnnotationBuilder.build())
                 .addModifiers(Modifier.PUBLIC);
 
         elements.forEach(validElement -> {
@@ -65,7 +65,7 @@ final public class MapstructGenerator implements Generator {
         // null guard differs — a primitive parameter can never arrive null.
         var map = MethodSpec.methodBuilder(String.format("map%sTo%s",
                         validElement.payload().identifier(), validElement.name().flatName()))
-                .addModifiers(Modifier.PUBLIC, Modifier.DEFAULT)
+                .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
                 .returns(TypeName.get(validElement.element().asType()))
                 .addParameter(TypeName.get(validElement.payloadType()), parameterName);
 
@@ -83,7 +83,7 @@ final public class MapstructGenerator implements Generator {
 
         var mapToPayload = MethodSpec.methodBuilder(String.format("map%sTo%s",
                         validElement.name().flatName(), validElement.payload().identifier()))
-                .addModifiers(Modifier.PUBLIC, Modifier.DEFAULT)
+                .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
                 .returns(TypeName.get(validElement.payloadType()))
                 .addParameter(TypeName.get(validElement.element().asType()), parameterName);
 

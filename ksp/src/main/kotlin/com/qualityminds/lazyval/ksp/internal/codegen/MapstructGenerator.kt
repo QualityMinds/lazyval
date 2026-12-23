@@ -1,16 +1,27 @@
 package com.qualityminds.lazyval.ksp.internal.codegen
 
-import com.palantir.javapoet.*
 import com.qualityminds.lazyval.collections.NonEmptySet
 import com.qualityminds.lazyval.ksp.internal.codegen.GeneratedStamp.addGeneratedAnnotation
 import com.qualityminds.lazyval.ksp.spi.*
+import com.squareup.kotlinpoet.FileSpec
+import com.squareup.kotlinpoet.FunSpec
+import com.squareup.kotlinpoet.TypeSpec
+import com.squareup.kotlinpoet.ksp.toTypeName
 import java.util.stream.Stream
-import javax.lang.model.element.Modifier
 
+/**
+ * Generates `LazyvalMapper`, an interface whose companion object holds two `@JvmStatic` functions per
+ * domain-primitive.
+ *
+ * MapStruct runs in javac and only sees the compiled class. `@JvmStatic` puts the functions on the interface
+ * itself as static methods, which MapStruct calls without an instance. As plain interface functions they would
+ * need an implementation, and MapStruct generates none without `@Mapper`.
+ */
 class MapstructGenerator : Generator {
 
     companion object {
         private const val OPTION_GENERATED_PACKAGE = "lazyval.mapstruct.package"
+        private const val MAPPER = "LazyvalMapper"
     }
 
     override fun generatorId(): String = StockGeneratorIds.MAPSTRUCT
@@ -25,88 +36,55 @@ class MapstructGenerator : Generator {
         validatedElements: NonEmptySet<ValidatedKspGeneratorElement>,
         context: Generator.Context
     ): Stream<GeneratorResult> {
-        // Build Java interface using JavaPoet
-        val interfaceBuilder = TypeSpec.interfaceBuilder("LazyvalMapper")
+        val companion = TypeSpec.companionObjectBuilder()
+        val mapper = TypeSpec.interfaceBuilder(MAPPER)
             .addGeneratedAnnotation(MapstructGenerator::class, context)
-            .addModifiers(Modifier.PUBLIC)
-            .addAnnotation(
-                AnnotationSpec.builder(ClassName.get("org.mapstruct", "Mapper"))
-                    .addMember("unmappedTargetPolicy", $$"$T.ERROR",
-                        ClassName.get("org.mapstruct", "ReportingPolicy"))
-                    .build()
-            )
 
         validatedElements.forEach { element ->
-            interfaceBuilder.addMethod(createJavaMapToPayloadMethod(element))
-            interfaceBuilder.addMethod(createJavaMapFromPayloadMethod(element))
+            companion.addFunction(mapToPayload(element))
+            companion.addFunction(mapFromPayload(element))
+            // The interface rather than the single function: Kotlin allows @JvmStatic only on public members of
+            // an interface's companion. Java, and so MapStruct, sees an internal interface as public.
+            mapper.visibleAs(element)
         }
 
         val packageName = context.generatorPackage(OPTION_GENERATED_PACKAGE, null)
-
-        val javaFile = JavaFile.builder(packageName, interfaceBuilder.build())
-            .skipJavaLangImports(true)
+        val file = FileSpec.builder(packageName, MAPPER)
+            .addType(mapper.addType(companion.build()).build())
             .build()
 
-        return Stream.of(GeneratorResult.Java(
-            GeneratorResult.Metadata(packageName, "LazyvalMapper"),
-            javaFile.toString()))
+        return Stream.of(GeneratorResult.Kotlin(
+            GeneratorResult.Metadata(packageName, MAPPER),
+            file.toString()))
     }
 
-    private fun createJavaMapToPayloadMethod(element: ValidatedKspGeneratorElement): MethodSpec {
-        // payload rather than the declared payload: a value-class payload is compiled away, so
-        // Java only ever sees the type it wrapped. flatName on the domain half too, so two nested
-        // types of the same simple name cannot collide into one method signature.
-        val methodBuilder = MethodSpec.methodBuilder(
-            "map${element.name.flatName()}To${element.payload.identifier()}")
-            .addModifiers(Modifier.PUBLIC, Modifier.DEFAULT)
-            .returns(element.payload.toJavaPoet())
-            .addParameter(element.name.toJavaPoet(), "type")
+    // Both functions trade in payloadType rather than the declared payload: a value class in a signature would
+    // mangle the function's JVM name, which Java can't call. flatName on the domain half, so two nested types
+    // of the same simple name cannot collide into one signature. Null maps to null, except where the payload is
+    // a primitive and cannot carry it.
 
-        val (read, readArgs) = element.java.read("type").javaPoet()
-        if (element.isPayloadPrimitive) {
-            methodBuilder.addStatement("return $read", *readArgs)
-        } else {
-            methodBuilder
-                .beginControlFlow("if (type == null)")
-                .addStatement("return null")
-                .endControlFlow()
-                .addStatement("return $read", *readArgs)
-        }
+    private fun mapToPayload(element: ValidatedKspGeneratorElement): FunSpec {
+        val nullable = !element.isPayloadPrimitive
+        val read = if (nullable) element.kotlin.readOrNull("type") else element.kotlin.read("type")
 
-        return methodBuilder.build()
+        return FunSpec.builder("map${element.name.flatName()}To${element.payload.identifier()}")
+            .addAnnotation(JvmStatic::class)
+            .addParameter("type", element.name.toKotlinPoet().copy(nullable = nullable))
+            .returns(element.payloadType.toTypeName().copy(nullable = nullable))
+            .addStatement("return %L", read.kotlinPoet())
+            .build()
     }
 
-    private fun createJavaMapFromPayloadMethod(element: ValidatedKspGeneratorElement): MethodSpec {
-        // Resolved by the SPI rather than spelled here: `@JvmName` renames the factory, a companion
-        // function without `@JvmStatic` is not on the type at all, and a value-class payload has to go
-        // through the generated access shim. None of that is this generator's business.
-        val (creation, creationArgs) = element.java.create("value").javaPoet()
+    private fun mapFromPayload(element: ValidatedKspGeneratorElement): FunSpec {
+        val nullable = !element.isPayloadPrimitive
+        val creation = if (nullable) element.kotlin.createOrNull("value") else element.kotlin.create("value")
 
-        val methodBuilder = MethodSpec.methodBuilder(
-            "map${element.payload.identifier()}To${element.name.flatName()}")
-            .addModifiers(Modifier.PUBLIC, Modifier.DEFAULT)
-            .returns(element.name.toJavaPoet())
-            .addParameter(element.payload.toJavaPoet(), "value")
-
-        if (element.isPayloadPrimitive) {
-            methodBuilder.addStatement("return $creation", *creationArgs)
-        } else {
-            methodBuilder
-                .beginControlFlow("if (value == null)")
-                .addStatement("return null")
-                .endControlFlow()
-                .addStatement("return $creation", *creationArgs)
-        }
-
-        return methodBuilder.build()
-    }
-
-    /**
-     * Splits one of the SPI's Java expressions into a JavaPoet format string and the arguments its
-     * slots stand for, so type names arrive as imports rather than as fully qualified text.
-     */
-    private fun PayloadExpr.javaPoet(): Pair<String, Array<Any>> {
-        val (format, types) = asFormat($$"$T")
-        return format to types.map { it.toJavaPoet() as Any }.toTypedArray()
+        return FunSpec.builder("map${element.payload.identifier()}To${element.name.flatName()}")
+            .addAnnotation(JvmStatic::class)
+            .addParameter("value", element.payloadType.toTypeName().copy(nullable = nullable))
+            // a factory such as ofNullable can answer null for a primitive as well
+            .returns(element.name.toKotlinPoet().copy(nullable = nullable || element.kotlin.createIsNullable))
+            .addStatement("return %L", creation.kotlinPoet())
+            .build()
     }
 }
