@@ -58,6 +58,13 @@ interface, as kotlin/jee and kotlin/quarkus-app already do with their Java gener
 would only add Spring's own `suspend`/`Flow`-to-Reactor adapter to the path: `CoroutineCrudRepository`
 lives in spring-data-commons and is served by the same `SimpleR2dbcRepository`/`R2dbcConverter`, so
 the converter path — the part Lazyval generates — is identical either way.
+
+|Mapstruct-Standalon
+a|
+* Mapstruct
+a|Since the framework specific tests don't make use of Mapstruct in all cases, as they use
+domain-primitives directly on system-edge, this IT makes sure that Mapstruct can handle the
+generated LazyvalMapper either by extending the interface or by using it via Mapstuct annotation-attribute.
 |===
 
 == Implementation Details
