@@ -88,6 +88,18 @@ class AccessPlanSpec extends Specification {
                 "com.acme.order.Ids.ProductId(com.acme.Amount(raw))"
     }
 
+    void "a package named after a Kotlin keyword is escaped in Kotlin, but not in Java"() {
+        given:
+        def inbound = plan(name: DotName.of("com.acme.adapter.in", "Order"))
+
+        expect:
+        inbound.kotlinCreate("value").asSource() == "com.acme.adapter.`in`.Order(value)"
+        inbound.javaCreate("value").asSource() == "new com.acme.adapter.in.Order(value)"
+
+        and: 'KotlinPoet escapes the types it is handed itself'
+        inbound.kotlinCreate("value").asFormat('%T').types*.canonicalName() == ["com.acme.adapter.in.Order"]
+    }
+
     void "reading peels the chain outermost-first and rebuilding assembles it innermost-first"() {
         given:
         def chain = plan(

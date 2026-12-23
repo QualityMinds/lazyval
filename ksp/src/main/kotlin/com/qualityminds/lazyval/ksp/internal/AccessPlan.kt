@@ -106,7 +106,7 @@ internal data class AccessPlan(
      * Kotlin expression building the domain-primitive around [value] as it stands, with no unwrapping
      * chain applied.
      *
-     * [DotName.canonicalName] rather than the nested name, because this spelling is the one
+     * The canonical name rather than the nested name, because this spelling is the one
      * [PayloadExpr.asSource] writes, and raw statement text carries no import with it: KotlinPoet adds
      * an import only for a type handed to it as `%T`. A nested `Ids.ProductId` therefore compiled only
      * where the generator happened to name the domain-primitive elsewhere in the same file — true of
@@ -117,7 +117,7 @@ internal data class AccessPlan(
      * and lets KotlinPoet add the import.
      */
     private fun kotlinConstruct(value: String): PayloadExpr = payloadExpr {
-        type(name, name.canonicalName())
+        type(name, name.toKotlinName())
         when (creator) {
             is Creator.Factory -> text(".${creator.kotlinName}($value)")
             Creator.Constructor -> text("($value)")
@@ -177,8 +177,8 @@ internal data class AccessPlan(
 internal sealed interface Creator {
 
     /**
-     * @param kotlinName the factory's name, which is all Kotlin needs: a companion function is reachable through
-     *                   the type whether or not it is `@JvmStatic`
+     * @param kotlinName Kotlin spelling of the factory's name, which is all Kotlin needs: a companion function is
+     *                   reachable through the type whether or not it is `@JvmStatic`
      * @param javaPath the dot-path from the Java type down to the factory — `"of"` for a `@JvmStatic` function,
      *                 `"Companion.of"` (or the companion's own name) for one without, since Kotlin then compiles
      *                 it onto the companion class rather than onto the type
