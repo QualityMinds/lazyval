@@ -48,7 +48,7 @@
         <version.kotest>6.0.3</version.kotest>
         <version.kotlin>2.5.0</version.kotlin>
         <version.kotlinpoet>2.4.0</version.kotlinpoet>
-        <version.ksp>2.3.15</version.ksp>
+        <version.ksp>2.3.16</version.ksp>
         <version.slf4j>2.0.20</version.slf4j>
         <version.spock>2.5-groovy-6.0</version.spock> <!-- Groovy 6 not yet working with testcontainers-spock -->
         <version.diff-utils>4.17</version.diff-utils>
